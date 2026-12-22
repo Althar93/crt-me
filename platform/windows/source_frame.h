@@ -26,6 +26,7 @@ public:
     // it up as a Shift-snap would.
     void aim(POINT at);
     void drop();
+    bool aimed() const { return aimed_ != nullptr; }
 
     HWND hwnd() const { return hwnd_; }
     int scale() const { return scale_; }

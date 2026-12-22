@@ -22,7 +22,7 @@ The source is reduced to 288 lines (PAL) or 240, so ordinary text is hard to rea
 
 ## Separate source and output
 
-Tray: *Frame and snapping*, then *Separate source (green) and output (yellow)*. The output then has a taskbar button and other windows can cover it. Click it to select it: everything around it is darkened by 75%, while the program you were using keeps the keyboard. Esc, a click outside both frames, or switching program ends the selection. If the green frame was Shift-snapped to an application, clicking the output, its taskbar button or the tray hands the keyboard to that application (this is not remembered after a restart). The green frame is half see-through, solid with the pointer at it, and hidden while the output is selected. The yellow frame and its buttons fade in when the pointer moves over the output (anywhere, while it is selected), stay while the pointer is at its edge, and otherwise fade away shortly after. Over a selected output and the darkened screen around it, the mouse cursor hides once it has been still for two seconds.
+Tray: *Frame and snapping*, then *Separate source (green) and output (yellow)*. The output then has a taskbar button and other windows can cover it. Click it to select it (when it fills the screen, everything around it is darkened), while the program you were using keeps the keyboard. Esc, a click outside both frames, or switching program ends the selection. If the green frame was Shift-snapped to an application, clicking the output, its taskbar button or the tray hands the keyboard to that application (this is not remembered after a restart). The green frame is half see-through, solid with the pointer at it, and hidden while the output is selected. The yellow frame and its buttons fade in when the pointer moves over the output (anywhere, while it is selected), stay while the pointer is at its edge, and otherwise fade away shortly after. Over a selected output, and the darkened screen around it, the mouse cursor hides once it has been still for two seconds.
 
 - The **green frame** marks what is fed to the tube. Drag its border to move it and a corner to resize it. It snaps to whole multiples of the signal size (320x288, 640x576, ...). Clicks inside it pass through.
 - The **yellow window** shows the result, and can be any size, anywhere.
@@ -37,11 +37,11 @@ For pixel art, set the line count to match the game (usually 240), then line the
 |---|---|
 | Move | Drag the grip at the top centre |
 | Resize | Drag an edge or corner (the outer 12 px) |
-| Save a screenshot | `Ctrl+Alt+S`, the tray menu or the camera button at the output's top right; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
+| Save a screenshot | The tray menu or the camera button at the output's top right; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
 | Fill the screen, and back | Double-click the output. In the single window, double-click its top grip, or anywhere in move / resize mode |
 | Close the program | With separate frames, the power button at the output's top right, shown with the yellow frame; or *Exit* in the tray menu. The set switches off before the window goes; asking twice closes at once |
 | Version and shortcuts | Tray: *About CRT-me*, or the **?** button at the output's top right; shown on the tube, `Esc` or a click closes it |
-| Pick the source | With separate frames, drag the source button (arrow into a box, top right of the output) onto a window or video and let go |
+| Pick the source | Drag the source button (arrow into a box, top right) onto a window or video and let go; from the single window this switches to separate frames. A plain click drops the source: the window shows what is behind it again, and lets clicks through |
 | Snap to a window | Hold `Shift` while moving either frame: over a title bar or border it takes the whole window, over the inside its content |
 | Keep controls up and drag from anywhere | `Ctrl+Alt+C` or the tray icon; `Esc` to leave |
 | CRT effect on/off, input, lines, width, white point, separate frames, hide, unlock 4:3, exit | Tray icon |
@@ -113,6 +113,12 @@ python tools/regress.py
 ```
 
 ## Settings
+
+`fullscreenDimPercent`, 100 by default, is how dark the surround goes in full screen once the cursor and frames have gone; 0 leaves it as it was. A separate output has to be selected for this.
+
+`backgroundDimPercent` in `crt-me.settings.json` sets how dark the screen goes around a selected full-screen output: 0 to 100, 75 by default. It has no menu entry; save the file and it applies within a second or so.
+
+*Reset settings to default...* in the tray menu asks first, then puts the settings, the TV unit and the window back to how a first run has them. Screenshots and unit files are left alone.
 
 Tray choices and window positions are saved in `crt-me.settings.json` beside `crt-me.exe` and restored at the next start. Delete the file to go back to the defaults.
 

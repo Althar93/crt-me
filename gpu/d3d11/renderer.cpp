@@ -317,14 +317,14 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {},
         {float(tube.mask), float(tube.faceplate), float(tube.damperWires), settings.exactMask ? 1.0f : 0.0f},
         // Only a window can be seen through; a saved picture is black to its edges.
-        {view.shadow && settings.softEdge ? shadowWidthMm(tube) : 0.0f, 0, 0, 0},
+        {view.shadow && settings.softEdge ? shadowWidthMm(tube) : 0.0f, view.buttons, 0, 0},
         // Strengths are assumed: none of these has a measured figure for a particular set.
         {settings.saturation ? 0.06f : 0.0f, settings.saturation ? 0.12f : 0.0f,
             settings.scatter ? 0.02f : 0.0f, settings.grain ? 0.07f : 0.0f},
         // Doming: how far the colour strays. Burn-in: light lost after long use. The tail: the
         // level it starts from, and what is left of it after this frame.
         {settings.doming ? 0.3f : 0.0f, settings.burnIn ? 0.3f : 0.0f,
-            settings.faintTail ? 0.008f : 0.0f, float(std::exp(-view.seconds / 0.4))}};
+            settings.faintTail ? 0.0015f : 0.0f, float(std::exp(-view.seconds / 0.4))}};
     const crt::Bleed& bleed = crt::kBleed[settings.bleed];
     if (settings.bleed) {
         // A Gaussian is 3 dB down at a sigma of 0.1325 / bandwidth.

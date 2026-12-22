@@ -35,7 +35,6 @@ constexpr UINT kModalTimer = 1;
 constexpr UINT kHoverTimer = 2;
 constexpr UINT kExitTimer = 3; // closes the program once the set has switched off
 constexpr int kHotkeyEdit = 1;
-constexpr int kHotkeyShot = 2;
 constexpr UINT kOutputSnapped = WM_APP + 5;
 
 // Parts of the window that can be grabbed.
@@ -58,7 +57,7 @@ enum MenuId : UINT {
     kMenuMatchPixels, kMenuShot, kMenuShotFolder, kMenuShotPng, kMenuShotJpg,
     kMenuBleedOff, kMenuBleedTypical, kMenuBleedHeavy, kMenuRollingScan,
     kMenuUnitBuiltIn, kMenuUnitFolder, kMenuExactMask, kMenuSoftEdge, kMenuAbout,
-    kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrain, kMenuBurnIn,
+    kMenuReset, kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrain, kMenuBurnIn,
     kMenuUnitFirst = 1000, // one for each file in the units folder
 };
 
@@ -110,6 +109,10 @@ struct App {
     long long drawnField = -1;
     ULONGLONG aboutSince = 0;         // when the About card went up; 0 while it is down
     bool aboutButton = false;
+    int dimPercent = 75;              // from the settings file, which may be edited while running
+    std::filesystem::file_time_type settingsStamp{};
+    int fullDimPercent = 100;
+    float dimNow = 0;                 // how dark the surround is at this moment, in percent
     bool saveFailed = false;          // so that the failure is only reported once
     Unit unit;                       // the set in use
     std::wstring unitFile;           // its file in the units folder; empty for the built-in set
@@ -135,6 +138,7 @@ struct App {
     Button pressed = kNoButton; // the corner button held down
     bool ignorePointer = false; // for the unit test: the frame must not depend on the mouse
     bool exiting = false;       // switching off before closing
+    bool sourceDragged = false; // the source button was taken off the output
     bool helpWasUp = false;     // whether the card was up when help was pressed
     RECT beforeFull{};          // where the output was before a double-click filled the screen
     ULONGLONG pressedAt = 0;    // the last press on a separate output, to tell a double one
@@ -253,6 +257,7 @@ void redraw()
     View view = currentView();
     view.separateFrames = app.separateFrames;
     view.frameOpacity = app.outputFrame;
+    view.buttons = app.outputFrame;
     view.borderWidth = app.editMode ? 6.0f : 0.0f;
     view.shadow = true;
     view.testPattern = app.testPattern;
@@ -315,6 +320,8 @@ void setClickThrough(bool through)
 }
 
 // A click-through window gets no mouse messages, so the cursor is polled instead.
+Button buttonAt(POINT p);
+
 void updateHover()
 {
     if (!app.ready || app.sizing || !IsWindowVisible(app.hwnd))
@@ -334,7 +341,8 @@ void updateHover()
     if (!app.editMode && !app.separateFrames) {
         // Do not grab a drag that started in the window underneath.
         const bool buttonDown = GetAsyncKeyState(VK_LBUTTON) < 0 || GetAsyncKeyState(VK_RBUTTON) < 0;
-        const bool interactive = zone && (app.interactive || !buttonDown);
+        const bool onButton = app.outputFrame > 0.1f && buttonAt(cursor);
+        const bool interactive = app.pressed || ((zone || onButton) && (app.interactive || !buttonDown));
         if (interactive != app.interactive) {
             app.interactive = interactive;
             setClickThrough(!interactive);
@@ -451,10 +459,12 @@ void updateSelection()
     const bool down = GetAsyncKeyState(VK_LBUTTON) < 0 || GetAsyncKeyState(VK_RBUTTON) < 0;
     const bool clicked = down && !app.buttonWasDown;
     app.buttonWasDown = down;
-    if (!app.separateFrames || !IsWindowVisible(app.hwnd)) {
+    if (!app.separateFrames || !IsWindowVisible(app.hwnd) || IsIconic(app.hwnd)) {
         app.selected = false;
         return;
     }
+    if (app.ignorePointer)
+        return; // the unit test selects for itself, whatever else is going on
     if (GetAsyncKeyState(VK_ESCAPE) < 0) {
         app.selected = false; // the running program gets the Esc as well
         return;
@@ -478,13 +488,35 @@ void updateSelection()
         app.selected = false;
 }
 
-// Darkens the rest of the screen while a separate output is selected.
+bool watchingFullScreen();
+bool fillsScreen();
+void applyDim();
+
+// Darkens the rest of the screen around a full-screen output: partly while a separate one is
+// selected, blacked out once it is just being watched. Never for a smaller or minimised one.
 void updateDim()
 {
     const HWND front = GetForegroundWindow();
-    const bool wanted = app.dim && app.selected && app.separateFrames && IsWindowVisible(app.hwnd);
-    if (wanted == app.dimmed)
+    const bool full = app.dim && watchingFullScreen() && app.fullDimPercent > 0;
+    const bool minimised = IsIconic(app.hwnd) != FALSE;
+    const bool wanted = !minimised
+        && (full || (app.dim && app.selected && app.separateFrames && IsWindowVisible(app.hwnd) && fillsScreen()));
+    const float target = !wanted ? 0.0f : float(full ? app.fullDimPercent : app.dimPercent);
+    // Into black over a second or so, back quickly. A separate output drops behind other windows
+    // when it is let go, so there the dimming goes at once rather than fade over it.
+    float next = target > app.dimNow ? std::min(target, app.dimNow + (app.dimNow < app.dimPercent ? 25.0f : 1.0f))
+                                     : std::max(target, app.dimNow - 25.0f);
+    if (!wanted && (app.separateFrames || minimised))
+        next = 0;
+    const bool changed = next != app.dimNow;
+    app.dimNow = next;
+    if (changed)
+        applyDim();
+    if (wanted == app.dimmed) {
+        if (!wanted && changed && next <= 0)
+            ShowWindow(app.dim, SW_HIDE);
         return;
+    }
     app.dimmed = wanted;
     constexpr UINT still = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
     if (wanted) {
@@ -495,7 +527,8 @@ void updateDim()
             GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN),
             SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else {
-        ShowWindow(app.dim, SW_HIDE);
+        if (app.dimNow <= 0)
+            ShowWindow(app.dim, SW_HIDE);
         if (app.separateFrames) {
             // Back among the ordinary windows, behind the one just selected.
             SetWindowPos(app.hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, still);
@@ -515,8 +548,6 @@ Button buttonAt(POINT p)
     auto on = [&](int fromRight) {
         return std::hypot(p.x - (r.right - scaled(fromRight)), p.y - (r.top + scaled(28))) <= scaled(15);
     };
-    if (!app.separateFrames)
-        return kNoButton;
     return on(28) ? kPowerButton : on(62) ? kHelpButton : on(96) ? kSourceButton
         : on(130) ? kShotButton : kNoButton;
 }
@@ -535,8 +566,6 @@ void noteCursor()
 // is half see-through, solid with the pointer at it, and gone while the output is selected.
 void updateFrames()
 {
-    if (!app.separateFrames)
-        return;
     noteCursor();
     POINT cursor{};
     GetCursorPos(&cursor);
@@ -550,7 +579,8 @@ void updateFrames()
         return PtInRect(&outer, cursor) && !PtInRect(&inner, cursor);
     };
     const bool aiming = app.pressed == kSourceButton;
-    app.source.setOpacity(aiming ? 255 : app.dimmed ? 0 : atEdge(app.source.hwnd()) ? 255 : 128);
+    if (app.separateFrames || aiming)
+        app.source.setOpacity(aiming ? 255 : app.dimmed ? 0 : atEdge(app.source.hwnd()) ? 255 : 128);
     const ULONGLONG now = GetTickCount64();
     RECT outputRect;
     GetWindowRect(app.hwnd, &outputRect);
@@ -601,10 +631,34 @@ void updateAbout()
         showAbout(false);
 }
 
-// A selected output is being watched, so a pointer left lying on it is put away.
+bool pointerStill()
+{
+    return !app.editMode && !app.menuOpen && GetTickCount64() - app.cursorMoved > 2000;
+}
+
+// Filling its screen in one direction or the other, as a double-click leaves it.
+bool fillsScreen()
+{
+    RECT r;
+    GetWindowRect(app.hwnd, &r);
+    MONITORINFO info{sizeof(info)};
+    GetMonitorInfoW(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST), &info);
+    return r.right - r.left >= info.rcMonitor.right - info.rcMonitor.left - 1
+        || r.bottom - r.top >= info.rcMonitor.bottom - info.rcMonitor.top - 1;
+}
+
+// Full screen with nothing but the picture to look at: the surround may go black. A separate
+// output has to be selected, or another program may be in use beside it.
+bool watchingFullScreen()
+{
+    return pointerStill() && app.outputFrame <= 0.0f && (app.selected || !app.separateFrames)
+        && IsWindowVisible(app.hwnd) && !IsIconic(app.hwnd) && fillsScreen();
+}
+
+// Something being watched, so a pointer left lying on it is put away.
 bool cursorIdle()
 {
-    return app.selected && !app.editMode && !app.menuOpen && GetTickCount64() - app.cursorMoved > 2000;
+    return pointerStill() && (app.selected || watchingFullScreen());
 }
 
 // Windows lets a program hide the pointer only over its own windows. The darkened surround is one,
@@ -810,17 +864,47 @@ void reloadUnit()
     }
 }
 
+void applyDim()
+{
+    if (app.dim)
+        SetLayeredWindowAttributes(app.dim, 0, BYTE(std::lround(app.dimNow * 2.55f)), LWA_ALPHA);
+}
+
+// The dimming has no menu entry, so a change saved to the file by hand is taken up.
+void rereadDim()
+{
+    std::error_code gone;
+    const auto stamp = std::filesystem::last_write_time(settingsFile(), gone);
+    if (gone || stamp == app.settingsStamp)
+        return;
+    app.settingsStamp = stamp;
+    std::ifstream in(settingsFile(), std::ios::binary);
+    std::string text(64 * 1024, '\0');
+    in.read(text.data(), std::streamsize(text.size()));
+    text.resize(size_t(in.gcount()));
+    UserState state;
+    state.dimPercent = app.dimPercent;
+    state.fullscreenDimPercent = app.fullDimPercent;
+    if (fromJson(text, state)) {
+        app.dimPercent = state.dimPercent;
+        app.fullDimPercent = state.fullscreenDimPercent;
+    }
+}
+
 // Writes the settings file if anything has changed since it was last written.
 void saveState()
 {
     if (!app.remember)
         return;
+    rereadDim(); // before it could be written over
     UserState state;
     state.settings = app.settings;
     state.lockAspect = app.lockAspect;
     state.separateFrames = app.separateFrames;
     state.matchPixels = app.matchPixels;
     state.jpeg = app.shotJpeg;
+    state.dimPercent = app.dimPercent;
+    state.fullscreenDimPercent = app.fullDimPercent;
     GetWindowRect(app.hwnd, &state.output);
     if (app.separateFrames)
         state.source = app.source.sourceRect();
@@ -846,6 +930,8 @@ void saveState()
     }
     if (saved) {
         app.savedState = text;
+        std::error_code ignored;
+        app.settingsStamp = std::filesystem::last_write_time(file, ignored);
     } else if (!app.saveFailed) {
         notify(L"Settings could not be saved. Is " + file.filename().wstring() + L" open or read-only?");
     }
@@ -983,6 +1069,32 @@ void trayIcon(DWORD action)
     Shell_NotifyIconW(action, &data);
 }
 
+// Everything the settings file remembers, back to how a first run has it. Screenshots and unit
+// files are not touched.
+void resetSettings()
+{
+    setEditMode(false);
+    setSeparateFrames(false);
+    const UserState fresh;
+    app.settings = fresh.settings;
+    app.lockAspect = fresh.lockAspect;
+    app.matchPixels = fresh.matchPixels;
+    app.shotJpeg = fresh.jpeg;
+    app.dimPercent = fresh.dimPercent;
+    app.fullDimPercent = fresh.fullscreenDimPercent;
+    app.detectedScale = 0;
+    app.beforeFull = {};
+    chooseUnit(L"");
+    // The window as at a first start: in the middle of the main screen, 4:3, 60% of its height.
+    const int screenW = GetSystemMetrics(SM_CXSCREEN), screenH = GetSystemMetrics(SM_CYSCREEN);
+    const int height = screenH * 3 / 5, width = height * 4 / 3;
+    SetWindowPos(app.hwnd, nullptr, (screenW - width) / 2, (screenH - height) / 2, width, height,
+        SWP_NOZORDER | SWP_NOACTIVATE);
+    app.introUntil = GetTickCount64() + kIntroMs;
+    followMonitor();
+    redraw();
+}
+
 void showTrayMenu()
 {
     HMENU menu = CreatePopupMenu();
@@ -1097,13 +1209,14 @@ void showTrayMenu()
         item(kMenuUnitFolder, L"Open units folder", false);
     });
     group(L"Screenshots", [&] {
-        item(kMenuShot, L"Save screenshot\tCtrl+Alt+S", false);
+        item(kMenuShot, L"Save screenshot", false);
         item(kMenuShotFolder, L"Open screenshots folder", false);
         line();
         item(kMenuShotPng, L"Save as PNG", !app.shotJpeg);
         item(kMenuShotJpg, L"Save as JPG", app.shotJpeg);
     });
     line();
+    item(kMenuReset, L"Reset settings to default...", false);
     item(kMenuAbout, L"About CRT-me " CRTME_VERSION, app.aboutSince != 0);
     item(kMenuExit, L"Exit", false);
 
@@ -1252,12 +1365,15 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         return 0;
     }
     switch (message) {
-    case WM_MOUSEACTIVATE:
-        if (app.separateFrames)
-            return MA_NOACTIVATE; // the running program keeps the keyboard
+    case WM_MOUSEACTIVATE: {
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        // The running program keeps the keyboard, and a button never takes it.
+        if (app.separateFrames || (app.outputFrame > 0.1f && buttonAt(cursor)))
+            return MA_NOACTIVATE;
         break;
-    case WM_LBUTTONDOWN:
-        if (app.separateFrames) {
+    }
+    case WM_LBUTTONDOWN: {
             POINT cursor{};
             GetCursorPos(&cursor);
             // Only a button that can be seen can be pressed.
@@ -1265,11 +1381,13 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
                 app.pressed = buttonAt(cursor);
                 app.helpWasUp = app.aboutSince != 0; // the press itself takes the card down
                 if (app.pressed == kSourceButton) {
+                    app.sourceDragged = false;
                     app.selected = false; // the screen has to be seen to be aimed at
+                    app.source.show(true); // the green frame shows what is being aimed at
                     SetCursor(LoadCursorW(nullptr, IDC_CROSS));
                 }
                 SetCapture(hwnd);
-            } else {
+            } else if (app.separateFrames) {
                 holdOutput();
             }
         }
@@ -1288,8 +1406,10 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             GetWindowRect(hwnd, &output);
             SetCursor(LoadCursorW(nullptr, IDC_CROSS));
             // Not while still on the output: that would aim at whatever lies behind it.
-            if (!PtInRect(&output, cursor))
+            if (!PtInRect(&output, cursor)) {
+                app.sourceDragged = true;
                 app.source.aim(cursor);
+            }
         }
         if (app.held)
             moveHeldOutput();
@@ -1303,8 +1423,22 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             GetCursorPos(&cursor);
             const bool chosen = message == WM_LBUTTONUP && buttonAt(cursor) == button;
             ReleaseCapture();
-            if (button == kSourceButton)
-                app.source.drop();
+            if (button == kSourceButton) {
+                // Just clicked: no source of its own, the window shows what is behind it again.
+                if (chosen && !app.sourceDragged) {
+                    if (app.separateFrames)
+                        PostMessageW(hwnd, WM_COMMAND, kMenuFrames, 0);
+                } else if (!app.separateFrames && app.source.aimed()) {
+                    // Picked from the single window: it now needs a frame of its own.
+                    const RECT target = app.source.sourceRect();
+                    setSeparateFrames(true);
+                    app.source.setArea(target);
+                    app.source.drop();
+                } else {
+                    app.source.drop();
+                }
+                app.source.show(app.separateFrames && IsWindowVisible(hwnd));
+            }
             if (chosen && button == kPowerButton)
                 PostMessageW(hwnd, WM_COMMAND, kMenuExit, 0);
             if (chosen && button == kShotButton)
@@ -1318,8 +1452,18 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
     case WM_NCHITTEST:
         if (app.separateFrames)
             return HTCLIENT; // never a "title bar": see holdOutput
+        if (app.outputFrame > 0.1f && buttonAt({GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)}))
+            return HTCLIENT;
         return (app.editMode || app.interactive) ? hitTest(lparam) : HTTRANSPARENT;
     case WM_SETCURSOR:
+        if (hwnd == app.hwnd && LOWORD(lparam) == HTCLIENT && !cursorIdle() && app.outputFrame > 0.1f) {
+            POINT cursor{};
+            GetCursorPos(&cursor);
+            if (buttonAt(cursor)) {
+                SetCursor(LoadCursorW(nullptr, IDC_HAND));
+                return TRUE;
+            }
+        }
         noteCursor(); // this arrives before the timer has seen the pointer move
         if (hwnd == app.hwnd && LOWORD(lparam) == HTCLIENT && cursorIdle()) {
             SetCursor(nullptr);
@@ -1328,10 +1472,6 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         if (app.separateFrames && LOWORD(lparam) == HTCLIENT) {
             POINT cursor{};
             GetCursorPos(&cursor);
-            if (buttonAt(cursor)) {
-                SetCursor(LoadCursorW(nullptr, IDC_HAND));
-                return TRUE;
-            }
             const int zone = zoneAt(cursor);
             const bool across = zone & (kZoneLeft | kZoneRight), down = zone & (kZoneTop | kZoneBottom);
             const bool falling = !(zone & kZoneLeft) == !(zone & kZoneTop); // top-left or bottom-right
@@ -1418,8 +1558,6 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
     case WM_HOTKEY:
         if (wparam == kHotkeyEdit)
             setEditMode(!app.editMode);
-        else if (wparam == kHotkeyShot)
-            takeScreenshot();
         return 0;
     case kTrayMessage:
         if (LOWORD(lparam) == NIN_BALLOONUSERCLICK)
@@ -1480,6 +1618,13 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         case kMenuGrain: app.settings.grain = !app.settings.grain; break;
         case kMenuBurnIn: app.settings.burnIn = !app.settings.burnIn; break;
         case kMenuAbout: showAbout(!app.aboutSince); break;
+        case kMenuReset:
+            // Asked first: there is no undoing it.
+            if (MessageBoxW(nullptr,
+                    L"Put all settings, the TV unit and the window back to how they were at first?",
+                    L"CRT-me", MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST) == IDYES)
+                resetSettings();
+            break;
         case kMenuWhite9300: app.settings.white9300K = true; break;
         case kMenuWhiteD65: app.settings.white9300K = false; break;
         case kMenuSignal256: app.settings.signalWidth = 256; break;
@@ -1577,6 +1722,8 @@ void restoreState()
     app.lockAspect = state.lockAspect;
     app.matchPixels = state.matchPixels;
     app.shotJpeg = state.jpeg;
+    app.dimPercent = state.dimPercent;
+    app.fullDimPercent = state.fullscreenDimPercent;
     // A position is only used if a monitor is still there.
     auto onScreen = [](const RECT& r) { return !IsRectEmpty(&r) && MonitorFromRect(&r, MONITOR_DEFAULTTONULL); };
     auto moveOutput = [&] {
@@ -1891,6 +2038,53 @@ int unitTest(const std::wstring& reportPath)
     fprintf(report, "fills_screen=%d\nrestored=%d\n", filled, restored);
     bool pass = chosen && reloaded && kept && builtIn && shown == 1.0f && later == 0.0f && aboutUp
         && filled && restored;
+    // Reset puts changed settings and the built-in set back.
+    app.settings.exactMask = true;
+    app.settings.room = 2;
+    app.lockAspect = false;
+    resetSettings();
+    run(100);
+    const bool reset = !app.settings.exactMask && app.settings.room == 0 && app.lockAspect && !app.separateFrames
+        && app.unitFile.empty();
+    fprintf(report, "reset_to_default=%d\n", reset);
+    pass = pass && reset;
+    // Full screen and left alone, the surround goes black; a moment's movement brings it back.
+    toggleFullscreen();
+    app.introUntil = 0;
+    app.cursorMoved = 0;
+    run(5000);
+    const bool blacked = app.dimNow == float(app.fullDimPercent) && IsWindowVisible(app.dim);
+    app.cursorMoved = GetTickCount64();
+    run(600);
+    const bool lifted = app.dimNow == 0 && !IsWindowVisible(app.dim);
+    // Minimised, nothing is darkened, however long it is left.
+    app.cursorMoved = 0;
+    run(2500);
+    ShowWindow(app.hwnd, SW_SHOWMINNOACTIVE);
+    run(300);
+    const bool clear = app.dimNow == 0 && !IsWindowVisible(app.dim);
+    ShowWindow(app.hwnd, SW_SHOWNOACTIVATE);
+    run(300);
+    fprintf(report, "minimised_leaves_screen_alone=%d\n", clear);
+    pass = pass && clear;
+    toggleFullscreen();
+    // Selected but not full screen, the desktop is left alone; full screen, it darkens.
+    setSeparateFrames(true);
+    selectOutput();
+    run(500);
+    const bool smallClear = app.selected && app.dimNow == 0 && !IsWindowVisible(app.dim);
+    toggleFullscreen();
+    selectOutput();
+    app.cursorMoved = GetTickCount64();
+    run(500);
+    const bool fullDims = app.dimNow > 0 && IsWindowVisible(app.dim);
+    toggleFullscreen();
+    setSeparateFrames(false);
+    run(300);
+    fprintf(report, "selected_small_no_dim=%d\nselected_full_dims=%d\n", smallClear, fullDims);
+    pass = pass && smallClear && fullDims;
+    fprintf(report, "full_screen_goes_black=%d\nmovement_brings_it_back=%d\n", blacked, lifted);
+    pass = pass && blacked && lifted;
     // Closing switches the set off first: the window is still there part way, and gone after.
     beginExit();
     run(700);
@@ -2431,6 +2625,7 @@ int renderStill(int argc, wchar_t** argv)
     view.field = field;
     view.power = power;
     view.separateFrames = framed;
+    view.buttons = framed ? 1.0f : 0.0f;
     view.time = double(field) / crt::signalFor(settings.standard).fieldsPerSecond;
     double gpuMs = 0;
     // --after: one field of another picture first, then this one a field later.
@@ -2606,7 +2801,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         app.taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
         trayIcon(NIM_ADD);
         RegisterHotKey(app.hwnd, kHotkeyEdit, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'C');
-        RegisterHotKey(app.hwnd, kHotkeyShot, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'S');
         app.introUntil = GetTickCount64() + kIntroMs;
         SetTimer(app.hwnd, kHoverTimer, 30, nullptr);
 

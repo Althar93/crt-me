@@ -127,9 +127,9 @@ float damperShadow(float2 uv, float2 footprint)
     for (int i = 0; i < int(unit.z); ++i)
     {
         float at = unit.z > 1.5 ? (i + 1.0) / 3.0 : 2.0 / 3.0;
-        float sigma = max(0.08, 0.5 * footprint.y * picture.y); // mm
+        float sigma = max(0.05, 0.5 * footprint.y * picture.y); // mm
         float d = (uv.y - at) * picture.y;
-        shadow -= 0.5 * (0.08 / sigma) * exp(-d * d / (2.0 * sigma * sigma));
+        shadow -= 0.2 * (0.05 / sigma) * exp(-d * d / (2.0 * sigma * sigma));
     }
     return shadow;
 }

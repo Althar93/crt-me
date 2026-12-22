@@ -2,6 +2,17 @@
 
 CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork.
 
+## 0.3.0 (22 December 2026)
+
+- The damper wire's shadow on aperture grille sets is much fainter; it looked like a black line. Its strength is assumed.
+- Phosphor trails are weaker still: 0.8%, 0.3% and 0.2% of red, green and blue carry into the next field, and the long faint tail starts about five times lower.
+- The corner buttons are in the single window too. Dragging the source button from it switches to separate frames; with separate frames, a click on it goes back to showing what is behind the window.
+- Full screen: a selected output darkens the rest of the screen, which fades to black once the cursor and frames have gone. A smaller output no longer darkens anything, and nor does a minimised one.
+- The settings file has `backgroundDimPercent` (75) and `fullscreenDimPercent` (100) for those two levels.
+- *Reset settings to default* in the tray menu, after asking.
+- The About card credits the author.
+- Removed the `Ctrl+Alt+S` screenshot shortcut; use the tray menu or the camera button.
+
 ## 0.2.0 (22 December 2026)
 
 - Phosphor trails are much weaker by default: 5%, 2% and 1.2% of red, green and blue carry into the next field, down from 45%, 30% and 22%.

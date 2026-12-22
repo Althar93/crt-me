@@ -27,6 +27,7 @@ struct View {
     bool card = false;           // shows the card instead of the captured screen
     bool shadow = false;         // lets the black around the picture clear with distance
     float frameOpacity = 1;      // of that frame
+    float buttons = 0;           // opacity of the buttons at the top right
     double seconds = 1.0; // since the previous draw, for the supply and trails
     double time = 0;      // running clock, for hum and degauss
     crt::PowerState power;

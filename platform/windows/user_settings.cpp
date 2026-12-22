@@ -45,6 +45,8 @@ void visit(UserState& s, Flag flag, Number number, Rect rect)
     flag(L"separateFrames", s.separateFrames);
     flag(L"matchEnlargedPixels", s.matchPixels);
     flag(L"screenshotsAsJpg", s.jpeg);
+    number(L"backgroundDimPercent", s.dimPercent, 0, 100);
+    number(L"fullscreenDimPercent", s.fullscreenDimPercent, 0, 100);
     number(L"sourceScale", s.sourceScale, 1, 8);
     flag(L"sourceExact", s.sourceExact);
     rect(L"outputWindow", s.output);

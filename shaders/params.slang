@@ -27,7 +27,7 @@ cbuffer Params : register(b0)
     float4 standard; // line phase (cycles), PAL, encoder first and second colour cut-off
     float4 bleed;    // colour bleed: Gaussian sigma, delay, tail (samples), unused
     float4 unit;     // mask kind (slot, grille, dot), faceplate (sphere, cylinder, flat), damper wires, pixel-exact mask
-    float4 edge;     // shadow: how far the black around the picture reaches (mm, 0 for solid black)
+    float4 edge;     // shadow: how far the black around the picture reaches (mm, 0 for solid black); opacity of the buttons
     float4 phosphor; // saturation of green and of blue, electron scatter, grain
     float4 wear;     // doming (in domeMain: its share of this frame), burn-in (likewise), tail level and decay
 };

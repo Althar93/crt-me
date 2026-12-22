@@ -64,7 +64,7 @@ float4 screenPixel(float4 position)
     return float4(source.SampleLevel(linearClamp, at / sizes.xy, 0).rgb, 1);
 }
 
-// The buttons at the top right, coming and going with the yellow frame: from the right, close,
+// The buttons at the top right, coming and going with the mouse: from the right, close,
 // help, source, which is dragged onto what is to be shown, and screenshot. Each is on a dark disc, p being in units from its centre.
 float powerSymbol(float2 p, float scale)
 {
@@ -119,7 +119,7 @@ float4 cornerButtons(float2 position, float4 pixel)
         float mark = i == 0 ? powerSymbol(p, scale) : i == 1 ? helpSymbol(p, scale)
             : i == 2 ? sourceSymbol(p, scale) : cameraSymbol(p, scale);
         float3 colour = lerp(float3(0.06, 0.06, 0.06), float3(1.0, 0.9, 0.0), mark);
-        pixel = lerp(pixel, float4(colour, 1.0), disc * bands.w);
+        pixel = lerp(pixel, float4(colour, 1.0), disc * edge.y);
     }
     return pixel;
 }
@@ -132,7 +132,7 @@ float4 tubeMain(float4 position : SV_Position) : SV_Target
     float2 edge = min(position.xy, target.xy - position.xy);
     if (bands.z > 0.5 && min(edge.x, edge.y) < 2.0 * ui.z && target.w < 0.5)
         pixel = lerp(pixel, float4(1.0, 0.9, 0.0, 1.0), bands.w);
-    if (bands.z > 0.5 && bands.w > 0.0 && target.w < 0.5)
+    if (edge.y > 0.0 && target.w < 0.5)
         pixel = cornerButtons(position.xy, pixel);
     return pixel;
 }

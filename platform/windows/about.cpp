@@ -26,9 +26,9 @@ std::vector<std::uint8_t> drawAboutCard(int width, int height)
 
         const wchar_t* lines[]{
             L"CRT-ME " CRTME_VERSION,
+            L"BY CRAIG HUPIN (ALTHAR93)",
             L"",
             L"CTRL+ALT+C  MOVE / RESIZE",
-            L"CTRL+ALT+S  SCREENSHOT",
             L"SHIFT+DRAG  SNAP TO WINDOW",
             L"DBL CLICK   FULL SCREEN",
             L"ESC         LEAVE OUTPUT OR",
