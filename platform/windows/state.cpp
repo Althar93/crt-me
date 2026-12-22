@@ -1,0 +1,230 @@
+// What is kept in files beside the program: the settings and the screenshots.
+#include "platform/windows/app.h"
+
+namespace overlay {
+
+std::filesystem::path programFolder()
+{
+    wchar_t exe[MAX_PATH];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    return std::filesystem::path(exe).parent_path();
+}
+
+// Screenshots go beside the program.
+std::wstring screenshotFolder()
+{
+    return programFolder().wstring();
+}
+
+std::filesystem::path settingsFile()
+{
+    return programFolder() / L"crt-me.settings.json";
+}
+
+// The dimming has no menu entry, so a change saved to the file by hand is taken up.
+void rereadDim()
+{
+    std::error_code gone;
+    const auto stamp = std::filesystem::last_write_time(settingsFile(), gone);
+    if (gone || stamp == app.settingsStamp)
+        return;
+    app.settingsStamp = stamp;
+    std::ifstream in(settingsFile(), std::ios::binary);
+    std::string text(64 * 1024, '\0');
+    in.read(text.data(), std::streamsize(text.size()));
+    text.resize(size_t(in.gcount()));
+    UserState state;
+    state.dimPercent = app.dimPercent;
+    state.fullscreenDimPercent = app.fullDimPercent;
+    state.lockHotkey = app.lockHotkey;
+    if (fromJson(text, state)) {
+        if (state.lockHotkey != app.lockHotkey) {
+            app.lockHotkey = state.lockHotkey;
+            registerLockHotkey();
+        }
+        app.dimPercent = state.dimPercent;
+        app.fullDimPercent = state.fullscreenDimPercent;
+    }
+}
+
+// Writes the settings file if anything has changed since it was last written.
+void saveState()
+{
+    if (!app.remember)
+        return;
+    rereadDim(); // before it could be written over
+    UserState state;
+    state.settings = app.settings;
+    state.lockAspect = app.lockAspect;
+    state.separateFrames = app.separateFrames;
+    state.matchPixels = app.matchPixels;
+    state.jpeg = app.shotJpeg;
+    state.realWarmUp = app.realWarmUp;
+    state.realShutDown = app.realShutDown;
+    state.dimPercent = app.dimPercent;
+    state.fullscreenDimPercent = app.fullDimPercent;
+    state.lockHotkey = app.lockHotkey;
+    GetWindowRect(app.hwnd, &state.output);
+    if (app.separateFrames)
+        state.source = app.source.sourceRect();
+    state.sourceScale = app.source.scale();
+    state.sourceExact = app.source.exact();
+    state.unit = app.unitFile;
+    const std::string text = toJson(state);
+    if (text == app.savedState)
+        return;
+    // Written aside and then renamed, so that a crash cannot leave half a file.
+    const std::filesystem::path file = settingsFile(), aside = file.wstring() + L".new";
+    auto write = [&text](const std::filesystem::path& to) {
+        std::ofstream out(to, std::ios::binary | std::ios::trunc);
+        out << text;
+        out.close();
+        return !out.fail();
+    };
+    bool saved = write(aside) && MoveFileExW(aside.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING);
+    // An editor with the file open can stop it being replaced but still let it be written to.
+    if (!saved && write(file)) {
+        saved = true;
+        DeleteFileW(aside.c_str());
+    }
+    if (saved) {
+        app.savedState = text;
+        std::error_code ignored;
+        app.settingsStamp = std::filesystem::last_write_time(file, ignored);
+    } else if (!app.saveFailed) {
+        notify(L"Settings could not be saved. Is " + file.filename().wstring() + L" open or read-only?");
+    }
+    app.saveFailed = !saved;
+}
+
+UserState loadState()
+{
+    UserState state;
+    std::ifstream in(settingsFile(), std::ios::binary);
+    if (in) {
+        app.savedState.assign(std::istreambuf_iterator<char>(in), {});
+        fromJson(app.savedState, state); // unreadable: the defaults, rewritten in a moment
+    }
+    return state;
+}
+
+// Saves the tube's picture at the overlay's size. The overlay hides itself from screen capture,
+// so ordinary screenshot tools cannot do this.
+bool saveScreenshot(const std::wstring& folder, std::wstring& path)
+{
+    RECT client;
+    GetClientRect(app.hwnd, &client);
+    View view = currentView();
+    view.seconds = 0; // leaves the supply and trails where they are
+    double gpuMs = 0;
+    Image image{UINT(client.right), UINT(client.bottom), {}};
+    if (app.renderer.sourceWidth() <= 0 || !image.width || !image.height)
+        return false;
+    const Signalled as = signalled(view, app.tube, app.settings);
+    image.bgra = app.renderer.drawImage(image.width, image.height, view, as.tube, as.settings, gpuMs, true);
+    for (size_t i = 3; i < image.bgra.size(); i += 4)
+        image.bgra[i] = 255; // as it looks over black
+
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    wchar_t name[64];
+    swprintf_s(name, L"crt-%04u%02u%02u-%02u%02u%02u-%03u.%ls", now.wYear, now.wMonth, now.wDay,
+        now.wHour, now.wMinute, now.wSecond, now.wMilliseconds, app.shotJpeg ? L"jpg" : L"png");
+    path = (std::filesystem::path(folder) / name).wstring();
+    saveImage(path, image);
+    return true;
+}
+
+void takeScreenshot()
+{
+    try {
+        std::wstring path;
+        if (saveScreenshot(screenshotFolder(), path))
+            notify(L"Saved " + std::filesystem::path(path).filename().wstring() + L". Click to open the folder.");
+        else
+            notify(L"There is no picture to save yet.");
+    } catch (const winrt::hresult_error& error) {
+        notify(L"Screenshot failed: " + std::wstring(error.message()));
+    } catch (const std::exception&) {
+        notify(L"Screenshot failed: the folder could not be used.");
+    }
+}
+
+void openScreenshotFolder()
+{
+    try {
+        ShellExecuteW(nullptr, L"open", screenshotFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    } catch (const std::exception&) {
+        notify(L"The screenshot folder could not be opened.");
+    } catch (const winrt::hresult_error&) {
+        notify(L"The screenshot folder could not be opened.");
+    }
+}
+
+// Everything the settings file remembers, back to how a first run has it. Screenshots and unit
+// files are not touched.
+void resetSettings()
+{
+    setEditMode(false);
+    setSeparateFrames(false);
+    const UserState fresh;
+    app.settings = fresh.settings;
+    app.lockAspect = fresh.lockAspect;
+    app.matchPixels = fresh.matchPixels;
+    app.shotJpeg = fresh.jpeg;
+    app.realWarmUp = fresh.realWarmUp;
+    app.realShutDown = fresh.realShutDown;
+    app.dimPercent = fresh.dimPercent;
+    app.fullDimPercent = fresh.fullscreenDimPercent;
+    setLocked(false);
+    setReadout(false);
+    app.lockHotkey = fresh.lockHotkey;
+    registerLockHotkey();
+    app.detectedScale = 0;
+    app.beforeFull = {};
+    chooseUnit(fresh.unit);
+    // The window as at a first start: in the middle of the main screen, 4:3, 60% of its height.
+    const int screenW = GetSystemMetrics(SM_CXSCREEN), screenH = GetSystemMetrics(SM_CYSCREEN);
+    const int height = screenH * 3 / 5, width = height * 4 / 3;
+    SetWindowPos(app.hwnd, nullptr, (screenW - width) / 2, (screenH - height) / 2, width, height,
+        SWP_NOZORDER | SWP_NOACTIVATE);
+    app.introUntil = GetTickCount64() + kIntroMs;
+    followMonitor();
+    redraw();
+}
+
+void restoreState()
+{
+    const UserState state = loadState();
+    app.settings = state.settings;
+    chooseUnit(state.unit);
+    app.lockAspect = state.lockAspect;
+    app.matchPixels = state.matchPixels;
+    app.shotJpeg = state.jpeg;
+    app.realWarmUp = state.realWarmUp;
+    app.realShutDown = state.realShutDown;
+    app.dimPercent = state.dimPercent;
+    app.fullDimPercent = state.fullscreenDimPercent;
+    app.lockHotkey = state.lockHotkey;
+    // A position is only used if a monitor is still there.
+    auto onScreen = [](const RECT& r) { return !IsRectEmpty(&r) && MonitorFromRect(&r, MONITOR_DEFAULTTONULL); };
+    auto moveOutput = [&] {
+        if (onScreen(state.output))
+            SetWindowPos(app.hwnd, nullptr, state.output.left, state.output.top,
+                state.output.right - state.output.left, state.output.bottom - state.output.top,
+                SWP_NOZORDER | SWP_NOACTIVATE);
+    };
+    moveOutput();
+    if (state.separateFrames) {
+        setSeparateFrames(true);
+        if (onScreen(state.source)) {
+            if (state.sourceExact)
+                app.source.setArea(state.source);
+            else
+                app.source.place(state.source.left, state.source.top, state.sourceScale);
+        }
+    }
+    app.remember = true;
+}
+
+} // namespace overlay

@@ -16,6 +16,14 @@ find_program(SLANGC slangc HINTS "$ENV{VULKAN_SDK}/Bin" REQUIRED)
 
 add_executable(crt-me WIN32
   platform/windows/main.cpp
+  platform/windows/picture.cpp
+  platform/windows/controls.cpp
+  platform/windows/window.cpp
+  platform/windows/units.cpp
+  platform/windows/state.cpp
+  platform/windows/tray.cpp
+  platform/windows/tests.cpp
+  platform/windows/cli.cpp
   platform/windows/about.cpp
   platform/windows/capture.cpp
   platform/windows/image_io.cpp

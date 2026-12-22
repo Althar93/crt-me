@@ -80,6 +80,19 @@ tools/      glass ray tracer, calibration
 tests/      image tests on still inputs
 ```
 
+The Windows program, in `platform/windows/`, shares one `App` (`app.h`) between these files:
+
+| File | What is in it |
+|---|---|
+| `main.cpp` | window messages, the main loop, start-up |
+| `picture.cpp` | what is drawn and when, power and lettering |
+| `controls.cpp` | pointer, frames, corner buttons, dragging |
+| `window.cpp` | focus, lock, full screen, dimming |
+| `units.cpp` | TV unit, inputs, signals |
+| `state.cpp` | settings and screenshot files |
+| `tray.cpp` | tray icon and menu |
+| `tests.cpp`, `cli.cpp` | command line checks and still rendering |
+
 The renderer must run on a still image without any capture, so accuracy can be tested against photos.
 
 Licensing: several well-known CRT shaders are GPL. Check licences before copying code.

@@ -1,0 +1,339 @@
+// The pointer: the frames and corner buttons, and dragging and resizing by hand.
+#include "platform/windows/app.h"
+
+namespace overlay {
+
+int scaled(int value)
+{
+    return MulDiv(value, int(GetDpiForWindow(app.hwnd)), 96);
+}
+
+int zoneAt(POINT p)
+{
+    RECT r;
+    GetWindowRect(app.hwnd, &r);
+    if (!PtInRect(&r, p))
+        return 0;
+    const int band = scaled(kGrabBand);
+    int zone = 0;
+    if (p.x < r.left + band) zone |= kZoneLeft;
+    if (p.x >= r.right - band) zone |= kZoneRight;
+    if (p.y < r.top + band) zone |= kZoneTop;
+    if (p.y >= r.bottom - band) zone |= kZoneBottom;
+    if (!zone && std::abs(p.x - (r.left + r.right) / 2) < scaled(kGripHalfWidth)
+        && p.y >= r.top + scaled(kGripTop) && p.y < r.top + scaled(kGripBottom))
+        zone = kZoneMove;
+    return zone;
+}
+
+void setClickThrough(bool through)
+{
+    LONG_PTR style = GetWindowLongPtrW(app.hwnd, GWL_EXSTYLE);
+    style = through ? (style | WS_EX_TRANSPARENT) : (style & ~LONG_PTR(WS_EX_TRANSPARENT));
+    SetWindowLongPtrW(app.hwnd, GWL_EXSTYLE, style);
+}
+
+// Names the button under the pointer, but not while one is held.
+void updateNaming()
+{
+    POINT cursor{};
+    const bool may = app.ready && !app.locked && !app.pressed && !app.sizing && app.outputFrame > 0.1f
+        && !app.ignorePointer && GetCursorPos(&cursor);
+    const Button on = may ? buttonAt(cursor) : kNoButton;
+    if (on != app.hovered) {
+        app.hovered = on;
+        redraw();
+    }
+}
+
+// A click-through window gets no mouse messages, so the cursor is polled instead.
+void updateHover()
+{
+    if (!app.ready || app.sizing || app.locked || !IsWindowVisible(app.hwnd))
+        return;
+
+    POINT cursor;
+    RECT window;
+    if (!GetCursorPos(&cursor) || !GetWindowRect(app.hwnd, &window))
+        return;
+
+    int zone = zoneAt(cursor);
+    RECT outer = window, inner = window;
+    InflateRect(&outer, scaled(kRevealDistance), scaled(kRevealDistance));
+    InflateRect(&inner, -scaled(kRevealDistance), -scaled(kRevealDistance));
+    const bool nearEdge = PtInRect(&outer, cursor) && !PtInRect(&inner, cursor);
+
+    if (!app.editMode && !app.separateFrames) {
+        // Do not grab a drag that started in the window underneath.
+        const bool buttonDown = GetAsyncKeyState(VK_LBUTTON) < 0 || GetAsyncKeyState(VK_RBUTTON) < 0;
+        const bool onButton = app.outputFrame > 0.1f && buttonAt(cursor);
+        const bool interactive = app.pressed || ((zone || onButton) && (app.interactive || !buttonDown));
+        if (interactive != app.interactive) {
+            app.interactive = interactive;
+            setClickThrough(!interactive);
+        }
+        if (!interactive)
+            zone = 0;
+    }
+
+    const bool highlight = app.editMode || nearEdge || GetTickCount64() < app.introUntil;
+    if (highlight != app.highlight || zone != app.zone) {
+        app.highlight = highlight;
+        app.zone = zone;
+        redraw();
+    }
+}
+
+// The buttons in the output's top right corner, where tubeMain() draws them.
+// Where each button's middle is, across a window so wide. From the right, in groups set apart:
+// close, full screen and help; signal, input and source; TV unit. From the left, screenshot and its folder.
+int buttonAcross(Button button, int width, float scale)
+{
+    auto left = [&](int in) { return int(std::lround(in * scale)); };
+    auto right = [&](int in) { return width - left(in); };
+    switch (button) {
+    case kPowerButton: return right(28);
+    case kFullButton: return right(62);
+    case kHelpButton: return right(96);
+    case kSignalButton: return right(176);
+    case kInputButton: return right(142);
+    case kSourceButton: return right(210);
+    case kUnitButton: return right(256);
+    case kShotButton: return left(28);
+    default: return left(62);
+    }
+}
+
+Button buttonAt(POINT p)
+{
+    RECT r;
+    GetWindowRect(app.hwnd, &r);
+    const float scale = scaled(1000) / 1000.0f;
+    for (int i = kPowerButton; i <= kFullButton; ++i)
+        if (std::hypot(p.x - (r.left + buttonAcross(Button(i), r.right - r.left, scale)),
+                p.y - (r.top + scaled(28))) <= scaled(15))
+            return Button(i);
+    return kNoButton;
+}
+
+// Puts a button's name under it, held within the window.
+void nameButton(Renderer& renderer, View& view, Button button, int width, float scale)
+{
+    constexpr const wchar_t* names[]{L"", L"Close", L"Help", L"Source: drag onto a window", L"Screenshot",
+        L"TV unit", L"Input", L"Signal", L"Screenshot folder", L"Full screen"}; // as Button
+    if (button == kNoButton)
+        return;
+    const std::wstring name = button == kFullButton && view.full ? L"Exit full screen" : names[button];
+    if (name != renderer.labelName()) // drawn every frame while the pointer is on the button
+        renderer.setLabel(name, drawLabel(name), UINT(labelWidth(name)), UINT(kLabelHeight));
+    const int dot = std::max(int(std::lround(scale * 1.5f)), 1); // whole pixels to each dot
+    const int across = labelWidth(name) * dot, edge = int(std::lround(8 * scale));
+    view.label[0] = float(std::clamp(buttonAcross(button, width, scale) - across / 2, edge,
+        std::max(width - edge - across, edge)));
+    view.label[1] = float(std::lround(48 * scale));
+    view.label[2] = float(across);
+    view.label[3] = float(kLabelHeight * dot);
+}
+
+void noteCursor()
+{
+    POINT at{};
+    if (GetCursorPos(&at) && (at.x != app.cursorAt.x || at.y != app.cursorAt.y)) {
+        app.cursorAt = at;
+        app.cursorMoved = GetTickCount64();
+    }
+}
+
+// The yellow frame and its buttons come up when the pointer moves over the output (anywhere, while
+// the output is selected) or rests at its edge, then fade away. The green one
+// is half see-through, solid with the pointer at it, and gone while the output is selected.
+void updateFrames()
+{
+    noteCursor();
+    if (app.locked) {
+        if (app.outputFrame != 0) {
+            app.outputFrame = 0;
+            redraw();
+        }
+        return;
+    }
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    auto atEdge = [&cursor](HWND window) {
+        RECT outer;
+        GetWindowRect(window, &outer);
+        RECT inner = outer;
+        const int reach = scaled(kRevealDistance);
+        InflateRect(&outer, reach, reach);
+        InflateRect(&inner, -reach, -reach);
+        return PtInRect(&outer, cursor) && !PtInRect(&inner, cursor);
+    };
+    const bool aiming = app.pressed == kSourceButton;
+    if (app.separateFrames || aiming)
+        app.source.setOpacity(aiming ? 255 : app.dimmed ? 0 : atEdge(app.source.hwnd()) ? 255 : 128);
+    const ULONGLONG now = GetTickCount64();
+    RECT outputRect;
+    GetWindowRect(app.hwnd, &outputRect);
+    const bool stirred = now - app.cursorMoved < 100 && (app.dimmed || PtInRect(&outputRect, cursor));
+    // The buttons lie further in than the edge band, so they count too.
+    const bool pointed = !app.ignorePointer && (stirred || atEdge(app.hwnd) || buttonAt(cursor));
+    if (app.editMode || pointed || app.pressed || now < app.introUntil)
+        app.frameWanted = now;
+    constexpr float kHoldMs = 1500, kFadeMs = 333;
+    const float wanted = std::clamp(1.0f - (float(now - app.frameWanted) - kHoldMs) / kFadeMs, 0.0f, 1.0f);
+    // Coming up takes about a sixth of a second; going is timed above.
+    const float output = std::min(wanted, app.outputFrame + 0.3f);
+    if (output != app.outputFrame) {
+        app.outputFrame = output;
+        redraw();
+    }
+}
+
+bool pointerStill()
+{
+    return !app.editMode && !app.menuOpen && GetTickCount64() - app.cursorMoved > 2000;
+}
+
+// Something being watched, so a pointer left lying on it is put away.
+bool cursorIdle()
+{
+    return pointerStill() && (app.selected || watchingFullScreen());
+}
+
+// Locked, the pointer is over another program's window, as far as Windows is concerned, and only
+// the magnifier's call can put it away without taking its clicks. It hides it everywhere, so it is
+// shown again as soon as it moves, and on the way out.
+void hidePointer(bool hide)
+{
+    if (hide != app.pointerHidden && MagShowSystemCursor(!hide))
+        app.pointerHidden = hide;
+}
+
+bool restingOnLockedPicture()
+{
+    if (!app.locked || !pointerStill() || !IsWindowVisible(app.hwnd) || IsIconic(app.hwnd))
+        return false;
+    RECT area;
+    GetWindowRect(app.hwnd, &area);
+    if (isFullScreen()) { // the black around the picture too
+        MONITORINFO info{sizeof(info)};
+        GetMonitorInfoW(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST), &info);
+        area = info.rcMonitor;
+    }
+    return PtInRect(&area, app.cursorAt) != FALSE;
+}
+
+// Windows lets a program hide the pointer only over its own windows. The darkened surround is one,
+// but lets clicks through, so while the pointer rests it is made to take it.
+void updateCursor()
+{
+    noteCursor();
+    hidePointer(restingOnLockedPicture());
+    const bool hide = cursorIdle();
+    if (app.dim) {
+        const LONG_PTR style = GetWindowLongPtrW(app.dim, GWL_EXSTYLE);
+        const LONG_PTR wanted = hide && app.dimmed ? style & ~LONG_PTR(WS_EX_TRANSPARENT) : style | WS_EX_TRANSPARENT;
+        if (wanted != style) {
+            SetWindowLongPtrW(app.dim, GWL_EXSTYLE, wanted);
+            // Where it is already: this only makes Windows ask again whose pointer it is.
+            SetCursorPos(app.cursorAt.x, app.cursorAt.y);
+        }
+    }
+    const HWND under = WindowFromPoint(app.cursorAt);
+    if (hide && (under == app.hwnd || under == app.dim))
+        SetCursor(nullptr);
+}
+
+// Each good shake of the dragged window wears the set a tenth further, and says how far.
+void noteShake(int left, int top, double now)
+{
+    if (!app.shake.moved(left, top, now, scaled(70)))
+        return;
+    // One more shake of a set already wrecked knocks it right again.
+    app.settings.wearPercent = app.settings.wearPercent >= 100 ? 0 : std::min(app.settings.wearPercent + 20, 100);
+    showCaption(L"Wear " + std::to_wstring(app.settings.wearPercent) + L"%");
+    redraw();
+}
+
+LRESULT hitTest(LPARAM lparam)
+{
+    switch (zoneAt({GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)})) {
+    case kZoneTop | kZoneLeft: return HTTOPLEFT;
+    case kZoneTop | kZoneRight: return HTTOPRIGHT;
+    case kZoneBottom | kZoneLeft: return HTBOTTOMLEFT;
+    case kZoneBottom | kZoneRight: return HTBOTTOMRIGHT;
+    case kZoneLeft: return HTLEFT;
+    case kZoneRight: return HTRIGHT;
+    case kZoneTop: return HTTOP;
+    case kZoneBottom: return HTBOTTOM;
+    case kZoneMove: return HTCAPTION;
+    }
+    // In move / resize mode the whole window can be dragged.
+    return app.editMode ? HTCAPTION : HTTRANSPARENT;
+}
+
+// The separate output does its own dragging and resizing. Windows' own would give it the keyboard.
+void holdOutput()
+{
+    GetCursorPos(&app.heldFrom);
+    const ULONGLONG now = GetTickCount64();
+    const bool twice = now - app.pressedAt <= GetDoubleClickTime()
+        && std::abs(app.heldFrom.x - app.pressedWhere.x) <= GetSystemMetrics(SM_CXDOUBLECLK)
+        && std::abs(app.heldFrom.y - app.pressedWhere.y) <= GetSystemMetrics(SM_CYDOUBLECLK);
+    app.pressedAt = twice ? 0 : now;
+    app.pressedWhere = app.heldFrom;
+    if (twice) {
+        toggleFullscreen();
+        selectOutput();
+        return;
+    }
+    GetWindowRect(app.hwnd, &app.heldRect);
+    app.heldZone = zoneAt(app.heldFrom);
+    app.shake = {};
+    app.held = app.sizing = true;
+    SetCapture(app.hwnd);
+    app.drag.press(app.hwnd, app.heldFrom);
+    // Clicking the picture goes to the program in it, so that it can be used straight away.
+    if (const HWND window = snappedApplication())
+        SetForegroundWindow(window);
+    selectOutput();
+}
+
+void moveHeldOutput()
+{
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    const int dx = cursor.x - app.heldFrom.x, dy = cursor.y - app.heldFrom.y;
+    RECT r = app.heldRect;
+    const int zone = app.heldZone;
+    if (!zone || (zone & kZoneMove)) {
+        OffsetRect(&r, dx, dy);
+        app.drag.moving(app.hwnd, r, [](const RECT& target) { return target; });
+    } else {
+        if (zone & kZoneLeft) r.left = std::min(r.left + dx, r.right - kSmallestWidth);
+        if (zone & kZoneRight) r.right = std::max(r.right + dx, r.left + kSmallestWidth);
+        if (zone & kZoneTop) r.top = std::min(r.top + dy, r.bottom - 240);
+        if (zone & kZoneBottom) r.bottom = std::max(r.bottom + dy, r.top + 240);
+        if (app.lockAspect && !freeShape()) {
+            const bool left = zone & kZoneLeft, right = zone & kZoneRight, top = zone & kZoneTop,
+                bottom = zone & kZoneBottom;
+            const WPARAM edge = top ? (left ? WMSZ_TOPLEFT : right ? WMSZ_TOPRIGHT : WMSZ_TOP)
+                : bottom ? (left ? WMSZ_BOTTOMLEFT : right ? WMSZ_BOTTOMRIGHT : WMSZ_BOTTOM)
+                : left ? WMSZ_LEFT : WMSZ_RIGHT;
+            keepAspect(edge, r);
+        }
+    }
+    SetWindowPos(app.hwnd, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top,
+        SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void releaseOutput()
+{
+    if (!app.held)
+        return;
+    app.held = app.sizing = false; // first: releasing the capture calls back here
+    app.drag.end(app.hwnd);
+    ReleaseCapture();
+}
+
+} // namespace overlay
