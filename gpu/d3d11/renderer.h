@@ -30,7 +30,8 @@ struct View {
     bool caption = false;        // lays the caption over it
     bool full = false;             // fills the screen, so its button offers the way back
     float label[4]{};            // where the hovered button's name goes: left, top, width, height
-    float snow = 0;              // emulated: how much of the signal is lost to static
+    float snow = 0;              // how much of the picture is tuner static, which only the aerial input has
+    float muted = 0;             // how far the set blanks the picture while it changes over
     bool shadow = false;         // lets the black around the picture clear with distance
     float frameOpacity = 1;      // of that frame
     float buttons = 0;           // opacity of the buttons at the top right

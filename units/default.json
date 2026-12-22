@@ -2,10 +2,31 @@
   "name": "Default",
   "notes": "Not a real set: a flat-faced tube as tall as a 24-inch 16:9 LCD and as wide as the source needs, so nothing is stretched or barred. Every figure is assumed.",
   "sources": {},
-  "screen": { "widthMm": 531, "heightMm": 299, "source": "match" },
-  "mask": { "type": "slot", "pitchMm": 0.75, "slotPitchMm": 0.8, "stripeFill": 0.7, "slotFill": 0.85 },
-  "glass": { "shape": "flat", "thicknessMm": 14, "index": 1.53, "transmission": 0.55, "viewingDistanceMm": 1000 },
-  "inputs": ["rgb", "svideo", "composite", "rf"],
+  "screen": {
+    "widthMm": 531,
+    "heightMm": 299,
+    "source": "match"
+  },
+  "mask": {
+    "type": "slot",
+    "pitchMm": 0.75,
+    "slotPitchMm": 0.8,
+    "stripeFill": 0.7,
+    "slotFill": 0.85
+  },
+  "glass": {
+    "shape": "flat",
+    "thicknessMm": 14,
+    "index": 1.53,
+    "transmission": 0.55,
+    "viewingDistanceMm": 1000
+  },
+  "inputs": [
+    "rgb",
+    "svideo",
+    "composite",
+    "rf"
+  ],
   "input": "rgb",
   "signal": "native"
 }

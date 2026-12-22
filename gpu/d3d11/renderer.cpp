@@ -68,6 +68,7 @@ struct FrameParams {
     float phosphor[4];
     float wear[4];
     float label[4];
+    float tuning[4];
 };
 
 // Halation is computed on a coarse grid over the picture: it is wide and soft.
@@ -258,7 +259,9 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
     const crt::Tube& tube, const crt::Settings& settings)
 {
     const float signalWidth = float(settings.signalWidth);
-    const bool encoded = settings.connection != crt::Connection::Rgb;
+    // Static comes out of the tuner, so while there is any the set is on its aerial input.
+    const crt::Connection connection = view.snow > 0 ? crt::Connection::Rf : settings.connection;
+    const bool encoded = connection != crt::Connection::Rgb;
     // Samples along each line as they reach the video amplifier.
     const crt::Signal signal = crt::signalFor(settings.standard);
     const UINT lineSamples = encoded ? signal.samplesPerLine : settings.signalWidth;
@@ -269,7 +272,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
     // The supply answers over some tens of milliseconds; trails fade once per field.
     const float smoothing = float(1.0 - std::exp(-view.seconds / 0.06));
     const float fields = float(view.seconds * signal.fieldsPerSecond);
-    const double lumaHz = settings.connection == crt::Connection::Rf ? signal.rfLumaHz : signal.lumaHz;
+    const double lumaHz = connection == crt::Connection::Rf ? signal.rfLumaHz : signal.lumaHz;
     const bool card = view.card && cardView_;
     ID3D11ShaderResourceView* const picture = card ? cardView_.get() : sourceView_.get();
     FrameParams p{{view.cropOrigin[0], view.cropOrigin[1], view.cropSize[0], view.cropSize[1]},
@@ -301,7 +304,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
             tube.transmission, tube.phosphorAlbedo},
         {tube.widthMm, tube.heightMm, float(kHaloRadius), float(lineSamples)},
         {float(signal.subcarrierHz / signal.sampleHz()), float(signal.fieldPhase(view.field)),
-            float(settings.connection), float(view.field % 997)},
+            float(connection), float(view.field % 997)},
         {rf.noise, rf.ghost, float(rf.ghostSeconds * signal.sampleHz()), rf.soundBeat},
         {float(lumaHz / signal.sampleHz()), float(signal.decodeChromaHz / signal.sampleHz()), view.separateFrames ? 1.0f : 0.0f, view.frameOpacity},
         {faults.convergenceMm / tube.widthMm, faults.defocus, faults.breathing, faults.limiter},
@@ -309,7 +312,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {power.width, power.height, power.brightness, power.degauss},
         {power.glow, power.radius, power.split, float(std::fmod(view.time, 1000.0) * signal.mainsHz / 50.0)},
         {smoothing, settings.overscan ? crt::kOverscan : 0.0f,
-            float(signal.soundBeatHz / signal.subcarrierHz), view.snow},
+            float(signal.soundBeatHz / signal.subcarrierHz), 0.0f},
         {settings.trails ? std::pow(tube.persistence[0], fields) : 0.0f,
             settings.trails ? std::pow(tube.persistence[1], fields) : 0.0f,
             settings.trails ? std::pow(tube.persistence[2], fields) : 0.0f, view.full ? 1.0f : 0.0f},
@@ -326,7 +329,10 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         // level it starts from, and what is left of it after this frame.
         {settings.doming ? 0.3f : 0.0f, settings.burnIn ? 0.3f : 0.0f,
             settings.faintTail ? 0.0015f : 0.0f, float(std::exp(-view.seconds / 0.4))},
-        {view.label[0], view.label[1], view.label[2], view.label[3]}};
+        {view.label[0], view.label[1], view.label[2], view.label[3]},
+        // The IF passes the video band and the 0.75 MHz left of the other sideband; each of
+        // the two parts of the noise is low-passed at half of that.
+        {view.snow, view.muted, float(0.5 * (signal.rfLumaHz + 0.75e6) / signal.sampleHz())}};
     const crt::Bleed& bleed = crt::kBleed[settings.bleed];
     if (settings.bleed) {
         // A Gaussian is 3 dB down at a sigma of 0.1325 / bandwidth.

@@ -58,7 +58,7 @@ For pixel art, set the line count to match the game (usually 240), then line the
 | Close the program | The power button at the output's top right, shown when the pointer moves over it; or *Exit* in the tray menu. The set switches off before the window goes; asking twice closes at once |
 | Version and shortcuts | Tray: *About CRT-me*, or the **?** button at the output's top right; shown on the tube, `Esc` or a click closes it |
 | Play with the mouse | `Ctrl+Alt+L` or *Lock* in the tray: no frames or buttons, and every click goes to what is beneath. The same again unlocks |
-| Change the TV unit, input or signal | The buttons above, or *TV unit* and *Signal and input* in the tray menu. Changing input or signal brings a moment of static (emulated) |
+| Change the TV unit, input or signal | The buttons above, or *TV unit* and *Signal and input* in the tray menu. Switching to the aerial input, or changing signal on it or the TV unit, brings a moment of static; other changes blank the picture briefly |
 | Show a test card | *Debug > Test card* in the tray menu: SMPTE bars on NTSC, otherwise a PAL card with bars, grey steps, a circle, a grid and gratings |
 | Show FPS and latency | *Debug > Benchmark* in the tray menu; see [Benchmark](#benchmark) |
 | Wear the set | Drag the window and shake it hard: each shake adds 20% wear (emulated), shown on screen; a shake at 100% brings it back to 0%. It is not saved: closing the program clears it. *Wear from shaking* in the tray repairs it |

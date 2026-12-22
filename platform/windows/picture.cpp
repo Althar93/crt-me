@@ -178,12 +178,18 @@ void redraw()
     }
     view.caption = !app.aboutSince && (app.captionUntil != 0 || app.readout);
     const int tuned = int(app.settings.connection) * 8 + int(app.settings.standard);
-    if (app.tunedTo >= 0 && tuned != app.tunedTo)
+    const bool otherUnit = app.unitFile != app.tunedUnit;
+    if (app.tunedTo >= 0 && (tuned != app.tunedTo || otherUnit)) {
         app.retunedAt = seconds();
+        // Only a tuner makes static: another input is just blank while the set changes over.
+        app.showsStatic = otherUnit || app.settings.connection == crt::Connection::Rf;
+    }
     app.tunedTo = tuned;
+    app.tunedUnit = app.unitFile;
     // Full at first, the picture coming back through it over the last third.
     const double since = seconds() - app.retunedAt;
-    view.snow = float(std::clamp((kSnowSeconds - since) / (kSnowSeconds / 3), 0.0, 1.0));
+    const float changing = float(std::clamp((kSnowSeconds - since) / (kSnowSeconds / 3), 0.0, 1.0));
+    (app.showsStatic ? view.snow : view.muted) = changing;
     view.activeZone = app.zone;
     view.seconds = view.time - app.drawnAt;
     app.drawnAt = view.time;

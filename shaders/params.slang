@@ -22,7 +22,7 @@ cbuffer Params : register(b0)
     float4 faults2; // pincushion, tilt, hum, line jitter (picture widths)
     float4 power;   // raster width, height, brightness, degauss
     float4 collapse; // switching off: glow, spread (mm), beams apart (mm); time (s)
-    float4 supply;  // supply smoothing, overscan, sound beat / subcarrier, static
+    float4 supply;  // supply smoothing, overscan, sound beat / subcarrier, unused
     float4 trail;   // light carried over to the next field, per colour; fills the screen
     float4 standard; // line phase (cycles), PAL, encoder first and second colour cut-off
     float4 bleed;    // colour bleed: Gaussian sigma, delay, tail (samples), unused
@@ -31,6 +31,7 @@ cbuffer Params : register(b0)
     float4 phosphor; // saturation of green and of blue, electron scatter, grain
     float4 wear;     // doming (in domeMain: its share of this frame), burn-in (likewise), tail level and decay
     float4 label;    // the hovered button's name: left, top, width, height (output pixels); width 0 for none
+    float4 tuning;   // static, muted, IF cut-off (cycles per sample), unused
 };
 
 Texture2D<float4> source : register(t0);  // each pass reads its input here

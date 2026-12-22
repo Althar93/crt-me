@@ -50,7 +50,7 @@ The same moment of [*Sunrush*](https://github.com/wagiminator/C64-Games/tree/mai
 
 ## Changing channel, and wear
 
-Changing the input or signal brings a moment of static. A set can also be worn: pick *Worn* in the tray, or shake the window hard to build up wear until you close the program. The static and the shaking are emulated.
+Changing channel on the aerial input, or changing TV unit, brings a moment of static; the other inputs blank briefly. A set can also be worn: pick *Worn* in the tray, or shake the window hard to build up wear until you close the program. The static is simulated from tuner noise; the shaking is emulated.
 
 ![Static while the input changes, the picture returning, a worn set over aerial, and a Commodore 1702 over composite](docs/images/features.jpg)
 
@@ -63,7 +63,7 @@ Changing the input or signal brings a moment of static. A set can also be worn: 
 - Scanlines, slot mask, curvature, halation, reflections, colour bleed, phosphor trails, and the faults of a typical or worn set.
 - Profiles of particular sets, as [JSON files you can write](units/README.md), including *Default*, a made-up flat one that takes the source's shape, whatever that is; double-clicked with no separate source, it filters the whole screen.
 - Snaps to a window or video, screenshots, and remembered settings.
-- A lock that leaves the mouse to your game, static when changing channel, and wear you can shake into the set.
+- A lock that leaves the mouse to your game, static on the aerial input, and wear you can shake into the set.
 
 ## The buttons
 

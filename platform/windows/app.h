@@ -137,11 +137,13 @@ struct App {
     int standardBefore = -1;          // likewise
     int standardForced = -1;          // and what the set switched it to
     int tunedTo = -1;                 // input and standard last drawn
+    std::wstring tunedUnit;           // and the TV unit
+    bool showsStatic = false;         // the change in hand brings static, not a blank
     bool readout = false;             // frames a second and latency, on the picture
     std::wstring readoutText, captionText;
     double readoutSince = 0;          // when the figures now being gathered began
     int readoutDraws = 0;
-    double retunedAt = -10;           // when they last changed, which brings static
+    double retunedAt = -10;           // when any of those last changed
     Button hovered = kNoButton;       // the button the pointer is on, which is named
     bool locked = false;              // the mouse is left to whatever is being used beneath
     std::wstring lockHotkey = L"Ctrl+Alt+L";
@@ -199,7 +201,7 @@ extern App app; // main.cpp
 
 constexpr double kJoltSeconds = 0.8;
 
-constexpr double kSnowSeconds = 0.35; // of static when the input or signal is changed
+constexpr double kSnowSeconds = 0.35; // of static or blank when the set changes over
 
 // The Native signal has the source's resolution: a pixel for each of the source's and a line for
 // each of its lines (of the original ones, where it was found enlarged), up to a limit. The beam

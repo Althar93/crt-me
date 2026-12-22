@@ -43,6 +43,31 @@ float2 received(int x, int line)
     return float2(v, v);
 }
 
+// Static: the video a set makes of a channel with nothing on it. The tuner's own noise is all
+// there is, so the automatic gain runs right up. The noise comes through the IF filter as two
+// parts, in phase with the carrier and across it, and the detector takes their combined strength:
+// never negative, and lopsided (Rayleigh). PAL and NTSC send more carrier for darker, so strong
+// noise is dark. Samples are spaced in time, so the grain does not depend on the source.
+// The gain is assumed. The timebases, which would have nothing to lock to, are not modelled.
+float tunerStatic(int x, int line)
+{
+    const int reach = 8;
+    float2 sum = 0;
+    float power_ = 0;
+    [loop] for (int n = -reach; n <= reach; ++n)
+    {
+        float a = max(hash(float3(x + n, line, carrier.w + 31.0)), 1e-4);
+        float b = hash(float3(line, carrier.w + 59.0, x + n));
+        float h = lowPass(n, tuning.z, reach);
+        sum += h * sqrt(-2.0 * log(a)) * float2(cos(6.2831853 * b), sin(6.2831853 * b));
+        power_ += h * h;
+    }
+    // Carrier strength, 1 being sync tips, with its mean where the gain control leaves it.
+    float envelope = length(sum) / sqrt(power_) * 0.45 / 1.2533;
+    const float blanking = 0.76, white = 0.125;
+    return clamp((blanking - envelope) / (blanking - white), 0.0, 1.1);
+}
+
 // sizes.x is samples per line in this pass. Output: decoded RGB voltage.
 [shader("fragment")]
 float4 decodeMain(float4 position : SV_Position) : SV_Target
@@ -83,5 +108,13 @@ float4 decodeMain(float4 position : SV_Position) : SV_Target
     float r = y + uv.y / 0.877;
     float b = y + uv.x / 0.492;
     float g = (y - 0.299 * r - 0.114 * b) / 0.587;
-    return float4(r, g, b, 1);
+    float3 rgb = float3(r, g, b);
+    if (tuning.x > 0.0)
+    {
+        // With no colour burst to find, the set switches its colour off. Its own lettering is
+        // added after the detector, so it stays readable.
+        float4 lettering = caption.SampleLevel(linearClamp, position.xy / float2(sizes.x, sizes.w), 0);
+        rgb = lerp(rgb, lerp(float3(tunerStatic(x, line)), lettering.rgb, lettering.a), tuning.x);
+    }
+    return float4(rgb, 1);
 }
