@@ -113,8 +113,8 @@ private:
     std::wstring labelName_;
     UINT cardWidth_ = 0, cardHeight_ = 0;
     D3D11_TEXTURE2D_DESC sourceDesc_{};
-    Buffer signal_, wire_, decoded_, bled_, lines_, haloEmission_, halo_;
-    winrt::com_ptr<ID3D11PixelShader> encodeShader_, decodeShader_, bleedShader_, supplyShader_, trailShader_;
+    Buffer signal_, wire_, decoded_, lines_, haloEmission_, halo_;
+    winrt::com_ptr<ID3D11PixelShader> encodeShader_, decodeShader_, supplyShader_, trailShader_;
     Buffer load_[2], trail_[2], dome_[2], burn_[2];
     winrt::com_ptr<ID3D11PixelShader> domeShader_, burnShader_;
     int domeIndex_ = 0, burnIndex_ = 0;

@@ -136,7 +136,7 @@ struct Settings {
     int room = 0; // 0 dark, 1 dim, 2 lit
     Condition condition = Condition::Typical;
     bool overscan = false;
-    int bleed = 1;       // colour bleed: 0 off, 1 typical, 2 heavy (crt::kBleed)
+    int bleed = 1;       // colour bleed: 0 off, 1 typical, 2 heavy (crt::kColourCircuits)
     bool rollingScan = false; // emulated: a slow visible sweep, not the real scan
     bool trails = true; // emulated: real phosphors have faded before the next field
 };

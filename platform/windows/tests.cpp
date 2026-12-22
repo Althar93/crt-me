@@ -1,5 +1,6 @@
 // The checks and measurements run from the command line.
 #include "platform/windows/app.h"
+#include "core/chroma.h"
 
 namespace overlay {
 
@@ -591,6 +592,20 @@ int unitTest(const std::wstring& reportPath)
     menuCommand(kMenuTestCard);
     fprintf(report, "test_card_follows_signal=%d\n", palCard && ntscCard);
     pass = pass && palCard && ntscCard;
+    // The colour filters pass flat colour unchanged and deliver it late by what was asked.
+    bool late = true;
+    for (const crt::ColourCircuit& circuit : crt::kColourCircuits) {
+        const double sampleHz = crt::signalFor(crt::Standard::Pal).sampleHz();
+        const crt::ChromaTaps taps = crt::chromaTaps(circuit, sampleHz);
+        double sum = 0, centre = 0;
+        for (int i = 0; i < taps.count; ++i) {
+            sum += taps.weight[i];
+            centre += double(taps.first + i) * taps.weight[i];
+        }
+        late = late && std::abs(sum - 1) < 1e-4 && std::abs(centre + circuit.lateSeconds * sampleHz) < 0.3;
+    }
+    fprintf(report, "colour_filter_delay=%d\n", late);
+    pass = pass && late;
     // Picking the default set switches to RGB and Native, and leaving it puts both back.
     pickUnit(L"");
     app.settings.standard = crt::Standard::C64Pal;

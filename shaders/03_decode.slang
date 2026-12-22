@@ -68,31 +68,47 @@ float tunerStatic(int x, int line)
     return clamp((blanking - envelope) / (blanking - white), 0.0, 1.1);
 }
 
+// The colour signal at one sample, multiplied by the two phases of the subcarrier.
+float2 demodulated(int x, int line)
+{
+    float angle = subcarrier(x, line);
+    return 2.0 * received(x, line).g * float2(sin(angle), vSwitch(line) * cos(angle));
+}
+
+// U and V as an ideal decoder gets them: a sharp filter that takes no time.
+float2 idealColour(int x, int line)
+{
+    int reach = standard.y > 0.5 ? 13 : 24;
+    float2 sum = 0;
+    float total = 0;
+    [loop] for (int n = -reach; n <= reach; ++n)
+    {
+        float h = lowPass(n, bands.y, reach);
+        sum += h * demodulated(x + n, line);
+        total += h;
+    }
+    return sum / total;
+}
+
+// U and V as they come out of a set's own filters: smeared and late, mostly to the right of an
+// edge, and ringing a little. The weights are worked out in core/chroma.h.
+float2 setColour(int x, int line)
+{
+    float2 sum = 0;
+    [loop] for (int i = 0; i < int(colourFilter.y); ++i)
+        sum += chromaTaps[i / 4][i % 4] * demodulated(x + int(colourFilter.x) + i, line);
+    return sum;
+}
+
 // sizes.x is samples per line in this pass. Output: decoded RGB voltage.
 [shader("fragment")]
 float4 decodeMain(float4 position : SV_Position) : SV_Target
 {
     int x = int(position.x);
     int line = int(position.y);
-    float2 here = 0, above = 0; // demodulated U, V on this line and the one before
-    float total = 0;
     bool pal = standard.y > 0.5;
-    int reach = pal ? 13 : 24;
-    [loop] for (int n = -reach; n <= reach; ++n)
-    {
-        float h = lowPass(n, bands.y, reach);
-        float angle = subcarrier(x + n, line);
-        here += h * 2.0 * received(x + n, line).g * float2(sin(angle), vSwitch(line) * cos(angle));
-        if (pal)
-        {
-            float angleAbove = subcarrier(x + n, line - 1);
-            above += h * 2.0 * received(x + n, line - 1).g *
-                     float2(sin(angleAbove), vSwitch(line - 1) * cos(angleAbove));
-        }
-        total += h;
-    }
-    here /= total;
-    above /= total;
+    bool filtered = colourFilter.y > 0.0;
+    float2 here = idealColour(x, line); // also what brightness is cleared of, below
 
     float y = received(x, line).r;
     if (int(carrier.z) != 1)
@@ -103,8 +119,10 @@ float4 decodeMain(float4 position : SV_Position) : SV_Target
         y -= here.x * sin(angle) + vSwitch(line) * here.y * cos(angle);
     }
 
+    float2 uv = filtered ? setColour(x, line) : here;
     // A PAL set's delay line averages chroma with the previous line.
-    float2 uv = pal && line > 0 ? 0.5 * (here + above) : here;
+    if (pal && line > 0)
+        uv = 0.5 * (uv + (filtered ? setColour(x, line - 1) : idealColour(x, line - 1)));
     float r = y + uv.y / 0.877;
     float b = y + uv.x / 0.492;
     float g = (y - 0.299 * r - 0.114 * b) / 0.587;

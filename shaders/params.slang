@@ -25,13 +25,14 @@ cbuffer Params : register(b0)
     float4 supply;  // supply smoothing, overscan, sound beat / subcarrier, unused
     float4 trail;   // light carried over to the next field, per colour; fills the screen
     float4 standard; // line phase (cycles), PAL, encoder first and second colour cut-off
-    float4 bleed;    // colour bleed: Gaussian sigma, delay, tail (samples), unused
+    float4 colourFilter; // the set's colour circuits: offset of the first weight, how many (0: ideal)
     float4 unit;     // mask kind (slot, grille, dot), faceplate (sphere, cylinder, flat), damper wires, pixel-exact mask
     float4 edge;     // shadow: how far the black around the picture reaches (mm, 0 for solid black); opacity of the buttons; share of the source region, across and down, that is source
     float4 phosphor; // saturation of green and of blue, electron scatter, grain
     float4 wear;     // doming (in domeMain: its share of this frame), burn-in (likewise), tail level and decay
     float4 label;    // the hovered button's name: left, top, width, height (output pixels); width 0 for none
     float4 tuning;   // static, muted, IF cut-off (cycles per sample), unused
+    float4 chromaTaps[16]; // the weights of colourFilter, four to a row
 };
 
 Texture2D<float4> source : register(t0);  // each pass reads its input here

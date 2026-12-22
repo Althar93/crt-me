@@ -4,6 +4,7 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- Colour bleed now comes from a model of a set's colour filters in the decoder, in place of a separate blur and shift. The filter figures are assumed.
 - Static is now worked out from tuner noise through the IF filter and detector, with a finer grain that no longer depends on the source. It appears on the aerial input and when changing TV unit; changing to another input or signal blanks the picture instead.
 - *Debug > Test card* in the tray menu puts a card through the set in place of the source: SMPTE bars on NTSC, otherwise a PAL card of CRT-me's own.
 - The benchmark figures moved into the same *Debug* menu.

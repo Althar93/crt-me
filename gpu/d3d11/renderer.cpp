@@ -1,6 +1,7 @@
 #include "gpu/d3d11/renderer.h"
 
 #include "platform/windows/shadow.h"
+#include "core/chroma.h"
 #include "core/glass.h"
 #include "core/signal.h"
 
@@ -62,13 +63,14 @@ struct FrameParams {
     float supply[4];
     float trail[4];
     float standard[4];
-    float bleed[4];
+    float colourFilter[4];
     float unit[4];
     float edge[4];
     float phosphor[4];
     float wear[4];
     float label[4];
     float tuning[4];
+    float chromaTaps[crt::ChromaTaps::kMost];
 };
 
 // Halation is computed on a coarse grid over the picture: it is wide and soft.
@@ -93,7 +95,6 @@ void Renderer::initDevice()
         {L"haloMain.cso", haloShader_.put()},
         {L"encodeMain.cso", encodeShader_.put()},
         {L"decodeMain.cso", decodeShader_.put()},
-        {L"bleedMain.cso", bleedShader_.put()},
         {L"supplyMain.cso", supplyShader_.put()},
         {L"trailMain.cso", trailShader_.put()},
         {L"domeMain.cso", domeShader_.put()},
@@ -333,12 +334,11 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         // The IF passes the video band and the 0.75 MHz left of the other sideband; each of
         // the two parts of the noise is low-passed at half of that.
         {view.snow, view.muted, float(0.5 * (signal.rfLumaHz + 0.75e6) / signal.sampleHz())}};
-    const crt::Bleed& bleed = crt::kBleed[settings.bleed];
     if (settings.bleed) {
-        // A Gaussian is 3 dB down at a sigma of 0.1325 / bandwidth.
-        p.bleed[0] = float(0.1325 / bleed.bandwidthHz * signal.sampleHz());
-        p.bleed[1] = float(bleed.delaySeconds * signal.sampleHz());
-        p.bleed[2] = float(bleed.tailSeconds * signal.sampleHz());
+        const crt::ChromaTaps taps = crt::chromaTaps(crt::kColourCircuits[settings.bleed - 1], signal.sampleHz());
+        p.colourFilter[0] = float(taps.first);
+        p.colourFilter[1] = float(taps.count);
+        std::copy(taps.weight.begin(), taps.weight.end(), p.chromaTaps);
     }
     const auto matrix = crt::phosphorToSrgb(tube.phosphor,
         settings.white9300K ? crt::kWhite9300K : crt::kWhiteD65);
@@ -378,11 +378,6 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
             context_->UpdateSubresource(constants_.get(), 0, nullptr, &stage, 0, 0);
             pass(decodeShader_.get(), wire_.view.get(), decoded_.target.get(), decoded_.width, decoded_.height);
             video = decoded_.view.get();
-            if (settings.bleed) {
-                ensure(bled_, lineSamples, settings.signalHeight);
-                pass(bleedShader_.get(), video, bled_.target.get(), bled_.width, bled_.height);
-                video = bled_.view.get();
-            }
             context_->UpdateSubresource(constants_.get(), 0, nullptr, &p, 0, 0);
         }
         pass(linesShader_.get(), video, lines_.target.get(), lines_.width, lines_.height);

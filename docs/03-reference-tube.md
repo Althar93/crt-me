@@ -68,12 +68,14 @@ Source: Christian Bauer, [The MOS 6567/6569 video controller](https://www.cebix.
 
 ## Colour bleed
 
-Extra to the ideal decoder, applied to colour only. All values are assumed.
+The set's colour circuits, modelled as analogue filters in the decoder and applied to colour only: a tuned band-pass ahead of the demodulator, a second-order low-pass behind it, and a brightness delay line that does not quite make up for their delay. Their combined response is worked out in `core/chroma.h`. All values are assumed.
 
-| Setting | Colour bandwidth (-3 dB, Gaussian) | Delay behind brightness | Ring-down time constant |
-|---|---|---|---|
-| Typical | 0.8 MHz | 0.10 µs | 0.15 µs |
-| Heavy | 0.5 MHz | 0.25 µs | 0.35 µs |
+| Setting | Band-pass, either side of the subcarrier (-3 dB) | Low-pass | Low-pass Q | Colour behind brightness |
+|---|---|---|---|---|
+| Typical | 1.0 MHz | 1.3 MHz | 0.7 | 0.25 µs |
+| Heavy | 0.6 MHz | 0.8 MHz | 0.9 | 0.60 µs |
+
+Off is an ideal decoder: a sharp filter with no delay.
 
 ## Rolling scan (emulated, not simulated)
 
