@@ -64,8 +64,8 @@ float4 screenPixel(float4 position)
     return float4(source.SampleLevel(linearClamp, at / sizes.xy, 0).rgb, 1);
 }
 
-// The buttons along the top, coming and going with the mouse: from the right, close and help;
-// the next signal, the next input and source, which is dragged onto what is to be shown; and the
+// The buttons along the top, coming and going with the mouse: from the right, close, full screen and help;
+// the next input, the next signal and source, which is dragged onto what is to be shown; and the
 // next TV unit. From the left, screenshot and the folder they are saved in. Each is on a dark
 // disc, p being in units from its centre.
 float powerSymbol(float2 p, float scale)
@@ -160,23 +160,35 @@ float folderSymbol(float2 p, float scale)
     return max(body * (1.0 - hollow), tab);
 }
 
+// Four corner brackets: at the corners to fill the screen, turned inward to leave it.
+float fullSymbol(float2 p, float scale)
+{
+    float2 q = abs(p); // one corner drawn, all four had
+    bool leaving = trail.w > 0.5;
+    float2 corner = leaving ? float2(3.0, 3.0) : float2(7.0, 7.0);
+    float2 along = leaving ? float2(5.0, 3.0) : float2(5.0, 7.0);
+    float level = plugBox(q, along, float2(3.0, 1.0), scale);
+    float upright = plugBox(q, along.yx, float2(1.0, 3.0), scale);
+    return max(plugBox(q, corner, float2(1.0, 1.0), scale), max(level, upright));
+}
+
 float4 cornerButtons(float2 position, float4 pixel)
 {
     float scale = ui.z;
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 9; ++i)
     {
         // Six count in from the right; the camera and its folder count in from the left.
         // The groups on the right stand a little apart.
-        float gap = i == 5 ? 24.0 : i >= 2 ? 12.0 : 0.0;
-        float across = i < 6 ? target.x - (28.0 + 34.0 * i + gap) * scale : (28.0 + 34.0 * (i - 6)) * scale;
+        float gap = i == 6 ? 24.0 : i >= 3 ? 12.0 : 0.0;
+        float across = i < 7 ? target.x - (28.0 + 34.0 * i + gap) * scale : (28.0 + 34.0 * (i - 7)) * scale;
         float2 p = (position - float2(across, 28.0 * scale)) / scale;
         float disc = saturate((14.0 - length(p)) * scale + 0.5);
         if (disc <= 0.0)
             continue;
-        float mark = i == 0 ? powerSymbol(p, scale) : i == 1 ? helpSymbol(p, scale)
-            : i == 2 ? waveSymbol(p, scale) : i == 3 ? cableSymbol(p, scale)
-            : i == 4 ? sourceSymbol(p, scale) : i == 5 ? monitorSymbol(p, scale)
-            : i == 6 ? cameraSymbol(p, scale) : folderSymbol(p, scale);
+        float mark = i == 0 ? powerSymbol(p, scale) : i == 1 ? fullSymbol(p, scale)
+            : i == 2 ? helpSymbol(p, scale) : i == 3 ? cableSymbol(p, scale)
+            : i == 4 ? waveSymbol(p, scale) : i == 5 ? sourceSymbol(p, scale)
+            : i == 6 ? monitorSymbol(p, scale) : i == 7 ? cameraSymbol(p, scale) : folderSymbol(p, scale);
         float3 colour = lerp(float3(0.06, 0.06, 0.06), float3(1.0, 0.9, 0.0), mark);
         pixel = lerp(pixel, float4(colour, 1.0), disc * edge.y);
     }

@@ -45,6 +45,8 @@ void visit(UserState& s, Flag flag, Number number, Rect rect)
     flag(L"separateFrames", s.separateFrames);
     flag(L"matchEnlargedPixels", s.matchPixels);
     flag(L"screenshotsAsJpg", s.jpeg);
+    flag(L"realisticWarmUp", s.realWarmUp);
+    flag(L"realisticShutDown", s.realShutDown);
     number(L"backgroundDimPercent", s.dimPercent, 0, 100);
     number(L"fullscreenDimPercent", s.fullscreenDimPercent, 0, 100);
     number(L"sourceScale", s.sourceScale, 1, 8);
@@ -104,6 +106,7 @@ std::string toJson(const UserState& state)
     // A file name can hold neither a quote nor a backslash, so it needs no escaping.
     add(L"unit", L"\"" + s.unit + L"\"");
     add(L"lockHotkey", L"\"" + s.lockHotkey + L"\""); // only ever one that parsed
+    add(L"lockHotkeyDefault", L"\"Ctrl+Alt+L\""); // says which default the file was written under
     return winrt::to_string(text + L"\n}\n");
 }
 
@@ -125,7 +128,10 @@ bool fromJson(const std::string& text, UserState& state)
     if (auto found = find(L"lockHotkey", JsonValueType::String)) {
         const std::wstring wanted{found.GetString()};
         UINT modifiers = 0, key = 0;
-        if (parseHotkey(wanted, modifiers, key))
+        // Up to 0.4.0 the default, saved like any choice, was Lossless Scaling's shortcut. A
+        // file from then moves on to the new one.
+        const bool oldDefault = wanted == L"Ctrl+Alt+S" && !find(L"lockHotkeyDefault", JsonValueType::String);
+        if (!oldDefault && parseHotkey(wanted, modifiers, key))
             state.lockHotkey = wanted;
     }
     visit(state,

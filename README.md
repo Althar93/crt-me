@@ -69,7 +69,7 @@ Changing the input or signal brings a moment of static. A set can also be worn: 
 
 Move the mouse over the picture and buttons fade in at its top corners, in the single window and with separate frames alike. Rest the pointer on one to see its name.
 
-<img src="docs/images/buttons-corner.png" alt="The buttons at the top corners of the picture: screenshot and its folder on the left; TV unit; source, input and signal; help and close on the right">
+<img src="docs/images/buttons-corner.png" alt="The buttons at the top corners of the picture: screenshot and its folder on the left; TV unit; source, signal and input; help, full screen and close on the right">
 
 | | Button | What it does |
 |---|---|---|
@@ -77,14 +77,24 @@ Move the mouse over the picture and buttons fade in at its top corners, in the s
 | <img src="docs/images/button-folder.png" width="32" alt="Folder"> | Screenshot folder | Opens the folder screenshots are saved in. |
 | <img src="docs/images/button-unit.png" width="32" alt="Monitor"> | TV unit | Steps through the built-in set and those in the `units` folder, showing each name on the screen for a moment. |
 | <img src="docs/images/button-source.png" width="32" alt="Arrow into a box"> | Source | Drag it onto a window or video to show that in the picture. A plain click goes back to showing what is behind the window. |
-| <img src="docs/images/button-input.png" width="32" alt="Plug"> | Input | Steps through the inputs the set has (RGB, S-Video, composite, aerial), showing each on the screen for a moment. |
 | <img src="docs/images/button-signal.png" width="32" alt="Square wave"> | Signal | Steps through the signal standards the set takes (PAL, NTSC, C64, Native), showing each on the screen for a moment. |
+| <img src="docs/images/button-input.png" width="32" alt="Plug"> | Input | Steps through the inputs the set has (RGB, S-Video, composite, aerial), showing each on the screen for a moment. |
 | <img src="docs/images/button-help.png" width="32" alt="Question mark"> | Help | Shows the version and controls on the screen itself; Esc or a click closes it. |
+| <img src="docs/images/button-full.png" width="32" alt="Corner brackets"> | Full screen | Fills the screen, keeping the shape; the same button then leaves full screen. |
 | <img src="docs/images/button-close.png" width="32" alt="Power symbol"> | Close | Switches the set off and quits. |
 
 ## Playing with the mouse
 
-Press `Ctrl+Alt+S` to lock: CRT-me stops reacting to the mouse, so nothing pops up and your game keeps the focus. Press it again to unlock. The key can be changed in the settings file.
+Press `Ctrl+Alt+L` to lock: CRT-me stops reacting to the mouse, so nothing pops up and your game keeps the focus. Press it again to unlock. The key can be changed in the settings file.
+
+## Benchmark mode
+
+Choose *Benchmark: show FPS and latency* on the tray icon to see both at the bottom right of the picture, updated twice a second.
+
+- **FPS:** frames the overlay draws each second. It can fall when nothing changes.
+- **Latency:** from a change on the screen being captured to it showing in the overlay. Your display's own delay is not included, and a still screen shows `--`.
+
+For a longer report from the command line, see the [guide](docs/05-guide.md#benchmark).
 
 ## Get it
 

@@ -65,7 +65,7 @@ std::vector<std::uint8_t> drawAboutCard(int width, int height, const std::wstrin
     return pixels;
 }
 
-std::vector<std::uint8_t> drawCaption(int width, int height, const std::wstring& text)
+std::vector<std::uint8_t> drawCaption(int width, int height, const std::wstring& text, const std::wstring& corner)
 {
     // Capitals, broken between words to what fits across.
     std::wstring rest = text;
@@ -101,6 +101,17 @@ std::vector<std::uint8_t> drawCaption(int width, int height, const std::wstring&
             const std::wstring padded = L" " + line + L" ";
             TextOutW(dc, (width - int(padded.size()) * 8) / 2, top, padded.c_str(), int(padded.size()));
             top += 12;
+        }
+        // In from the edges, clear of the tube's rounded corner and overscan.
+        std::wstring rest_of_corner = corner;
+        CharUpperBuffW(rest_of_corner.data(), DWORD(rest_of_corner.size()));
+        top = height * 5 / 6 + 4;
+        while (!rest_of_corner.empty()) {
+            const size_t end = std::min(rest_of_corner.find(L'\n'), rest_of_corner.size());
+            const std::wstring padded = L" " + rest_of_corner.substr(0, end) + L" ";
+            TextOutW(dc, width - width / 10 - int(padded.size()) * 8, top, padded.c_str(), int(padded.size()));
+            rest_of_corner.erase(0, end + 1);
+            top += 10;
         }
         GdiFlush();
         std::memcpy(pixels.data(), bits, pixels.size());

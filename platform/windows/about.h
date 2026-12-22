@@ -9,7 +9,9 @@ std::vector<std::uint8_t> drawAboutCard(int width, int height, const std::wstrin
 
 // A line or two of on-screen display near the bottom of an otherwise clear picture, as a set
 // shows when a setting changes. BGRA; alpha is zero where the picture shows through.
-std::vector<std::uint8_t> drawCaption(int width, int height, const std::wstring& text);
+// corner holds further lines, set at the bottom right.
+std::vector<std::uint8_t> drawCaption(int width, int height, const std::wstring& text,
+    const std::wstring& corner = {});
 
 // One line naming a button, in yellow on a dark plate that fills the picture: BGRA,
 // labelWidth(text) x kLabelHeight.

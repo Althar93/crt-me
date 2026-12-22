@@ -40,7 +40,9 @@ constexpr int kHotkeyLock = 2;
 constexpr UINT kOutputSnapped = WM_APP + 5;
 
 // Parts of the window that can be grabbed.
-enum Button { kNoButton, kPowerButton, kHelpButton, kSourceButton, kShotButton, kUnitButton, kInputButton, kSignalButton, kFolderButton }; // along the output's top
+// Narrow enough and the two ends of the row of buttons would meet.
+constexpr int kSmallestWidth = 360;
+enum Button { kNoButton, kPowerButton, kHelpButton, kSourceButton, kShotButton, kUnitButton, kInputButton, kSignalButton, kFolderButton, kFullButton }; // along the output's top
 enum Zone : int { kZoneLeft = 1, kZoneRight = 2, kZoneTop = 4, kZoneBottom = 8, kZoneMove = 16 };
 
 // Sizes at 100% scaling. The grip position must match the shader.
@@ -58,7 +60,7 @@ enum MenuId : UINT {
     kMenuIdeal, kMenuTypical, kMenuWorn, kMenuOverscan, kMenuTrails, kMenuPower, kMenuDegauss,
     kMenuMatchPixels, kMenuShot, kMenuShotFolder, kMenuShotPng, kMenuShotJpg,
     kMenuBleedOff, kMenuBleedTypical, kMenuBleedHeavy, kMenuRollingScan,
-    kMenuUnitBuiltIn, kMenuUnitFolder, kMenuExactMask, kMenuSoftEdge, kMenuAbout,
+    kMenuUnitBuiltIn, kMenuUnitFolder, kMenuExactMask, kMenuSoftEdge, kMenuAbout, kMenuReadout, kMenuWarmUp, kMenuShutDown,
     kMenuReset, kMenuLock, kMenuRepair, kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrain, kMenuBurnIn,
     kMenuUnitFirst = 1000, // one for each file in the units folder
 };
@@ -72,7 +74,9 @@ struct Sample {
 struct App {
     Shadow shadow;
     HWND dim = nullptr;         // darkens everything behind a selected output (separate frames)
+    RECT dimOver{};
     bool dimmed = false;
+    bool raised = false;              // a selected separate output, held over other windows
     float outputFrame = 1;       // opacity of the yellow frame
     // The output is "selected" for the eye only: the keyboard stays with whatever had it.
     bool selected = false;
@@ -115,10 +119,14 @@ struct App {
     int standardBefore = -1;          // likewise
     int standardForced = -1;          // and what the set switched it to
     int tunedTo = -1;                 // input and standard last drawn
+    bool readout = false;             // frames a second and latency, on the picture
+    std::wstring readoutText, captionText;
+    double readoutSince = 0;          // when the figures now being gathered began
+    int readoutDraws = 0;
     double retunedAt = -10;           // when they last changed, which brings static
     Button hovered = kNoButton;       // the button the pointer is on, which is named
     bool locked = false;              // the mouse is left to whatever is being used beneath
-    std::wstring lockHotkey = L"Ctrl+Alt+S";
+    std::wstring lockHotkey = L"Ctrl+Alt+L";
     ULONGLONG captionUntil = 0;       // on-screen lettering is up until then; 0 while there is none
     bool aboutButton = false;
     int dimPercent = 75;              // from the settings file, which may be edited while running
@@ -133,10 +141,16 @@ struct App {
     double drawnAt = 0;
     bool powered = true;
     double switchedAt = 0;  // when the power last changed
+    double warmedFor = 0;   // how long the cathode had been heating when it was switched off
     double degaussedAt = -100;
+    double disturbedAt = -100;        // when the picture was last knocked: moved, or full screen
+    float disturbance = 0;            // how hard, then, 0 to 1
+    POINT movedFrom{};                // where the output was at its last move
 
     // Signal size taken from enlarged pixels under a snapped frame.
     bool matchPixels = true;
+    bool realWarmUp = true;
+    bool realShutDown = true;
     bool shotJpeg = false;
     int detectedScale = 0;              // 0 while the signal size is the user's own choice
     int chosenWidth = 0, chosenHeight = 0; // what to go back to
@@ -199,13 +213,29 @@ long long currentField()
     return static_cast<long long>(seconds() * crt::signalFor(app.settings.standard).fieldsPerSecond);
 }
 
+constexpr double kJoltSeconds = 0.8;
+
 crt::PowerState powerState(double now)
 {
     const double since = now - app.switchedAt;
-    crt::PowerState state = app.powered ? crt::poweringOn(since) : crt::poweringOff(since);
+    crt::PowerState state = app.powered ? crt::poweringOn(since)
+        // Without the shut-down the set is simply already off.
+        : crt::poweringOff(app.realShutDown ? since : std::max(since, crt::kPowerOffSeconds + 0.01));
     const double ringing = now - app.degaussedAt;
     if (app.powered && ringing < 2.0)
         state.degauss = std::max(state.degauss, float(std::exp(-ringing / 0.4)));
+    // Knocked about, by being dragged or going to or from full screen, the scan is thrown off and
+    // settles again, rippling, much as at warm-up (emulated: a real set knows nothing of its window).
+    const double jolted = now - app.disturbedAt;
+    if (app.powered && jolted < kJoltSeconds) {
+        const float fading = app.disturbance * float(std::exp(-jolted / 0.18));
+        // By the clock, so that it goes on swinging while the knocks keep coming.
+        const float swing = fading * float(std::cos(now * 30.0));
+        state.height *= 1.0f - 0.12f * swing;
+        state.width *= 1.0f + 0.05f * swing;
+        state.brightness *= 1.0f - 0.35f * fading;
+        state.degauss = std::max(state.degauss, 0.8f * fading);
+    }
     return state;
 }
 
@@ -223,6 +253,8 @@ bool animating()
         return true;
     if (!app.powered)
         return false;
+    if (now - app.disturbedAt < kJoltSeconds + 0.1)
+        return true;
     return app.settings.connection == crt::Connection::Composite
         || app.settings.connection == crt::Connection::Rf
         || app.settings.condition != crt::Condition::Ideal || app.settings.trails || app.settings.wearPercent
@@ -305,6 +337,7 @@ int aboutWidth()
     return app.settings.signalWidth <= 410 ? std::max(app.settings.signalWidth, 256) : 320;
 }
 
+bool isFullScreen();
 void nameButton(Renderer& renderer, View& view, Button button, int width, float scale);
 
 void redraw()
@@ -321,6 +354,7 @@ void redraw()
     view.separateFrames = app.separateFrames;
     view.frameOpacity = app.outputFrame;
     view.buttons = app.outputFrame;
+    view.full = isFullScreen();
     {
         RECT r;
         GetWindowRect(app.hwnd, &r);
@@ -339,7 +373,7 @@ void redraw()
         drawn.fit = crt::Fit::Keep; // the card is drawn for a 4:3 screen, whatever the set
         keepProportions(view, 4.0 / 3.0, drawn);
     }
-    view.caption = app.captionUntil != 0;
+    view.caption = app.captionUntil != 0 || app.readout;
     const int tuned = int(app.settings.connection) * 8 + int(app.settings.standard);
     if (app.tunedTo >= 0 && tuned != app.tunedTo)
         app.retunedAt = seconds();
@@ -354,8 +388,9 @@ void redraw()
     const double drawStart = seconds();
     const Signalled as = signalled(view, app.tube, app.settings);
     app.renderer.draw(view, as.tube, as.settings);
-    if (app.measuring) {
+    if (app.measuring || app.readout) {
         ++app.draws;
+        ++app.readoutDraws;
         // Only the first draw of each captured frame says how late the screen's content is.
         if (app.capture.frameTime() != app.sampledCapture) {
             app.sampledCapture = app.capture.frameTime();
@@ -591,18 +626,46 @@ void updateSelection()
 
 bool watchingFullScreen();
 bool fillsScreen();
+bool isFullScreen();
 bool freeShape();
 void applyDim();
 
+// A separate output is an ordinary window, which clicking does not bring forward, as it never
+// takes the keyboard. So while it is selected (or dimming around it) it is held over the others,
+// and let go behind whichever window has been chosen instead.
+void updateRaise()
+{
+    // Alone or locked, it is kept on top elsewhere.
+    if (!app.separateFrames || app.locked) {
+        app.raised = false;
+        return;
+    }
+    const bool up = (app.selected || app.dimmed) && IsWindowVisible(app.hwnd) && !IsIconic(app.hwnd);
+    if (up == app.raised)
+        return;
+    app.raised = up;
+    constexpr UINT still = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    if (up) {
+        SetWindowPos(app.hwnd, HWND_TOPMOST, 0, 0, 0, 0, still);
+        SetWindowPos(app.source.hwnd(), HWND_TOPMOST, 0, 0, 0, 0, still);
+        return;
+    }
+    const HWND front = GetForegroundWindow();
+    SetWindowPos(app.hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, still);
+    // But never behind the desktop, which would hide the output altogether.
+    if (front && front != app.hwnd && !isDesktop(front)
+        && !(GetWindowLongPtrW(front, GWL_EXSTYLE) & WS_EX_TOPMOST))
+        SetWindowPos(app.hwnd, front, 0, 0, 0, 0, still);
+}
+
 // Darkens the rest of the screen around a full-screen output: partly while a separate one is
-// selected, blacked out once it is just being watched. Never for a smaller or minimised one.
+// selected, blacked out once it is just being watched. Only in full screen, and only on its monitor.
 void updateDim()
 {
-    const HWND front = GetForegroundWindow();
     const bool full = app.dim && watchingFullScreen() && app.fullDimPercent > 0;
     const bool minimised = IsIconic(app.hwnd) != FALSE;
     const bool wanted = !minimised
-        && (full || (app.dim && app.selected && app.separateFrames && IsWindowVisible(app.hwnd) && fillsScreen()));
+        && (full || (app.dim && app.selected && app.separateFrames && IsWindowVisible(app.hwnd) && isFullScreen()));
     const float target = !wanted ? 0.0f : float(full ? app.fullDimPercent : app.dimPercent);
     // Into black over a second or so, back quickly. A separate output drops behind other windows
     // when it is let go, so there the dimming goes at once rather than fade over it.
@@ -614,7 +677,11 @@ void updateDim()
     app.dimNow = next;
     if (changed)
         applyDim();
-    if (wanted == app.dimmed) {
+    // The monitor the output is on, which it can be sent from while full (Win+Shift+arrow).
+    MONITORINFO info{sizeof(info)};
+    GetMonitorInfoW(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST), &info);
+    const RECT over = info.rcMonitor;
+    if (wanted == app.dimmed && (!wanted || EqualRect(&over, &app.dimOver))) {
         if (!wanted && changed && next <= 0)
             ShowWindow(app.dim, SW_HIDE);
         return;
@@ -625,37 +692,30 @@ void updateDim()
         // Over everything, the taskbar too; the green frame stays on top to be used.
         SetWindowPos(app.hwnd, HWND_TOPMOST, 0, 0, 0, 0, still);
         SetWindowPos(app.source.hwnd(), HWND_TOPMOST, 0, 0, 0, 0, still);
-        SetWindowPos(app.dim, app.hwnd, GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
-            GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN),
+        app.dimOver = over;
+        SetWindowPos(app.dim, app.hwnd, over.left, over.top, over.right - over.left, over.bottom - over.top,
             SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else {
         if (app.dimNow <= 0)
             ShowWindow(app.dim, SW_HIDE);
-        if (app.separateFrames) {
-            // Back among the ordinary windows, behind the one just selected.
-            SetWindowPos(app.hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, still);
-            // But never behind the desktop, which would hide the output altogether.
-            if (front && front != app.hwnd && !isDesktop(front)
-                && !(GetWindowLongPtrW(front, GWL_EXSTYLE) & WS_EX_TOPMOST))
-                SetWindowPos(app.hwnd, front, 0, 0, 0, 0, still);
-        }
     }
 }
 
 // The buttons in the output's top right corner, where tubeMain() draws them.
 // Where each button's middle is, across a window so wide. From the right, in groups set apart:
-// close and help; signal, input and source; TV unit. From the left, screenshot and its folder.
+// close, full screen and help; signal, input and source; TV unit. From the left, screenshot and its folder.
 int buttonAcross(Button button, int width, float scale)
 {
     auto left = [&](int in) { return int(std::lround(in * scale)); };
     auto right = [&](int in) { return width - left(in); };
     switch (button) {
     case kPowerButton: return right(28);
-    case kHelpButton: return right(62);
-    case kSignalButton: return right(108);
+    case kFullButton: return right(62);
+    case kHelpButton: return right(96);
+    case kSignalButton: return right(176);
     case kInputButton: return right(142);
-    case kSourceButton: return right(176);
-    case kUnitButton: return right(222);
+    case kSourceButton: return right(210);
+    case kUnitButton: return right(256);
     case kShotButton: return left(28);
     default: return left(62);
     }
@@ -666,7 +726,7 @@ Button buttonAt(POINT p)
     RECT r;
     GetWindowRect(app.hwnd, &r);
     const float scale = scaled(1000) / 1000.0f;
-    for (int i = kPowerButton; i <= kFolderButton; ++i)
+    for (int i = kPowerButton; i <= kFullButton; ++i)
         if (std::hypot(p.x - (r.left + buttonAcross(Button(i), r.right - r.left, scale)),
                 p.y - (r.top + scaled(28))) <= scaled(15))
             return Button(i);
@@ -677,10 +737,10 @@ Button buttonAt(POINT p)
 void nameButton(Renderer& renderer, View& view, Button button, int width, float scale)
 {
     constexpr const wchar_t* names[]{L"", L"Close", L"Help", L"Source: drag onto a window", L"Screenshot",
-        L"TV unit", L"Input", L"Signal", L"Screenshot folder"}; // as Button
+        L"TV unit", L"Input", L"Signal", L"Screenshot folder", L"Full screen"}; // as Button
     if (button == kNoButton)
         return;
-    const std::wstring name = names[button];
+    const std::wstring name = button == kFullButton && view.full ? L"Exit full screen" : names[button];
     renderer.setLabel(drawLabel(name), UINT(labelWidth(name)), UINT(kLabelHeight));
     const int dot = std::max(int(std::lround(scale * 1.5f)), 1); // whole pixels to each dot
     const int across = labelWidth(name) * dot, edge = int(std::lround(8 * scale));
@@ -745,6 +805,19 @@ void updateFrames()
     }
 }
 
+// The tube keeps its heat for a while, so the set comes back sooner than from cold.
+void switchPower(bool on)
+{
+    const double now = seconds();
+    if (on && !app.powered)
+        app.switchedAt = now - (app.realWarmUp ? crt::warmthLeft(app.warmedFor, now - app.switchedAt) : crt::kPowerOnSeconds);
+    else if (!on && app.powered) {
+        app.warmedFor = now - app.switchedAt;
+        app.switchedAt = now;
+    }
+    app.powered = on;
+}
+
 void showAbout(bool show)
 {
     if (show) {
@@ -753,8 +826,7 @@ void showAbout(bool show)
         app.aboutSince = GetTickCount64();
         app.aboutButton = true; // the click that chose it does not count
         if (!app.powered) {
-            app.powered = true;
-            app.switchedAt = seconds();
+            switchPower(true);
         }
         ShowWindow(app.hwnd, SW_SHOWNA);
         SetWindowPos(app.hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
@@ -799,7 +871,7 @@ bool watchingFullScreen()
 {
     // Filtering the whole screen, the desktop beneath is still in use: nothing may catch its clicks.
     return !app.locked && !freeShape() && pointerStill() && app.outputFrame <= 0.0f && (app.selected || !app.separateFrames)
-        && IsWindowVisible(app.hwnd) && !IsIconic(app.hwnd) && fillsScreen();
+        && IsWindowVisible(app.hwnd) && !IsIconic(app.hwnd) && isFullScreen();
 }
 
 // Something being watched, so a pointer left lying on it is put away.
@@ -865,7 +937,7 @@ void beginExit()
     app.powered = false;
     app.switchedAt = seconds();
     redraw();
-    SetTimer(app.hwnd, kExitTimer, UINT(crt::kPowerOffSeconds * 1000) + 100, nullptr);
+    SetTimer(app.hwnd, kExitTimer, app.realShutDown ? UINT(crt::kPowerOffSeconds * 1000) + 100 : 1, nullptr);
 }
 
 void createDim(HINSTANCE instance)
@@ -1117,12 +1189,74 @@ void registerLockHotkey()
                L"the tray menu locks and unlocks too.");
 }
 
+// What is lettered on the picture: the message of the moment, and the figures if asked for.
+void drawLettering()
+{
+    app.renderer.setCaption(drawCaption(aboutWidth(), app.settings.signalHeight,
+                                app.captionUntil ? app.captionText : std::wstring(),
+                                app.readout ? app.readoutText : std::wstring()),
+        UINT(aboutWidth()), UINT(app.settings.signalHeight));
+}
+
+// Twice a second: the frames drawn a second, and the middle delay from a change on the screen
+// being captured to its being shown here. A still screen captures nothing, so has no delay.
+void updateReadout()
+{
+    const double now = seconds(), length = now - app.readoutSince;
+    if (!app.readout || length < 0.5)
+        return;
+    std::vector<double> delays;
+    for (const Sample& s : app.samples)
+        if (s.shown > s.captured && s.captured > 0)
+            delays.push_back(s.shown - s.captured);
+    wchar_t text[64];
+    const double fps = app.readoutDraws / length;
+    if (delays.empty())
+        swprintf_s(text, L"FPS %.0f\nLatency -- ms", fps);
+    else {
+        std::nth_element(delays.begin(), delays.begin() + delays.size() / 2, delays.end());
+        swprintf_s(text, L"FPS %.0f\nLatency %.1f ms", fps, delays[delays.size() / 2] * 1000);
+    }
+    app.readoutText = text;
+    app.readoutSince = now;
+    app.readoutDraws = 0;
+    if (!app.measuring)
+        app.samples.clear();
+    drawLettering();
+    redraw();
+}
+
+void setReadout(bool on)
+{
+    app.readout = on;
+    app.readoutText = L"FPS --\nLatency -- ms";
+    app.readoutSince = seconds();
+    app.readoutDraws = 0;
+    app.samples.clear();
+    drawLettering();
+    redraw();
+}
+
 // Puts a set's name on the picture for a moment.
 void showCaption(const std::wstring& text)
 {
-    app.renderer.setCaption(drawCaption(aboutWidth(), app.settings.signalHeight, text), UINT(aboutWidth()),
-        UINT(app.settings.signalHeight));
+    app.captionText = text;
     app.captionUntil = GetTickCount64() + 2000;
+    drawLettering();
+}
+
+// As the program starts: the set in use, and what is feeding it, for long enough to be read once
+// the tube has warmed up.
+void showStartup()
+{
+    constexpr const wchar_t* signals[]{L"PAL", L"NTSC", L"C64 PAL", L"Native"};       // as crt::Standard
+    constexpr const wchar_t* inputs[]{L"RGB", L"S-Video", L"Composite", L"Aerial (RF)"}; // as crt::Connection
+    showCaption((app.unitFile.empty() ? std::wstring(L"Built-in 14-inch slot mask") : app.unit.name) + L"\n"
+        + signals[int(app.settings.standard)] + L", " + inputs[int(app.settings.connection)]);
+    // Without the warm-up there is nothing to wait for.
+    if (!app.realWarmUp)
+        app.switchedAt = seconds() - crt::kPowerOnSeconds;
+    app.captionUntil = GetTickCount64() + (app.realWarmUp ? ULONGLONG(crt::kPowerOnSeconds * 1000) : 0) + 3000;
 }
 
 // Each good shake of the dragged window wears the set a tenth further, and says how far.
@@ -1317,6 +1451,8 @@ void saveState()
     state.separateFrames = app.separateFrames;
     state.matchPixels = app.matchPixels;
     state.jpeg = app.shotJpeg;
+    state.realWarmUp = app.realWarmUp;
+    state.realShutDown = app.realShutDown;
     state.dimPercent = app.dimPercent;
     state.fullscreenDimPercent = app.fullDimPercent;
     state.lockHotkey = app.lockHotkey;
@@ -1496,9 +1632,12 @@ void resetSettings()
     app.lockAspect = fresh.lockAspect;
     app.matchPixels = fresh.matchPixels;
     app.shotJpeg = fresh.jpeg;
+    app.realWarmUp = fresh.realWarmUp;
+    app.realShutDown = fresh.realShutDown;
     app.dimPercent = fresh.dimPercent;
     app.fullDimPercent = fresh.fullscreenDimPercent;
     setLocked(false);
+    setReadout(false);
     app.lockHotkey = fresh.lockHotkey;
     registerLockHotkey();
     app.detectedScale = 0;
@@ -1596,6 +1735,8 @@ void showTrayMenu()
         item(kMenuTypical, L"Set: typical", s.condition == crt::Condition::Typical);
         item(kMenuWorn, L"Set: worn", s.condition == crt::Condition::Worn);
         item(kMenuDegauss, L"Degauss", false);
+        item(kMenuWarmUp, L"Realistic warm-up", app.realWarmUp);
+        item(kMenuShutDown, L"Realistic shut-down", app.realShutDown);
         line();
         item(kMenuCurved, L"Curved faceplate", s.curved);
         item(kMenuHalation, L"Halation", s.halation);
@@ -1639,6 +1780,7 @@ void showTrayMenu()
     if (app.settings.wearPercent)
         item(kMenuRepair, (L"Wear from shaking: " + std::to_wstring(app.settings.wearPercent) + L"% (repair)").c_str(), false);
     item(kMenuReset, L"Reset settings to default...", false);
+    item(kMenuReadout, L"Benchmark: show FPS and latency", app.readout);
     item(kMenuAbout, L"About CRT-me " CRTME_VERSION, app.aboutSince != 0);
     item(kMenuExit, L"Exit", false);
 
@@ -1686,10 +1828,9 @@ void keepAspect(WPARAM edge, RECT& r)
 // The separate output does its own dragging and resizing. Windows' own would give it the keyboard.
 // Grows the output to fill its monitor in the same shape, as far as the shorter side allows,
 // and puts it back the next time.
-void toggleFullscreen()
+// Where the output goes to fill the screen it is on, from where it is now.
+RECT fullScreenRect(const RECT& now)
 {
-    RECT now;
-    GetWindowRect(app.hwnd, &now);
     MONITORINFO info{sizeof(info)};
     GetMonitorInfoW(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST), &info);
     const RECT screen = info.rcMonitor;
@@ -1700,10 +1841,39 @@ void toggleFullscreen()
     const int fullW = freeShape() ? screenW : int(std::lround(width * scale));
     const int fullH = freeShape() ? screenH : int(std::lround(height * scale));
     const int left = screen.left + (screenW - fullW) / 2, top = screen.top + (screenH - fullH) / 2;
-    RECT to{left, top, left + fullW, top + fullH};
-    // Within a pixel of full already: go back.
-    if (std::abs(width - fullW) <= 1 && std::abs(height - fullH) <= 1 && std::abs(now.left - left) <= 1
-        && std::abs(now.top - top) <= 1) {
+    return {left, top, left + fullW, top + fullH};
+}
+
+// Within a pixel of it already.
+bool isFullScreen()
+{
+    RECT now;
+    GetWindowRect(app.hwnd, &now);
+    const RECT full = fullScreenRect(now);
+    return std::abs(now.left - full.left) <= 1 && std::abs(now.top - full.top) <= 1
+        && std::abs(now.right - full.right) <= 1 && std::abs(now.bottom - full.bottom) <= 1;
+}
+
+// Adds a knock to whatever is left of the last.
+void jolt(float strength, float most = 1)
+{
+    const double now = seconds();
+    const float left = app.disturbance * float(std::exp(-(now - app.disturbedAt) / 0.18));
+    app.disturbance = std::min(left + strength, std::max(left, most));
+    app.disturbedAt = now;
+}
+
+void toggleFullscreen()
+{
+    RECT now;
+    GetWindowRect(app.hwnd, &now);
+    MONITORINFO info{sizeof(info)};
+    GetMonitorInfoW(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST), &info);
+    const RECT screen = info.rcMonitor;
+    const int screenW = screen.right - screen.left, screenH = screen.bottom - screen.top;
+    const int width = now.right - now.left, height = now.bottom - now.top;
+    RECT to = fullScreenRect(now);
+    if (isFullScreen()) { // go back
         to = app.beforeFull;
         if (IsRectEmpty(&to)) { // it was already full when the program started
             const int h = screenH * 3 / 5, w = h * width / height;
@@ -1717,6 +1887,7 @@ void toggleFullscreen()
     SetWindowPos(app.hwnd, nullptr, to.left, to.top, to.right - to.left, to.bottom - to.top,
         SWP_NOZORDER | SWP_NOACTIVATE);
     app.buttonWasDown = true; // the press that did this is not also a click outside
+    jolt(1);
     redraw();
 }
 
@@ -1757,8 +1928,8 @@ void moveHeldOutput()
         OffsetRect(&r, dx, dy);
         app.drag.moving(app.hwnd, r, [](const RECT& target) { return target; });
     } else {
-        if (zone & kZoneLeft) r.left = std::min(r.left + dx, r.right - 320);
-        if (zone & kZoneRight) r.right = std::max(r.right + dx, r.left + 320);
+        if (zone & kZoneLeft) r.left = std::min(r.left + dx, r.right - kSmallestWidth);
+        if (zone & kZoneRight) r.right = std::max(r.right + dx, r.left + kSmallestWidth);
         if (zone & kZoneTop) r.top = std::min(r.top + dy, r.bottom - 240);
         if (zone & kZoneBottom) r.bottom = std::max(r.bottom + dy, r.top + 240);
         if (app.lockAspect && !freeShape()) {
@@ -1782,6 +1953,8 @@ void releaseOutput()
     app.drag.end(app.hwnd);
     ReleaseCapture();
 }
+
+void noteShownFrames();
 
 LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -1872,6 +2045,10 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
                 nextInput();
             if (chosen && button == kSignalButton)
                 nextSignal();
+            if (chosen && button == kFullButton) {
+                toggleFullscreen();
+                selectOutput();
+            }
             if (chosen && button == kFolderButton)
                 openScreenshotFolder();
             if (chosen && button == kShotButton)
@@ -1924,7 +2101,7 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         }
         break;
     case WM_GETMINMAXINFO:
-        reinterpret_cast<MINMAXINFO*>(lparam)->ptMinTrackSize = {320, 240};
+        reinterpret_cast<MINMAXINFO*>(lparam)->ptMinTrackSize = {kSmallestWidth, 240};
         return 0;
     case WM_WINDOWPOSCHANGED:
         if (app.ready)
@@ -1935,8 +2112,15 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
                 app.renderer.resize(pos->cx, pos->cy);
             // Only a drag by hand can shake the set: not a resize, nor the program moving itself.
             // Heard here because WM_MOVE is never sent when this message is kept from Windows.
-            else if (app.sizing && !(pos->flags & SWP_NOMOVE))
+            else if (app.sizing && !(pos->flags & SWP_NOMOVE)) {
+                // The faster it is moved the harder the knock; a gentle drag leaves it alone.
+                const float step = float(std::hypot(pos->x - app.movedFrom.x, pos->y - app.movedFrom.y)) - scaled(30);
+                if (step > 0)
+                    jolt(step / scaled(1500), 0.3f); // never as hard as going full screen
                 noteShake(pos->x, pos->y, seconds());
+            }
+            if (!(pos->flags & SWP_NOMOVE))
+                app.movedFrom = {pos->x, pos->y};
             followMonitor();
             redraw();
         }
@@ -1973,14 +2157,17 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         if (wparam == kHoverTimer) {
             updateHover();
             updateNaming();
+            updateReadout();
             updateSelection();
             updateDim();
+            updateRaise();
             if (matchSource())
                 redraw();
             updateFrames();
             updateAbout();
             if (app.captionUntil && GetTickCount64() >= app.captionUntil) {
                 app.captionUntil = 0;
+                drawLettering();
                 redraw();
             }
             updateCursor();
@@ -1994,6 +2181,8 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         else {
             pumpCapture();
             animate();
+            if (app.readout)
+                noteShownFrames();
         }
         return 0;
     case WM_KEYDOWN:
@@ -2066,6 +2255,7 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         case kMenuTail: app.settings.faintTail = !app.settings.faintTail; break;
         case kMenuGrain: app.settings.grain = !app.settings.grain; break;
         case kMenuBurnIn: app.settings.burnIn = !app.settings.burnIn; break;
+        case kMenuReadout: setReadout(!app.readout); break;
         case kMenuAbout: showAbout(!app.aboutSince); break;
         case kMenuReset:
             // Asked first: there is no undoing it.
@@ -2103,9 +2293,10 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         case kMenuTrails: app.settings.trails = !app.settings.trails; break;
         case kMenuRollingScan: app.settings.rollingScan = !app.settings.rollingScan; break;
         case kMenuDegauss: app.degaussedAt = seconds(); break;
+        case kMenuWarmUp: app.realWarmUp = !app.realWarmUp; break;
+        case kMenuShutDown: app.realShutDown = !app.realShutDown; break;
         case kMenuPower:
-            app.powered = !app.powered;
-            app.switchedAt = seconds();
+            switchPower(!app.powered);
             break;
         }
         if (app.separateFrames)
@@ -2158,6 +2349,8 @@ void restoreState()
     app.lockAspect = state.lockAspect;
     app.matchPixels = state.matchPixels;
     app.shotJpeg = state.jpeg;
+    app.realWarmUp = state.realWarmUp;
+    app.realShutDown = state.realShutDown;
     app.dimPercent = state.dimPercent;
     app.fullDimPercent = state.fullscreenDimPercent;
     app.lockHotkey = state.lockHotkey;
@@ -2208,7 +2401,7 @@ bool run(DWORD durationMs)
         }
         pumpCapture();
         animate();
-        if (app.measuring)
+        if (app.measuring || app.readout)
             noteShownFrames();
     }
 }
@@ -2559,10 +2752,23 @@ int unitTest(const std::wstring& reportPath)
     selectOutput();
     run(500);
     const bool smallClear = app.selected && app.dimNow == 0 && !IsWindowVisible(app.dim);
+    const bool cameForward = (GetWindowLongPtrW(app.hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+    app.selected = false;
+    run(300);
+    const bool letGo = (GetWindowLongPtrW(app.hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0;
+    fprintf(report, "selected_comes_forward=%d\ndeselected_lets_go=%d\n", cameForward, letGo);
+    pass = pass && cameForward && letGo;
     toggleFullscreen();
     selectOutput();
     app.cursorMoved = GetTickCount64();
     run(500);
+    RECT dimmedArea{};
+    GetWindowRect(app.dim, &dimmedArea);
+    MONITORINFO outputMonitor{sizeof(outputMonitor)};
+    GetMonitorInfoW(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST), &outputMonitor);
+    const bool oneMonitor = EqualRect(&dimmedArea, &outputMonitor.rcMonitor);
+    fprintf(report, "dim_on_its_monitor_only=%d\n", oneMonitor);
+    pass = pass && oneMonitor;
     const bool fullDims = app.dimNow > 0 && IsWindowVisible(app.dim);
     toggleFullscreen();
     setSeparateFrames(false);
@@ -2632,6 +2838,13 @@ int unitTest(const std::wstring& reportPath)
     const bool snowed = seconds() - app.retunedAt < 0.3 && animating();
     fprintf(report, "static_on_change=%d\n", calm && snowed);
     pass = pass && calm && snowed;
+    // The figures come up on the picture, and go again.
+    setReadout(true);
+    run(1500);
+    const bool figures = app.readoutText.find(L"FPS ") == 0 && app.readoutText != L"FPS --\nLatency -- ms";
+    fprintf(report, "readout=%d (%ls)\n", figures, app.readoutText.substr(0, app.readoutText.find(L'\n')).c_str());
+    pass = pass && figures;
+    setReadout(false);
     // Picking the default set switches to RGB and Native, and leaving it puts both back.
     pickUnit(L"");
     app.settings.standard = crt::Standard::C64Pal;
@@ -2658,6 +2871,9 @@ int unitTest(const std::wstring& reportPath)
     for (int i = 0; i < 24; ++i)
         carry(200 + (i / 4 % 2 ? 4 - i % 4 : i % 4) * 40, 100);
     const int worn = app.settings.wearPercent;
+    const bool knocked = app.disturbance > 0.005f && seconds() - app.disturbedAt < 0.2;
+    fprintf(report, "moving_disturbs=%d\n", knocked);
+    pass = pass && knocked;
     // At the most, the next shake mends it.
     app.settings.wearPercent = 100;
     app.shake = {};
@@ -3127,6 +3343,7 @@ int renderStill(int argc, wchar_t** argv)
     std::wstring caption;
     Unit unit; // the built-in set unless --unit names a file
     bool snow = false;
+    std::wstring corner;
     int hovered = 0;
     for (int i = 6; i < argc; ++i) {
         const std::wstring option = argv[i];
@@ -3144,6 +3361,8 @@ int renderStill(int argc, wchar_t** argv)
         else if (option == L"--frame") framed = true;
         else if (option == L"--hover" && i + 1 < argc)
             hovered = _wtoi(argv[++i]); // with --frame, the button to name: 1 is close
+        else if (option == L"--readout")
+            corner = L"FPS 60\nLatency 12.3 ms"; // made-up figures, to see the lettering
         else if (option == L"--snow")
             snow = true; // as just after the input is changed
         else if (option == L"--caption" && i + 1 < argc) {
@@ -3218,7 +3437,7 @@ int renderStill(int argc, wchar_t** argv)
     view.cropSize[1] = float(input.height);
     if (about) {
         const int cardAcross = settings.signalWidth <= 410 ? std::max(settings.signalWidth, 256) : 320;
-        renderer.setCard(drawAboutCard(cardAcross, settings.signalHeight, L"Ctrl+Alt+S"), UINT(cardAcross), UINT(settings.signalHeight));
+        renderer.setCard(drawAboutCard(cardAcross, settings.signalHeight, L"Ctrl+Alt+L"), UINT(cardAcross), UINT(settings.signalHeight));
         view.card = true;
         view.cropSize[0] = float(cardAcross);
         view.cropSize[1] = float(settings.signalHeight);
@@ -3230,9 +3449,9 @@ int renderStill(int argc, wchar_t** argv)
     view.power = power;
     view.separateFrames = framed;
     view.buttons = framed ? 1.0f : 0.0f;
-    if (!caption.empty()) {
+    if (!caption.empty() || !corner.empty()) {
         const int wide = settings.signalWidth <= 410 ? std::max(settings.signalWidth, 256) : 320;
-        renderer.setCaption(drawCaption(wide, settings.signalHeight, caption), UINT(wide), UINT(settings.signalHeight));
+        renderer.setCaption(drawCaption(wide, settings.signalHeight, caption, corner), UINT(wide), UINT(settings.signalHeight));
         view.caption = true;
     }
     view.time = double(field) / crt::signalFor(settings.standard).fieldsPerSecond;
@@ -3250,7 +3469,7 @@ int renderStill(int argc, wchar_t** argv)
         view.seconds = 1.0 / crt::signalFor(settings.standard).fieldsPerSecond;
     }
     Image output{UINT(width), UINT(height), {}};
-    if (view.buttons > 0 && hovered > 0 && hovered <= kFolderButton)
+    if (view.buttons > 0 && hovered > 0 && hovered <= kFullButton)
         nameButton(renderer, view, Button(hovered), int(output.width), view.uiScale);
     const Signalled as = signalled(view, unit.tube, settings);
     output.bgra = renderer.drawImage(output.width, output.height, view, as.tube, as.settings, gpuMs,
@@ -3402,7 +3621,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         createDim(instance);
         app.shadow.create(instance);
         app.ready = true;
-        app.switchedAt = seconds(); // the set warms up as the program starts
+        // The set warms up as the program starts; the tests begin with it warm.
+        const bool warm = testing || !dimPath.empty() || !benchPath.empty() || !unitPath.empty() || !perfPath.empty();
+        app.switchedAt = seconds() - (warm ? crt::kPowerOnSeconds : 0.0);
         followMonitor();
         ShowWindow(app.hwnd, SW_SHOWNA);
 
@@ -3435,6 +3656,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
             code = selfTest(reportPath);
             DestroyWindow(app.hwnd);
         } else {
+            showStartup();
             run(INFINITE);
         }
         app.ready = false;

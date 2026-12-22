@@ -8,13 +8,49 @@
 namespace {
 
 constexpr COLORREF kGreen = RGB(0, 220, 80);
-constexpr COLORREF kHandle = RGB(190, 255, 205);
-constexpr int kBorder = 8, kCorner = 28; // at 100% scaling
+constexpr int kBorder = 8, kCorner = 36; // at 100% scaling
+// Drawn as the yellow frame is (shaders/12_controls.slang): a thin outline with a dark line
+// beside it, heavier at the corners and the middle of each side. It hugs the source.
+constexpr int kLine = 2, kDark = 1, kHeavy = 6, kHalfBar = 24;
 
 void fill(HDC dc, RECT r, COLORREF colour)
 {
     SetDCBrushColor(dc, colour);
     FillRect(dc, &r, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+}
+
+} // namespace
+
+namespace {
+
+// The parts of a window of this size, with a border b wide, that are drawn: each handed to f.
+// First the dark line, then the green over it.
+template <class F>
+void framing(int width, int height, int b, int dpi, F f)
+{
+    auto px = [dpi](int value) { return MulDiv(value, dpi, 96); };
+    // A band of the given thickness just outside the source.
+    auto ring = [&](int inner, int outer, bool dark) {
+        const int a = b - outer, z = b - inner;
+        f(RECT{a, a, width - a, z}, dark);
+        f(RECT{a, height - z, width - a, height - a}, dark);
+        f(RECT{a, a, z, height - a}, dark);
+        f(RECT{width - z, a, width - a, height - a}, dark);
+    };
+    ring(px(kLine), px(kLine) + px(kDark), true);
+    ring(0, px(kLine), false);
+    const int heavy = px(kHeavy), corner = px(kCorner), half = px(kHalfBar), a = b - heavy;
+    for (int right = 0; right < 2; ++right)
+        for (int bottom = 0; bottom < 2; ++bottom) {
+            const int x = right ? width - b : a, y = bottom ? height - b : a;
+            f(RECT{right ? width - corner : a, y, right ? width - a : corner, y + heavy}, false);
+            f(RECT{x, bottom ? height - corner : a, x + heavy, bottom ? height - a : corner}, false);
+        }
+    for (int side = 0; side < 2; ++side) {
+        const int x = side ? width - b : a, y = side ? height - b : a;
+        f(RECT{width / 2 - half, y, width / 2 + half, y + heavy}, false);
+        f(RECT{x, height / 2 - half, x + heavy, height / 2 + half}, false);
+    }
 }
 
 } // namespace
@@ -132,21 +168,23 @@ RECT SourceFrame::fitted(const RECT& target)
     return r;
 }
 
-// Cuts the middle out of the window, so that only the border exists.
+// Cuts the window down to what is drawn: only that exists for the mouse.
 void SourceFrame::shape()
 {
     RECT r;
     GetWindowRect(hwnd_, &r);
-    const int width = r.right - r.left, height = r.bottom - r.top, b = border();
+    const int width = r.right - r.left, height = r.bottom - r.top;
     // Moving keeps the shape. Setting it again makes Windows rebuild and repaint the window.
     if (width == shaped_.cx && height == shaped_.cy)
         return;
     shaped_ = {width, height};
-    HRGN outer = CreateRectRgn(0, 0, width, height);
-    HRGN inner = CreateRectRgn(b, b, width - b, height - b);
-    CombineRgn(outer, outer, inner, RGN_DIFF);
-    DeleteObject(inner);
-    SetWindowRgn(hwnd_, outer, TRUE); // the system now owns the region
+    HRGN whole = CreateRectRgn(0, 0, 0, 0);
+    framing(width, height, border(), int(GetDpiForWindow(hwnd_)), [whole](const RECT& part, bool) {
+        HRGN piece = CreateRectRgnIndirect(&part);
+        CombineRgn(whole, whole, piece, RGN_OR);
+        DeleteObject(piece);
+    });
+    SetWindowRgn(hwnd_, whole, TRUE); // the system now owns the region
 }
 
 void SourceFrame::setOpacity(int opacity)
@@ -163,14 +201,9 @@ void SourceFrame::paint()
     HDC dc = BeginPaint(hwnd_, &ps);
     RECT client;
     GetClientRect(hwnd_, &client);
-    const int c = MulDiv(kCorner, int(GetDpiForWindow(hwnd_)), 96);
 
-    fill(dc, client, kGreen);
-    for (int right = 0; right < 2; ++right)
-        for (int bottom = 0; bottom < 2; ++bottom) {
-            const int x = right ? client.right - c : 0, y = bottom ? client.bottom - c : 0;
-            fill(dc, {x, y, x + c, y + c}, kHandle);
-        }
+    framing(client.right, client.bottom, border(), int(GetDpiForWindow(hwnd_)),
+        [dc](const RECT& part, bool dark) { fill(dc, part, dark ? RGB(0, 0, 0) : kGreen); });
     EndPaint(hwnd_, &ps);
 }
 

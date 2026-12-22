@@ -16,7 +16,7 @@ cmake --build build --config Release
 .\build\Release\crt-me.exe
 ```
 
-It starts as a 4:3 window in the middle of the primary monitor; *Lock picture shape* in the tray keeps it the shape of the TV unit in use, or the source's for the *Default* one, whose single window can be any shape. Its controls show for a few seconds at start, and again whenever the cursor comes near an edge.
+At start the picture names the TV unit, signal and input in use. It starts as a 4:3 window in the middle of the primary monitor; *Lock picture shape* in the tray keeps it the shape of the TV unit in use, or the source's for the *Default* one, whose single window can be any shape. Its controls show for a few seconds at start, and again whenever the cursor comes near an edge.
 
 A first run uses the *Default* TV unit, with RGB input and the *Native* signal: the source's own resolution, up to 1920 x 1200. For the look of a real set, pick another unit, signal or input, with the buttons or the tray icon. PAL reduces the source to 288 lines and NTSC to 240, so ordinary text is hard to read: that is what the tube would receive. Composite input adds colour smear and crawling dots.
 
@@ -30,9 +30,10 @@ Move the pointer over the picture to show them, and rest it on one to see its na
 | Top left | Screenshot folder | Opens where they are saved |
 | Top right | TV unit (monitor) | The next set |
 | Top right | Source (arrow into a box) | Drag it onto a window or video; a plain click drops the source |
-| Top right | Input (cable) | The next input the set has |
 | Top right | Signal (square wave) | The next signal standard the set takes |
+| Top right | Input (cable) | The next input the set has |
 | Top right | Help (**?**) | Version and shortcuts, shown on the tube |
+| Top right | Full screen | Fills the screen; the same button then goes back |
 | Top right | Close (power) | Switches the set off and quits |
 
 ## Separate source and output
@@ -50,14 +51,15 @@ For pixel art, set the line count to match the game (usually 240), then line the
 
 | Action | How |
 |---|---|
-| Move | Drag the grip at the top centre |
+| Move | Drag the grip at the top centre. A quick movement makes the picture ripple, more the faster it is (emulated) |
 | Resize | Drag an edge or corner (the outer 12 px) |
 | Save a screenshot | The tray menu or the camera button at the output's top left; the folder button beside it opens where they go; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
-| Fill the screen, and back | Double-click the output. In the single window, double-click its top grip, or anywhere in move / resize mode |
+| Fill the screen, and back | The full screen button, or double-click the output. The picture ripples as it settles (emulated). In the single window, double-click its top grip, or anywhere in move / resize mode |
 | Close the program | The power button at the output's top right, shown when the pointer moves over it; or *Exit* in the tray menu. The set switches off before the window goes; asking twice closes at once |
 | Version and shortcuts | Tray: *About CRT-me*, or the **?** button at the output's top right; shown on the tube, `Esc` or a click closes it |
-| Play with the mouse | `Ctrl+Alt+S` or *Lock* in the tray: no frames or buttons, and every click goes to what is beneath. The same again unlocks |
+| Play with the mouse | `Ctrl+Alt+L` or *Lock* in the tray: no frames or buttons, and every click goes to what is beneath. The same again unlocks |
 | Change the TV unit, input or signal | The buttons above, or *TV unit* and *Signal and input* in the tray menu. Changing input or signal brings a moment of static (emulated) |
+| Show FPS and latency | *Benchmark: show FPS and latency* in the tray menu; see [Benchmark](#benchmark) |
 | Wear the set | Drag the window and shake it hard: each shake adds 20% wear (emulated), shown on screen; a shake at 100% brings it back to 0%. It is not saved: closing the program clears it. *Wear from shaking* in the tray repairs it |
 | Pick the source | Drag the source button (arrow into a box, top right) onto a window or video and let go; from the single window this switches to separate frames. A plain click drops the source: the window shows what is behind it again, and lets clicks through |
 | Snap to a window | Hold `Shift` while moving either frame: over a title bar or border it takes the whole window, over the inside its content |
@@ -69,7 +71,7 @@ For pixel art, set the line count to match the game (usually 240), then line the
 | Curved faceplate, halation, dark / dim / lit room | Tray icon |
 | Faultless / typical / worn set, overscan, trails, degauss, TV power | Tray icon |
 
-A **typical** set (the default) has slight convergence error and corner blur, swells a little and dims on bright pictures. A **worn** one has more of all of these, plus tilt, hum and line jitter. The set warms up when the program starts, and *TV power* switches it off and on. *Phosphor trails* is emulated: real phosphors have faded before the next field.
+A **typical** set (the default) has slight convergence error and corner blur, swells a little and dims on bright pictures. A **worn** one has more of all of these, plus tilt, hum and line jitter. When the program starts the set warms up as a cold tube does (simulated, with assumed figures): dark for about 4 s, a picture by 5 s and full brightness by 9 s. Switched back on soon after, it returns sooner. Untick *Realistic warm-up* or *Realistic shut-down* in the tray menu to have the picture appear, or go, at once. The set and *TV power* switches it off and on. *Phosphor trails* is emulated: real phosphors have faded before the next field.
 
 With the curved faceplate on, what you see is bent inward toward the edges, but clicks are not: near the edges the pointer can miss what it appears to be over. Turn curvature off when you need to click accurately.
 
@@ -132,7 +134,7 @@ python tools/regress.py
 
 ## Settings
 
-`lockHotkey`, `Ctrl+Alt+S` by default, locks and unlocks. Use any of `Ctrl`, `Alt`, `Shift` and `Win` with a letter, digit or `F1`-`F24`.
+`lockHotkey`, `Ctrl+Alt+L` by default, locks and unlocks. Use any of `Ctrl`, `Alt`, `Shift` and `Win` with a letter, digit or `F1`-`F24`.
 
 `fullscreenDimPercent`, 100 by default, is how dark the surround goes in full screen once the cursor and frames have gone; 0 leaves it as it was. A separate output has to be selected for this.
 
@@ -143,6 +145,10 @@ python tools/regress.py
 Tray choices and window positions are saved in `crt-me.settings.json` beside `crt-me.exe` and restored at the next start. Delete the file to go back to the defaults.
 
 ## Benchmark
+
+*Benchmark: show FPS and latency* in the tray menu puts both at the bottom right of the picture, through the tube. FPS is the frames the overlay draws a second, which falls when nothing changes. Latency is from a change on the screen being captured to its being shown, without the display's own delay; a still screen has none to measure.
+
+For a fuller report:
 
 With no other copy running:
 

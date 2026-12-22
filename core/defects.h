@@ -106,14 +106,37 @@ inline float ramp(double from, double to, double t)
     return float(x * x * (3.0 - 2.0 * x));
 }
 
-// Heaters warm, the high voltage and picture grow, the degaussing coil rings down.
+// Warm-up is set by the cathode. The deflection and high voltage are up within a second, long
+// before it can emit, so nothing is seen of the picture growing or of the degaussing at switch-on.
+// The heating is taken as exponential towards the working temperature, and the emission then
+// follows the Richardson-Dushman law until there is more than the gun needs. The figures are
+// assumed, chosen so that a picture can be made out at about 5 s, as quoted for a quick-heating tube.
+inline constexpr double kRoomKelvin = 300.0, kCathodeKelvin = 1100.0;
+inline constexpr double kWorkFunctionKelvin = 17400.0; // 1.5 eV over Boltzmann's constant
+inline constexpr double kEmissionReserve = 3.0;        // emission to spare when fully hot
+inline constexpr double kHeatingSeconds = 3.4;         // time constant of the cathode warming
+inline constexpr double kCoolingSeconds = 12.0;        // and of it cooling
+
 inline PowerState poweringOn(double t)
 {
     PowerState s;
-    s.brightness = ramp(0.4, 2.5, t);
-    s.width = s.height = 0.9f + 0.1f * ramp(0.4, 2.0, t);
-    s.degauss = t < 3.0 ? float(std::exp(-std::max(t - 0.8, 0.0) / 0.4)) : 0.0f;
+    const double warmed = 1.0 - std::exp(-std::max(t, 0.0) / kHeatingSeconds);
+    const double kelvin = kRoomKelvin + (kCathodeKelvin - kRoomKelvin) * warmed;
+    const double share = kelvin / kCathodeKelvin;
+    const double emission = share * share
+        * std::exp(-kWorkFunctionKelvin * (1.0 / kelvin - 1.0 / kCathodeKelvin));
+    s.brightness = float(std::min(kEmissionReserve * emission, 1.0));
+    s.degauss = t < 3.0 ? float(std::exp(-std::max(t, 0.0) / 0.4)) : 0.0f;
     return s;
+}
+
+// A set switched back on soon after is still warm: how far into the warm-up it starts, given how
+// long it had been warming and then how long it was off.
+inline double warmthLeft(double onFor, double offFor)
+{
+    const double warmed = (1.0 - std::exp(-std::max(onFor, 0.0) / kHeatingSeconds))
+        * std::exp(-std::max(offFor, 0.0) / kCoolingSeconds);
+    return -kHeatingSeconds * std::log(1.0 - warmed);
 }
 
 // Deflection dies before the tube discharges: the picture folds to a line, then a dot.
@@ -138,7 +161,7 @@ inline PowerState poweringOff(double t)
     return s;
 }
 
-inline constexpr double kPowerOnSeconds = 3.0;
+inline constexpr double kPowerOnSeconds = 10.0;
 inline constexpr double kPowerOffSeconds = 1.6 / kPowerOffHurry;
 
 } // namespace crt

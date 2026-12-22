@@ -312,7 +312,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
             float(signal.soundBeatHz / signal.subcarrierHz), view.snow},
         {settings.trails ? std::pow(tube.persistence[0], fields) : 0.0f,
             settings.trails ? std::pow(tube.persistence[1], fields) : 0.0f,
-            settings.trails ? std::pow(tube.persistence[2], fields) : 0.0f, 0},
+            settings.trails ? std::pow(tube.persistence[2], fields) : 0.0f, view.full ? 1.0f : 0.0f},
         {float(signal.linePhase), signal.pal ? 1.0f : 0.0f,
             float(signal.encodeFirstHz / signal.sampleHz()), float(signal.encodeSecondHz / signal.sampleHz())},
         {},

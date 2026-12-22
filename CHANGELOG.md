@@ -2,6 +2,19 @@
 
 CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork.
 
+## 0.5.0 (22 December 2026)
+
+- The green source frame is drawn as the yellow one is: a thin outline with heavier corners and edge marks.
+- A selected separate output now comes to the front, whatever its size, without taking the keyboard.
+- *Realistic warm-up* and *Realistic shut-down* in the tray menu (both on by default, remembered); off, the picture appears or goes at once.
+- The background now fades only in full screen (not merely as tall or wide as the screen), and only on the monitor CRT-me is on.
+- Warm-up is now simulated from the cathode heating: dark, then the picture comes up over several seconds, sooner if the set was only just switched off. The figures are assumed.
+- Dragging or shaking the output, and going to or from full screen, throws the picture off for a moment; it ripples back into place (emulated).
+- At start, the TV unit, signal and input in use are shown on the picture for a few seconds.
+- A full screen button beside close, which turns into the way back.
+- *Benchmark: show FPS and latency* in the tray menu letters both at the bottom right of the picture.
+- The lock shortcut is now `Ctrl+Alt+L`: `Ctrl+Alt+S` clashed with Lossless Scaling. A saved `Ctrl+Alt+S` from before moves to the new one.
+
 ## 0.4.0 (22 December 2026)
 
 **Buttons**

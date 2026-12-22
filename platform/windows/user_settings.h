@@ -21,6 +21,8 @@ struct UserState {
     bool separateFrames = false;
     bool matchPixels = true;
     bool jpeg = false;    // screenshots
+    bool realWarmUp = true; // off: the picture is there as soon as the set is switched on
+    bool realShutDown = true; // off: the picture goes as soon as it is switched off
     int dimPercent = 75;  // how dark the screen goes around a selected output; 0 for not at all
     int fullscreenDimPercent = 100; // ... and in full screen, once the pointer and frames have gone
     RECT output{};        // the overlay window; empty if not recorded
@@ -28,10 +30,10 @@ struct UserState {
     int sourceScale = 2;  // its whole multiple of the signal ...
     bool sourceExact = false; // ... unless it was snapped to an exact size
     std::wstring unit = kDefaultUnit; // file name in the units folder; empty for the built-in set
-    std::wstring lockHotkey = L"Ctrl+Alt+S"; // locks out the mouse and unlocks again
+    std::wstring lockHotkey = L"Ctrl+Alt+L"; // locks out the mouse and unlocks again
 };
 
-// Reads "Ctrl+Alt+S" and the like: any of Ctrl, Alt, Shift and Win, then A-Z, 0-9 or F1-F24.
+// Reads "Ctrl+Alt+L" and the like: any of Ctrl, Alt, Shift and Win, then A-Z, 0-9 or F1-F24.
 // At least one of Ctrl, Alt or Win is needed, or a function key, so that typing cannot set it off.
 bool parseHotkey(const std::wstring& text, UINT& modifiers, UINT& key);
 
