@@ -7,6 +7,16 @@ float screenGain(float2 uv)
     return limiterGain() * power.z * hum;
 }
 
+// Emulated, not simulated: a real beam crosses the screen once a field, far too fast to show
+// on a 60 Hz display. This sweeps a bright front down the picture slowly enough to be seen,
+// with a fade behind it. It darkens only; the front itself is at normal brightness.
+float rollingScanGain(float2 uv)
+{
+    float behind = frac(light.w - uv.y); // how long ago the front passed, in sweeps
+    float faded = (1.0 - exp(-behind / 0.3)) * (1.0 - smoothstep(0.9, 1.0, behind));
+    return 1.0 - light.z * faded;
+}
+
 // While the coil rings, the beams stray onto their neighbours' phosphors.
 float3 impurity(float3 e, float2 uv)
 {

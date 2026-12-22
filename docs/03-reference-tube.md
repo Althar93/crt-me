@@ -65,3 +65,16 @@ NTSC has no alternating phase or delay line, so a ghost on an aerial signal shif
 | Signal width used | 410 pixels across the 52 µs active line |
 
 Source: Christian Bauer, [The MOS 6567/6569 video controller](https://www.cebix.net/VIC-Article.txt). The NTSC machine is not modelled.
+
+## Colour bleed
+
+Extra to the ideal decoder, applied to colour only. All values are assumed.
+
+| Setting | Colour bandwidth (-3 dB, Gaussian) | Delay behind brightness | Ring-down time constant |
+|---|---|---|---|
+| Typical | 0.8 MHz | 0.10 µs | 0.15 µs |
+| Heavy | 0.5 MHz | 0.25 µs | 0.35 µs |
+
+## Rolling scan (emulated, not simulated)
+
+A visual effect, not a model of the beam. A real scan crosses the screen once a field, which a 60 Hz display cannot show. Here a bright front sweeps down the picture once every two seconds with a fade behind it, taking at most 35% of the light (linear). It does not sharpen motion. The sweep is far below the 3 flashes a second that can trouble people with photosensitive epilepsy.

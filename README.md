@@ -26,7 +26,7 @@ The source is reduced to 288 lines (PAL) or 240, so ordinary text is hard to rea
 
 ## Separate source and output
 
-Tray: *Separate source (green) and output (yellow)*.
+Tray: *Frame and snapping*, then *Separate source (green) and output (yellow)*.
 
 - The **green frame** marks what is fed to the tube. Drag its border to move it and a corner to resize it. It snaps to whole multiples of the signal size (320x288, 640x576, ...). Clicks inside it pass through.
 - The **yellow window** shows the result, and can be any size, anywhere.
@@ -46,6 +46,8 @@ For pixel art, set the line count to match the game (usually 240), then line the
 | Keep controls up and drag from anywhere | `Ctrl+Alt+C` or the tray icon; `Esc` to leave |
 | CRT effect on/off, input, lines, width, white point, separate frames, hide, unlock 4:3, exit | Tray icon |
 | PAL (50 Hz, 288 or 240 lines), NTSC (60 Hz, 240 lines) or Commodore 64 PAL | Tray icon |
+| Colour bleed: off, typical (default), heavy. S-Video, composite and aerial only | Tray: *Effects* |
+| Rolling scan (**emulated, not simulated**), off by default | Tray: *Effects* |
 | Curved faceplate, halation, dark / dim / lit room | Tray icon |
 | Faultless / typical / worn set, overscan, trails, degauss, TV power | Tray icon |
 
@@ -53,7 +55,7 @@ A **typical** set (the default) has slight convergence error and corner blur, sw
 
 With the curved faceplate on, what you see is bent inward toward the edges, but clicks are not: near the edges the pointer can miss what it appears to be over. Turn curvature off when you need to click accurately.
 
-**Brightness:** the mask blocks most of the light, so white comes out at about 20% of your display's peak (linear). Turn your monitor up, or use *Brightness boost (emulated)*, which weakens the mask and is not what a tube does.
+**Brightness:** the mask blocks most of the light, so white comes out at about 20% of your display's peak (linear). So *Brightness boost (emulated)* is on by default. It weakens the mask, which is not what a tube does: turn it off in the tray for the physical picture, and turn your monitor up.
 
 ## Still images
 
@@ -63,7 +65,7 @@ Runs the same tube on a picture file, without any capture, and writes the GPU ti
 .\build\Release\crt-me.exe --render in.png out.png 1920 1440
 ```
 
-Options: `--standard pal|ntsc|c64`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--boost`, `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
+Options: `--standard pal|ntsc|c64`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--boost`, `--no-boost`, `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
 
 The overlay does not appear in screenshots or screen recordings.
 
@@ -82,3 +84,23 @@ The overlay does not appear in screenshots or screen recordings.
 Show it full size in an image viewer, Shift-snap the green frame onto it, and choose *Commodore 64, PAL* (which sets 288 lines and 410 pixels across). S-Video corresponds to a monitor with separate luma and chroma inputs; composite to the single-cable connection.
 
 The *Commodore 64* option uses the machine's own timing: 283.5 colour cycles per line and about 50.12 Hz, so its dot pattern stands still instead of crawling. Still approximated: the chip's colour waveform is treated as an ideal PAL encoder's, and quirks that differ between chip revisions and boards are not modelled.
+
+## Regression test
+
+Fetch the game screenshots once (NES, SNES, Mega Drive, PlayStation). They show commercial games, so git ignores them.
+
+```powershell
+python tools/fetch_testcards.py
+```
+
+Before a change, store how the pictures look now:
+
+```powershell
+python tools/regress.py --update
+```
+
+After it, compare. Any difference is listed:
+
+```powershell
+python tools/regress.py
+```

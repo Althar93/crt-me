@@ -3,3 +3,7 @@
 
 # Per-machine settings
 .claude/settings.local.json
+
+# Fetched screenshots of commercial games, and regression results
+/testcards/local/
+__pycache__/

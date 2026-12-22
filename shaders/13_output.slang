@@ -32,7 +32,7 @@ float4 tubeMain(float4 position : SV_Position) : SV_Target
             e = tube(uv, footprint);
             if (glass.w > 0.5 && onPicture)
                 e += second.SampleLevel(linearClamp, uv, 0).rgb;
-            e = impurity(e * screenGain(uv), uv);
+            e = impurity(e * screenGain(uv) * rollingScanGain(uv), uv);
         }
         e += afterglow(uv);
         float3 colour = float3(dot(toRed.rgb, e), dot(toGreen.rgb, e), dot(toBlue.rgb, e));

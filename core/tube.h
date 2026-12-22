@@ -97,12 +97,14 @@ struct Settings {
     Standard standard = Standard::Pal;
     int signalWidth = 320, signalHeight = 288; // NTSC has 240 lines
     bool white9300K = true;
-    bool brightnessBoost = false; // emulated: not something the tube does
+    bool brightnessBoost = true;  // emulated: not something the tube does
     bool curved = true;
     bool halation = true;
     int room = 0; // 0 dark, 1 dim, 2 lit
     Condition condition = Condition::Typical;
     bool overscan = false;
+    int bleed = 1;       // colour bleed: 0 off, 1 typical, 2 heavy (crt::kBleed)
+    bool rollingScan = false; // emulated: a slow visible sweep, not the real scan
     bool trails = false; // emulated: real phosphors have faded before the next field
 };
 

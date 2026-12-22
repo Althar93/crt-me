@@ -45,7 +45,8 @@ enum MenuId : UINT {
     kMenuRgb, kMenuSVideo, kMenuComposite, kMenuRf, kMenuLines240, kMenuLines288, kMenuFrames,
     kMenuPal, kMenuNtsc, kMenuC64,
     kMenuIdeal, kMenuTypical, kMenuWorn, kMenuOverscan, kMenuTrails, kMenuPower, kMenuDegauss,
-    kMenuMatchPixels, kMenuShot, kMenuShotFolder, kMenuShotPng, kMenuShotJpg
+    kMenuMatchPixels, kMenuShot, kMenuShotFolder, kMenuShotPng, kMenuShotJpg,
+    kMenuBleedOff, kMenuBleedTypical, kMenuBleedHeavy, kMenuRollingScan
 };
 
 struct App {
@@ -147,6 +148,7 @@ bool animating()
     return app.settings.connection == crt::Connection::Composite
         || app.settings.connection == crt::Connection::Rf
         || app.settings.condition != crt::Condition::Ideal || app.settings.trails
+        || app.settings.rollingScan
         || now - app.degaussedAt < 2.2;
 }
 
@@ -435,7 +437,9 @@ void trayIcon(DWORD action)
     data.uID = 1;
     data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     data.uCallbackMessage = kTrayMessage;
-    data.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    // At the tray's own size, so that the small drawing is used and not a shrunken large one.
+    data.hIcon = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1), IMAGE_ICON,
+        GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED));
     wcscpy_s(data.szTip, L"crt-me (Ctrl+Alt+C: move/resize; Shift while moving: snap)");
     Shell_NotifyIconW(action, &data);
 }
@@ -443,62 +447,91 @@ void trayIcon(DWORD action)
 void showTrayMenu()
 {
     HMENU menu = CreatePopupMenu();
-    auto item = [menu](UINT id, const wchar_t* text, bool checked) {
-        AppendMenuW(menu, MF_STRING | (checked ? MF_CHECKED : 0u), id, text);
+    HMENU into = menu; // the menu that item() and line() add to
+    auto item = [&into](UINT id, const wchar_t* text, bool checked, bool usable = true) {
+        AppendMenuW(into, MF_STRING | (checked ? MF_CHECKED : 0u) | (usable ? 0u : MF_GRAYED), id, text);
     };
+    auto line = [&into] { AppendMenuW(into, MF_SEPARATOR, 0, nullptr); };
+    // Fills a submenu and hangs it on the current one. DestroyMenu(menu) frees it too.
+    auto group = [&into](const wchar_t* text, auto fill, bool usable = true) {
+        const HMENU parent = into, child = CreatePopupMenu();
+        into = child;
+        fill();
+        into = parent;
+        AppendMenuW(parent, MF_POPUP | (usable ? 0u : MF_GRAYED), reinterpret_cast<UINT_PTR>(child), text);
+    };
+    const crt::Settings& s = app.settings;
+    const bool ntsc = s.standard == crt::Standard::Ntsc;
+    const bool rgb = s.connection == crt::Connection::Rgb;
+
     item(kMenuEdit, L"Move / resize\tCtrl+Alt+C", app.editMode);
     item(kMenuVisible, L"Show overlay", IsWindowVisible(app.hwnd) != FALSE);
-    item(kMenuAspect, L"Lock 4:3", app.lockAspect);
-    item(kMenuFrames, L"Separate source (green) and output (yellow)", app.separateFrames);
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    item(kMenuMatchPixels, L"Match enlarged pixels when snapping", app.matchPixels);
-    if (app.detectedScale) {
-        const std::wstring found = L"Detected: " + std::to_wstring(app.settings.signalWidth) + L" x "
-            + std::to_wstring(app.settings.signalHeight) + L" (" + std::to_wstring(app.detectedScale) + L"x)";
-        AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, found.c_str());
-    }
-    item(kMenuShot, L"Save screenshot\tCtrl+Alt+S", false);
-    item(kMenuShotFolder, L"Open screenshots folder", false);
-    item(kMenuShotPng, L"Screenshots as PNG", !app.shotJpeg);
-    item(kMenuShotJpg, L"Screenshots as JPG", app.shotJpeg);
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    item(kMenuCrt, L"CRT effect", app.settings.enabled);
-    const bool ntsc = app.settings.standard == crt::Standard::Ntsc;
-    item(kMenuPal, L"PAL (50 Hz)", app.settings.standard == crt::Standard::Pal);
-    item(kMenuNtsc, L"NTSC (60 Hz)", ntsc);
-    item(kMenuC64, L"Commodore 64, PAL (50.12 Hz)", app.settings.standard == crt::Standard::C64Pal);
-    const auto connection = app.settings.connection;
-    item(kMenuRgb, L"Input: RGB", connection == crt::Connection::Rgb);
-    item(kMenuSVideo, L"Input: S-Video", connection == crt::Connection::SVideo);
-    item(kMenuComposite, L"Input: composite", connection == crt::Connection::Composite);
-    item(kMenuRf, L"Input: aerial / RF", connection == crt::Connection::Rf);
-    item(kMenuLines240, L"240 lines", app.settings.signalHeight == 240);
-    item(kMenuLines288, L"288 lines (PAL)", app.settings.signalHeight == 288);
-    if (ntsc)
-        EnableMenuItem(menu, kMenuLines288, MF_BYCOMMAND | MF_GRAYED);
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    item(kMenuSignal256, L"256 pixels across", app.settings.signalWidth == 256);
-    item(kMenuSignal320, L"320 pixels across", app.settings.signalWidth == 320);
-    item(kMenuSignal410, L"410 pixels across (C64 PAL with border)", app.settings.signalWidth == 410);
-    item(kMenuSignal640, L"640 pixels across", app.settings.signalWidth == 640);
-    item(kMenuWhite9300, L"White 9300 K", app.settings.white9300K);
-    item(kMenuWhiteD65, L"White D65", !app.settings.white9300K);
-    item(kMenuBoost, L"Brightness boost (emulated)", app.settings.brightnessBoost);
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    item(kMenuCurved, L"Curved faceplate", app.settings.curved);
-    item(kMenuHalation, L"Halation", app.settings.halation);
-    item(kMenuRoomDark, L"Dark room", app.settings.room == 0);
-    item(kMenuRoomDim, L"Dim room", app.settings.room == 1);
-    item(kMenuRoomLit, L"Lit room", app.settings.room == 2);
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    item(kMenuIdeal, L"Set: faultless", app.settings.condition == crt::Condition::Ideal);
-    item(kMenuTypical, L"Set: typical", app.settings.condition == crt::Condition::Typical);
-    item(kMenuWorn, L"Set: worn", app.settings.condition == crt::Condition::Worn);
-    item(kMenuOverscan, L"Overscan (5%)", app.settings.overscan);
-    item(kMenuTrails, L"Phosphor trails (emulated)", app.settings.trails);
-    item(kMenuDegauss, L"Degauss", false);
+    item(kMenuCrt, L"CRT effect", s.enabled);
     item(kMenuPower, L"TV power", app.powered);
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    line();
+    group(L"Frame and snapping", [&] {
+        item(kMenuAspect, L"Lock 4:3", app.lockAspect);
+        item(kMenuFrames, L"Separate source (green) and output (yellow)", app.separateFrames);
+        item(kMenuMatchPixels, L"Match enlarged pixels when snapping", app.matchPixels);
+        if (app.detectedScale) {
+            const std::wstring found = L"Detected: " + std::to_wstring(s.signalWidth) + L" x "
+                + std::to_wstring(s.signalHeight) + L" (" + std::to_wstring(app.detectedScale) + L"x)";
+            item(0, found.c_str(), false, false);
+        }
+    });
+    group(L"Signal and input", [&] {
+        item(kMenuPal, L"PAL (50 Hz)", s.standard == crt::Standard::Pal);
+        item(kMenuNtsc, L"NTSC (60 Hz)", ntsc);
+        item(kMenuC64, L"Commodore 64, PAL (50.12 Hz)", s.standard == crt::Standard::C64Pal);
+        line();
+        item(kMenuRgb, L"Input: RGB", rgb);
+        item(kMenuSVideo, L"Input: S-Video", s.connection == crt::Connection::SVideo);
+        item(kMenuComposite, L"Input: composite", s.connection == crt::Connection::Composite);
+        item(kMenuRf, L"Input: aerial / RF", s.connection == crt::Connection::Rf);
+        line();
+        item(kMenuLines240, L"240 lines", s.signalHeight == 240);
+        item(kMenuLines288, L"288 lines (PAL)", s.signalHeight == 288, !ntsc);
+        line();
+        item(kMenuSignal256, L"256 pixels across", s.signalWidth == 256);
+        item(kMenuSignal320, L"320 pixels across", s.signalWidth == 320);
+        item(kMenuSignal410, L"410 pixels across (C64 PAL with border)", s.signalWidth == 410);
+        item(kMenuSignal640, L"640 pixels across", s.signalWidth == 640);
+    });
+    group(L"Effects", [&] {
+        // RGB has no separate colour signal to bleed.
+        group(rgb ? L"Colour bleed (not on RGB)" : L"Colour bleed", [&] {
+            item(kMenuBleedOff, L"Off", s.bleed == 0);
+            item(kMenuBleedTypical, L"Typical", s.bleed == 1);
+            item(kMenuBleedHeavy, L"Heavy", s.bleed == 2);
+        }, !rgb);
+        item(kMenuTrails, L"Phosphor trails (emulated)", s.trails);
+        item(kMenuRollingScan, L"Rolling scan (emulated)", s.rollingScan);
+        item(kMenuBoost, L"Brightness boost (emulated)", s.brightnessBoost);
+    });
+    group(L"TV set and room", [&] {
+        item(kMenuIdeal, L"Set: faultless", s.condition == crt::Condition::Ideal);
+        item(kMenuTypical, L"Set: typical", s.condition == crt::Condition::Typical);
+        item(kMenuWorn, L"Set: worn", s.condition == crt::Condition::Worn);
+        item(kMenuDegauss, L"Degauss", false);
+        line();
+        item(kMenuCurved, L"Curved faceplate", s.curved);
+        item(kMenuHalation, L"Halation", s.halation);
+        item(kMenuOverscan, L"Overscan (5%)", s.overscan);
+        item(kMenuWhite9300, L"White 9300 K", s.white9300K);
+        item(kMenuWhiteD65, L"White D65", !s.white9300K);
+        line();
+        item(kMenuRoomDark, L"Dark room", s.room == 0);
+        item(kMenuRoomDim, L"Dim room", s.room == 1);
+        item(kMenuRoomLit, L"Lit room", s.room == 2);
+    });
+    group(L"Screenshots", [&] {
+        item(kMenuShot, L"Save screenshot\tCtrl+Alt+S", false);
+        item(kMenuShotFolder, L"Open screenshots folder", false);
+        line();
+        item(kMenuShotPng, L"Save as PNG", !app.shotJpeg);
+        item(kMenuShotJpg, L"Save as JPG", app.shotJpeg);
+    });
+    line();
     item(kMenuExit, L"Exit", false);
 
     POINT cursor;
@@ -630,6 +663,9 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             || (LOWORD(wparam) >= kMenuPal && LOWORD(wparam) <= kMenuC64))
             forgetDetection();
         switch (LOWORD(wparam)) {
+        case kMenuBleedOff: app.settings.bleed = 0; break;
+        case kMenuBleedTypical: app.settings.bleed = 1; break;
+        case kMenuBleedHeavy: app.settings.bleed = 2; break;
         case kMenuShot: takeScreenshot(); break;
         case kMenuShotFolder: openScreenshotFolder(); break;
         case kMenuShotPng: app.shotJpeg = false; break;
@@ -690,6 +726,7 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         case kMenuWorn: app.settings.condition = crt::Condition::Worn; break;
         case kMenuOverscan: app.settings.overscan = !app.settings.overscan; break;
         case kMenuTrails: app.settings.trails = !app.settings.trails; break;
+        case kMenuRollingScan: app.settings.rollingScan = !app.settings.rollingScan; break;
         case kMenuDegauss: app.degaussedAt = seconds(); break;
         case kMenuPower:
             app.powered = !app.powered;
@@ -1081,6 +1118,7 @@ int renderStill(int argc, wchar_t** argv)
     for (int i = 6; i < argc; ++i) {
         const std::wstring option = argv[i];
         if (option == L"--boost") settings.brightnessBoost = true;
+        else if (option == L"--no-boost") settings.brightnessBoost = false;
         else if (option == L"--d65") settings.white9300K = false;
         else if (option == L"--off") settings.enabled = false;
         else if (option == L"--input" && i + 1 < argc) {
@@ -1107,8 +1145,10 @@ int renderStill(int argc, wchar_t** argv)
             else if (name == L"worn") settings.condition = crt::Condition::Worn;
             else return 2;
         }
+        else if (option == L"--bleed" && i + 1 < argc) settings.bleed = std::clamp(_wtoi(argv[++i]), 0, 2);
         else if (option == L"--overscan") settings.overscan = true;
         else if (option == L"--trails") settings.trails = true;
+        else if (option == L"--rolling") settings.rollingScan = true;
         else if (option == L"--power-on" && i + 1 < argc) power = crt::poweringOn(_wtof(argv[++i]));
         else if (option == L"--power-off" && i + 1 < argc) power = crt::poweringOff(_wtof(argv[++i]));
         else if (option == L"--after" && i + 1 < argc) previous = argv[++i];
@@ -1273,6 +1313,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         wc.hInstance = instance;
         wc.hCursor = LoadCursorW(nullptr, IDC_SIZEALL);
         wc.lpszClassName = L"crt-me.overlay";
+        wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));
         RegisterClassExW(&wc);
 
         // Start centred on the primary monitor: 4:3, 60% of its height.

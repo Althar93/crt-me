@@ -14,6 +14,14 @@ struct Rf {
     float soundBeat = 0.012f; // sound carrier beating with colour
 };
 
+// Colour circuits of a consumer set, beyond the ideal decoder. Assumed values.
+struct Bleed {
+    float bandwidthHz;  // -3 dB of the extra Gaussian low-pass on colour
+    float delaySeconds; // colour arriving after brightness
+    float tailSeconds;  // time constant of the one-pole ring-down
+};
+inline constexpr Bleed kBleed[] = {{0, 0, 0}, {0.8e6f, 0.10e-6f, 0.15e-6f}, {0.5e6f, 0.25e-6f, 0.35e-6f}};
+
 struct Signal {
     double subcarrierHz;
     double activeLineSeconds;

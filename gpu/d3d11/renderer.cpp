@@ -47,6 +47,7 @@ struct FrameParams {
     float supply[4];
     float trail[4];
     float standard[4];
+    float bleed[4];
 };
 
 // Halation is computed on a coarse grid over the picture: it is wide and soft.
@@ -71,6 +72,7 @@ void Renderer::initDevice()
         {L"haloMain.cso", haloShader_.put()},
         {L"encodeMain.cso", encodeShader_.put()},
         {L"decodeMain.cso", decodeShader_.put()},
+        {L"bleedMain.cso", bleedShader_.put()},
         {L"supplyMain.cso", supplyShader_.put()},
         {L"trailMain.cso", trailShader_.put()}};
     for (auto [name, shader] : pixelShaders) {
@@ -241,7 +243,10 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {tube.spotDark * lineScale, tube.spotBright * lineScale,
             tube.spotHorizontal * lineSamples, tube.videoAmp * lineSamples},
         // Boost (emulated): a weaker mask and twice the drive.
-        {settings.brightnessBoost ? 2.0f : 1.0f, settings.brightnessBoost ? 0.5f : 0.0f, 0, 0},
+        {settings.brightnessBoost ? 2.0f : 1.0f, settings.brightnessBoost ? 0.5f : 0.0f,
+            // Rolling scan (emulated): depth, and one sweep every two seconds. Kept far below the
+            // 3 flashes a second that can trouble people with photosensitive epilepsy.
+            settings.rollingScan ? 0.35f : 0.0f, float(std::fmod(view.time * 0.5, 1.0))},
         {},
         {float(2.0 * crt::apparentHalfSize(tube, tube.widthMm / 2)),
             float(2.0 * crt::apparentHalfSize(tube, tube.heightMm / 2)),
@@ -265,6 +270,13 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {std::pow(crt::kTrail[0], fields), std::pow(crt::kTrail[1], fields), std::pow(crt::kTrail[2], fields), 0},
         {float(signal.linePhase), signal.pal ? 1.0f : 0.0f,
             float(signal.encodeFirstHz / signal.sampleHz()), float(signal.encodeSecondHz / signal.sampleHz())}};
+    const crt::Bleed& bleed = crt::kBleed[settings.bleed];
+    if (settings.bleed) {
+        // A Gaussian is 3 dB down at a sigma of 0.1325 / bandwidth.
+        p.bleed[0] = float(0.1325 / bleed.bandwidthHz * signal.sampleHz());
+        p.bleed[1] = float(bleed.delaySeconds * signal.sampleHz());
+        p.bleed[2] = float(bleed.tailSeconds * signal.sampleHz());
+    }
     const auto matrix = crt::phosphorToSrgb(crt::kSmpteC,
         settings.white9300K ? crt::kWhite9300K : crt::kWhiteD65);
     for (int row = 0; row < 3; ++row)
@@ -298,8 +310,13 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
             stage.sizes[0] = float(lineSamples);
             context_->UpdateSubresource(constants_.get(), 0, nullptr, &stage, 0, 0);
             pass(decodeShader_.get(), wire_.view.get(), decoded_.target.get(), decoded_.width, decoded_.height);
-            context_->UpdateSubresource(constants_.get(), 0, nullptr, &p, 0, 0);
             video = decoded_.view.get();
+            if (settings.bleed) {
+                ensure(bled_, lineSamples, settings.signalHeight);
+                pass(bleedShader_.get(), video, bled_.target.get(), bled_.width, bled_.height);
+                video = bled_.view.get();
+            }
+            context_->UpdateSubresource(constants_.get(), 0, nullptr, &p, 0, 0);
         }
         pass(linesShader_.get(), video, lines_.target.get(), lines_.width, lines_.height);
         last = lines_.view.get();

@@ -83,8 +83,8 @@ private:
     winrt::com_ptr<ID3D11Texture2D> source_;
     winrt::com_ptr<ID3D11ShaderResourceView> sourceView_;
     D3D11_TEXTURE2D_DESC sourceDesc_{};
-    Buffer signal_, wire_, decoded_, lines_, haloEmission_, halo_;
-    winrt::com_ptr<ID3D11PixelShader> encodeShader_, decodeShader_, supplyShader_, trailShader_;
+    Buffer signal_, wire_, decoded_, bled_, lines_, haloEmission_, halo_;
+    winrt::com_ptr<ID3D11PixelShader> encodeShader_, decodeShader_, bleedShader_, supplyShader_, trailShader_;
     Buffer load_[2], trail_[2];
     int loadIndex_ = 0, trailIndex_ = 0;
     winrt::com_ptr<ID3D11PixelShader> haloEmissionShader_, haloShader_;

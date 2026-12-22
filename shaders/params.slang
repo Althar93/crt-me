@@ -9,7 +9,7 @@ cbuffer Params : register(b0)
     float4 ui;     // show controls, active zone, DPI scale, CRT enabled
     float4 mask;   // triads across, slot periods down, stripe fill, slot fill
     float4 spot;   // dark sigma, bright sigma (lines); horizontal, amp sigma (input samples)
-    float4 light;  // gain, mask flattening, unused, unused
+    float4 light;  // gain, mask flattening, rolling scan depth, its position down the picture
     float4 toRed, toGreen, toBlue; // phosphor light to linear sRGB
     float4 view;    // apparent picture size on the front plane (mm).xy, eye distance, face radius
     float4 glass;   // thickness, refractive index, curved, halation
@@ -25,6 +25,7 @@ cbuffer Params : register(b0)
     float4 supply;  // supply smoothing, overscan, sound beat / subcarrier, unused
     float4 trail;   // light carried over to the next field, per colour
     float4 standard; // line phase (cycles), PAL, encoder first and second colour cut-off
+    float4 bleed;    // colour bleed: Gaussian sigma, delay, tail (samples), unused
 };
 
 Texture2D<float4> source : register(t0);  // each pass reads its input here
