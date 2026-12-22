@@ -26,7 +26,7 @@ The source is reduced to 288 lines (PAL) or 240, so ordinary text is hard to rea
 
 ## Separate source and output
 
-Tray: *Frame and snapping*, then *Separate source (green) and output (yellow)*.
+Tray: *Frame and snapping*, then *Separate source (green) and output (yellow)*. The output then has a taskbar button and other windows can cover it. Click it to select it: everything around it is darkened by 75%, while the program you were using keeps the keyboard. Esc, a click outside both frames, or switching program ends the selection. If the green frame was Shift-snapped to an application, clicking the output, its taskbar button or the tray hands the keyboard to that application (this is not remembered after a restart). The two frames are half see-through, solid with the pointer at them, and hidden while the output is selected.
 
 - The **green frame** marks what is fed to the tube. Drag its border to move it and a corner to resize it. It snaps to whole multiples of the signal size (320x288, 640x576, ...). Clicks inside it pass through.
 - The **yellow window** shows the result, and can be any size, anywhere.
@@ -41,7 +41,7 @@ For pixel art, set the line count to match the game (usually 240), then line the
 |---|---|
 | Move | Drag the grip at the top centre |
 | Resize | Drag an edge or corner (the outer 12 px) |
-| Save a screenshot | `Ctrl+Alt+S` or the tray menu; files go to `Pictures\crt-me`, as PNG or JPG |
+| Save a screenshot | `Ctrl+Alt+S` or the tray menu; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
 | Snap to a window | Hold `Shift` while moving either frame: over a title bar or border it takes the whole window, over the inside its content |
 | Keep controls up and drag from anywhere | `Ctrl+Alt+C` or the tray icon; `Esc` to leave |
 | CRT effect on/off, input, lines, width, white point, separate frames, hide, unlock 4:3, exit | Tray icon |
@@ -55,7 +55,7 @@ A **typical** set (the default) has slight convergence error and corner blur, sw
 
 With the curved faceplate on, what you see is bent inward toward the edges, but clicks are not: near the edges the pointer can miss what it appears to be over. Turn curvature off when you need to click accurately.
 
-**Brightness:** the mask blocks most of the light, so white comes out at about 20% of your display's peak (linear). So *Brightness boost (emulated)* is on by default. It weakens the mask, which is not what a tube does: turn it off in the tray for the physical picture, and turn your monitor up.
+**Brightness:** a real mask blocks most of the light, so the physical picture comes out at about 16% of your display's peak (linear). *Brightness boost (emulated)*, on by default, brings it close to the source's brightness: it drives the picture harder and lets the mask fade toward white, which is not what a tube does. Turn it off in *Effects* for the physical picture.
 
 ## Still images
 
@@ -65,7 +65,7 @@ Runs the same tube on a picture file, without any capture, and writes the GPU ti
 .\build\Release\crt-me.exe --render in.png out.png 1920 1440
 ```
 
-Options: `--standard pal|ntsc|c64`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--boost`, `--no-boost`, `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
+Options: `--standard pal|ntsc|c64`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--boost`, `--no-boost`, `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
 
 The overlay does not appear in screenshots or screen recordings.
 
@@ -104,3 +104,19 @@ After it, compare. Any difference is listed:
 ```powershell
 python tools/regress.py
 ```
+
+## Settings
+
+Tray choices and window positions are saved in `crt-me.settings.json` beside `crt-me.exe` and restored at the next start. Delete the file to go back to the defaults.
+
+## Benchmark
+
+With no other copy running:
+
+```powershell
+.\build\Release\crt-me.exe --bench bench.txt
+```
+
+It takes about a minute and reports the delay from screen to overlay by stage, CPU use, memory and GPU time per frame. A small grey patch changes behind the overlay while it runs.
+
+The reflected room is a CC0 panorama from Poly Haven (see [assets/room](assets/room/README.md)).

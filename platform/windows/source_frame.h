@@ -16,6 +16,7 @@ public:
 
     void create(HINSTANCE instance, HWND listener);
     void show(bool visible);
+    void setOpacity(int opacity); // 0 (gone, though still in place) to 255
     // Changes the signal resolution, keeping the top-left corner and the scale.
     void setSignal(int width, int height);
     // Puts the source area at (x, y) at the given multiple of the signal resolution.
@@ -24,13 +25,23 @@ public:
 
     HWND hwnd() const { return hwnd_; }
     int scale() const { return scale_; }
+    bool exact() const { return exact_; } // sized to a target, not to the signal
     RECT sourceRect() const; // screen coordinates, without the border
+    // The window the frame was last snapped to; null once it is moved or resized elsewhere.
+    HWND attached() const { return attached_; }
+    void attach(HWND window) { attached_ = window; }
     int border() const;
 
 private:
     static LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
     LRESULT handle(UINT message, WPARAM wparam, LPARAM lparam);
     void paint();
+    // Dragging and resizing are done here: Windows' own would take the keyboard from the
+    // program being captured.
+    int zoneAt(POINT screen) const; // an HT code: which edge or corner, or HTCAPTION to move
+    void hold();
+    void dragHeld();
+    void release();
     void shape();
     void snap(WPARAM edge, RECT& r);
     // The window rectangle whose source area is exactly target.
@@ -41,8 +52,13 @@ private:
     int signalWidth_ = 320, signalHeight_ = 288;
     int scale_ = 2;
     int scaleBeforeDrag_ = 2;
+    int opacity_ = 255;
     bool exact_ = false; // sized to a snapped target, not to a multiple of the signal
     bool exactBeforeDrag_ = false;
     SIZE shaped_{}; // the size the window's cut-out was last made for
     DragSnap drag_;
+    HWND attached_ = nullptr;
+    int held_ = 0; // the HT code being dragged, or 0
+    POINT heldFrom_{};
+    RECT heldRect_{};
 };

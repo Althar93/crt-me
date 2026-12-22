@@ -23,14 +23,14 @@ float2 phosphorPoint(float2 pixel, out float3 incoming, out float3 normal)
     return back.xy / picture.xy + 0.5;
 }
 
-// A simple room: even ambient light and one bright window up and to the left.
+// The room the front of the tube mirrors: a photographed panorama of one, turned so that its
+// window is off to the viewer's left. +z is out towards the viewer, -y is up.
+static const float kRoomHeading = 0.54; // how far across the panorama is straight back
+
 float3 roomRadiance(float3 direction)
 {
-    float2 at = direction.xy / max(direction.z, 0.05);
-    float2 fromWindow = abs(at - float2(-0.40, -0.28)) - float2(0.14, 0.11);
-    float inWindow = saturate(0.5 - max(fromWindow.x, fromWindow.y) / 0.01);
-    float frame = saturate(min(abs(at.x + 0.40), abs(at.y + 0.28)) / 0.008);
-    float ceiling = saturate(0.5 - at.y);
-    return room.x * lerp(0.6, 1.4, ceiling) * float3(1.0, 0.96, 0.9) +
-           room.y * inWindow * frame * float3(0.85, 0.92, 1.0);
+    float3 d = normalize(direction);
+    float u = frac(kRoomHeading - atan2(d.x, d.z) / 6.2831853);
+    float v = acos(clamp(-d.y, -1.0, 1.0)) / 3.14159265;
+    return panorama.SampleLevel(linearClamp, float2(u, v), 0).rgb * room.y;
 }

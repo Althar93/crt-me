@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(crt-me LANGUAGES CXX)
+project(crt-me VERSION 0.1.0 LANGUAGES CXX)
 
 if(NOT WIN32)
   message(FATAL_ERROR "Only the Windows backend exists so far.")
@@ -15,6 +15,7 @@ add_executable(crt-me WIN32
   platform/windows/capture.cpp
   platform/windows/image_io.cpp
   platform/windows/source_frame.cpp
+  platform/windows/user_settings.cpp
   platform/windows/window_snap.cpp
   platform/windows/crt-me.rc
   gpu/d3d11/renderer.cpp)
@@ -49,4 +50,5 @@ add_dependencies(crt-me shaders)
 
 add_custom_command(TARGET crt-me POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_BINARY_DIR}/shaders" "$<TARGET_FILE_DIR:crt-me>/shaders"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/assets/room" "$<TARGET_FILE_DIR:crt-me>/room"
   VERBATIM)

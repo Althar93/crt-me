@@ -20,10 +20,13 @@ public:
     void stop();
     // Hands the newest waiting frame to the renderer.
     bool poll(Renderer& renderer);
+    // When Windows composed the frame last handed over, in seconds on the performance counter.
+    double frameTime() const { return frameTime_; }
 
 private:
     winrt::Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice device_{nullptr};
     winrt::Windows::Graphics::Capture::Direct3D11CaptureFramePool pool_{nullptr};
     winrt::Windows::Graphics::Capture::GraphicsCaptureSession session_{nullptr};
     winrt::Windows::Graphics::SizeInt32 size_{};
+    double frameTime_ = 0;
 };

@@ -69,6 +69,7 @@ bool MonitorCapture::poll(Renderer& renderer)
     winrt::com_ptr<ID3D11Texture2D> texture;
     winrt::check_hresult(access->GetInterface(IID_PPV_ARGS(texture.put())));
     renderer.setSource(texture.get());
+    frameTime_ = double(newest.SystemRelativeTime().count()) * 1e-7;
 
     auto size = newest.ContentSize();
     if (size.Width != size_.Width || size.Height != size_.Height) {

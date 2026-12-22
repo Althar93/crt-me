@@ -8,8 +8,8 @@
 
 // The window under a screen point, ignoring our own. Over its title bar or border the result
 // is the whole window; over its inside it is the element there, such as a video in a page, or
-// failing that the whole content (client) area.
-std::optional<RECT> snapTargetAt(POINT point);
+// failing that the whole content (client) area. window receives the window it belongs to.
+std::optional<RECT> snapTargetAt(POINT point, HWND* window = nullptr);
 
 // Follows one move drag of a window. fit turns a target area into the window rectangle to use.
 class DragSnap {
@@ -21,11 +21,13 @@ public:
     void moving(HWND hwnd, RECT& proposed, const std::function<RECT(const RECT&)>& fit);
     void end(HWND hwnd);
     bool snapped() const { return snapped_; }
+    HWND window() const { return targetWindow_; } // what it is snapped to, while snapped
 
 private:
     RECT start_{}, last_{};
     // Asking another program what is under the cursor takes a while, so the answer is kept.
     std::optional<RECT> target_;
+    HWND targetWindow_ = nullptr;
     POINT askedAt_{};
     ULONGLONG askedWhen_ = 0;
     POINT grab_{};

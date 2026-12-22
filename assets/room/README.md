@@ -1,0 +1,1 @@
+`lythwood_room_1k.hdr` is the panorama the screen reflects: [Lythwood Room](https://polyhaven.com/a/lythwood_room) from Poly Haven, published under [CC0](https://polyhaven.com/license) (public domain). The file is unchanged.

@@ -23,6 +23,19 @@ std::vector<char> loadShader(const wchar_t* name)
     return {std::istreambuf_iterator<char>(file), {}};
 }
 
+// The panorama beside the program.
+crt::HdrImage loadRoom()
+{
+    wchar_t exe[MAX_PATH];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::ifstream file(std::filesystem::path(exe).parent_path() / L"room" / L"lythwood_room_1k.hdr",
+        std::ios::binary);
+    auto image = crt::readHdr(file);
+    if (!image)
+        throw winrt::hresult_error(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), L"Missing or unreadable room picture");
+    return std::move(*image);
+}
+
 // Layout must match the cbuffer in shaders/params.slang.
 struct FrameParams {
     float crop[4];
@@ -88,6 +101,15 @@ void Renderer::initDevice()
     sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
     sampler.MaxLOD = D3D11_FLOAT32_MAX;
     check_hresult(device_->CreateSamplerState(&sampler, sampler_.put()));
+
+    const crt::HdrImage picture = loadRoom();
+    D3D11_TEXTURE2D_DESC desc{UINT(picture.width), UINT(picture.height), 1, 1, DXGI_FORMAT_R32G32B32A32_FLOAT,
+        {1, 0}, D3D11_USAGE_IMMUTABLE, D3D11_BIND_SHADER_RESOURCE, 0, 0};
+    D3D11_SUBRESOURCE_DATA data{picture.rgba.data(), UINT(picture.width) * 16, 0};
+    winrt::com_ptr<ID3D11Texture2D> texture;
+    check_hresult(device_->CreateTexture2D(&desc, &data, texture.put()));
+    check_hresult(device_->CreateShaderResourceView(texture.get(), nullptr, panorama_.put()));
+    roomMean_ = picture.meanLuminance;
 }
 
 void Renderer::prepareGlass(const crt::Tube& tube)
@@ -242,8 +264,9 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {tube.widthMm / tube.triadPitchMm, tube.heightMm / tube.slotPitchMm, tube.stripeFill, tube.slotFill},
         {tube.spotDark * lineScale, tube.spotBright * lineScale,
             tube.spotHorizontal * lineSamples, tube.videoAmp * lineSamples},
-        // Boost (emulated): a weaker mask and twice the drive.
-        {settings.brightnessBoost ? 2.0f : 1.0f, settings.brightnessBoost ? 0.5f : 0.0f,
+        // Boost (emulated): drive enough for white to come out as bright as the source's, which
+        // the mask then gives way to (see 10_screen). The gain was measured.
+        {settings.brightnessBoost ? 6.5f : 1.0f, settings.brightnessBoost ? 1.0f : 0.0f,
             // Rolling scan (emulated): depth, and one sweep every two seconds. Kept far below the
             // 3 flashes a second that can trouble people with photosensitive epilepsy.
             settings.rollingScan ? 0.35f : 0.0f, float(std::fmod(view.time * 0.5, 1.0))},
@@ -253,14 +276,15 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
             tube.viewingDistanceMm, tube.faceRadiusMm},
         {tube.thicknessMm, tube.index, settings.curved ? 1.0f : 0.0f, settings.halation ? 1.0f : 0.0f},
         // Radiance relative to the tube's white.
-        {settings.room == 2 ? 0.25f : settings.room == 1 ? 0.03f : 0.0f,
-            settings.room == 2 ? 4.0f : settings.room == 1 ? 0.6f : 0.0f,
+        {settings.room == 2 ? 0.25f : settings.room == 1 ? 0.01f : 0.0f,
+            // Scales the panorama so that its average light is the room's.
+            (settings.room == 2 ? 0.25f : settings.room == 1 ? 0.01f : 0.0f) / roomMean_,
             tube.transmission, tube.phosphorAlbedo},
         {tube.widthMm, tube.heightMm, float(kHaloRadius), float(lineSamples)},
         {float(signal.subcarrierHz / signal.sampleHz()), float(signal.fieldPhase(view.field)),
             float(settings.connection), float(view.field % 997)},
         {rf.noise, rf.ghost, float(rf.ghostSeconds * signal.sampleHz()), rf.soundBeat},
-        {float(lumaHz / signal.sampleHz()), float(signal.decodeChromaHz / signal.sampleHz()), view.separateFrames ? 1.0f : 0.0f, 0},
+        {float(lumaHz / signal.sampleHz()), float(signal.decodeChromaHz / signal.sampleHz()), view.separateFrames ? 1.0f : 0.0f, view.frameOpacity},
         {faults.convergenceMm / tube.widthMm, faults.defocus, faults.breathing, faults.limiter},
         {faults.pincushion, faults.tilt, faults.hum, faults.jitterPixels / signalWidth},
         {power.width, power.height, power.brightness, power.degauss},
@@ -345,7 +369,35 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
             halo = halo_.view.get();
         }
     }
+    ID3D11ShaderResourceView* room[]{panorama_.get()};
+    context_->PSSetShaderResources(3, 1, room);
     pass(tubeShader_.get(), last, output, width, height, halo, current);
+}
+
+UINT Renderer::lastPresentId()
+{
+    UINT id = 0;
+    swapChain_->GetLastPresentCount(&id);
+    return id;
+}
+
+bool Renderer::shownFrame(UINT& presentId, long long& qpc)
+{
+    DXGI_FRAME_STATISTICS statistics{};
+    if (FAILED(swapChain_->GetFrameStatistics(&statistics)) || !statistics.SyncQPCTime.QuadPart)
+        return false;
+    presentId = statistics.PresentCount;
+    qpc = statistics.SyncQPCTime.QuadPart;
+    return true;
+}
+
+double Renderer::videoMemoryBytes()
+{
+    winrt::com_ptr<IDXGIAdapter> adapter;
+    check_hresult(device_.as<IDXGIDevice>()->GetAdapter(adapter.put()));
+    DXGI_QUERY_VIDEO_MEMORY_INFO memory{};
+    check_hresult(adapter.as<IDXGIAdapter3>()->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &memory));
+    return double(memory.CurrentUsage);
 }
 
 bool Renderer::readyForFrame()

@@ -1,5 +1,7 @@
 #include <windows.h>
 #include <windowsx.h>
+#include <dwmapi.h>
+#include <psapi.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <winrt/base.h>
@@ -9,7 +11,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <string>
+#include <vector>
 #include <thread>
 #include <utility>
 
@@ -18,6 +22,7 @@
 #include "platform/windows/capture.h"
 #include "platform/windows/image_io.h"
 #include "platform/windows/source_frame.h"
+#include "platform/windows/user_settings.h"
 #include "platform/windows/window_snap.h"
 
 namespace {
@@ -49,7 +54,34 @@ enum MenuId : UINT {
     kMenuBleedOff, kMenuBleedTypical, kMenuBleedHeavy, kMenuRollingScan
 };
 
+// The times one captured frame passed each stage, in seconds on the performance counter.
+struct Sample {
+    double captured, arrived, drawStart, drawEnd, shown;
+    UINT present;
+};
+
 struct App {
+    HWND dim = nullptr;         // darkens everything behind a selected output (separate frames)
+    bool dimmed = false;
+    float outputFrame = 1;       // opacity of the yellow frame
+    // The output is "selected" for the eye only: the keyboard stays with whatever had it.
+    bool selected = false;
+    bool menuOpen = false;       // the tray menu takes the focus for a moment
+    bool buttonWasDown = false;
+    ULONGLONG insideClickAt = 0; // last click on the output or in the source area
+    HWND lastOther = nullptr;    // the last focused application: not us, not the taskbar
+    HWND selectedOver = nullptr; // the focused window when the output was selected
+    bool remember = false;       // a normal run: keep the settings file up to date
+    std::string savedState;      // what that file holds
+    ULONGLONG savedWhen = 0;
+    bool held = false;           // the separate output is being dragged or resized by us
+    int heldZone = 0;
+    POINT heldFrom{};
+    RECT heldRect{};
+    bool measuring = false; // the benchmark is collecting samples
+    double arrivedAt = 0, sampledCapture = 0;
+    int draws = 0;
+    std::vector<Sample> samples;
     HWND hwnd = nullptr;
     Renderer renderer;
     MonitorCapture capture;
@@ -187,14 +219,25 @@ void redraw()
 
     View view = currentView();
     view.separateFrames = app.separateFrames;
+    view.frameOpacity = app.outputFrame;
     view.borderWidth = app.editMode ? 6.0f : 0.0f;
     view.testPattern = app.testPattern;
-    view.showControls = app.highlight;
+    view.showControls = app.highlight && !app.dimmed; // a selected output is just the picture
     view.activeZone = app.zone;
     view.seconds = view.time - app.drawnAt;
     app.drawnAt = view.time;
     app.drawnField = view.field;
+    const double drawStart = seconds();
     app.renderer.draw(view, app.tube, app.settings);
+    if (app.measuring) {
+        ++app.draws;
+        // Only the first draw of each captured frame says how late the screen's content is.
+        if (app.capture.frameTime() != app.sampledCapture) {
+            app.sampledCapture = app.capture.frameTime();
+            app.samples.push_back({app.sampledCapture, app.arrivedAt, drawStart, seconds(), 0,
+                app.renderer.lastPresentId()});
+        }
+    }
 }
 
 void followMonitor()
@@ -211,6 +254,7 @@ void pumpCapture()
 {
     if (app.ready && app.capture.poll(app.renderer)) {
         ++app.frames;
+        app.arrivedAt = seconds();
         // While the signal is animating, the next field picks the new picture up.
         if (!animating())
             redraw();
@@ -247,7 +291,7 @@ void updateHover()
     InflateRect(&inner, -scaled(kRevealDistance), -scaled(kRevealDistance));
     const bool nearEdge = PtInRect(&outer, cursor) && !PtInRect(&inner, cursor);
 
-    if (!app.editMode) {
+    if (!app.editMode && !app.separateFrames) {
         // Do not grab a drag that started in the window underneath.
         const bool buttonDown = GetAsyncKeyState(VK_LBUTTON) < 0 || GetAsyncKeyState(VK_RBUTTON) < 0;
         const bool interactive = zone && (app.interactive || !buttonDown);
@@ -267,21 +311,213 @@ void updateHover()
     }
 }
 
+// Whether a window is a program the keyboard should go back to. The taskbar, the tray and the
+// desktop take the focus on the way to us, and must not be mistaken for one.
+bool isApplication(HWND window)
+{
+    wchar_t name[64]{};
+    if (!window || !GetClassNameW(window, name, 64))
+        return false;
+    for (const wchar_t* other : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd", L"NotifyIconOverflowWindow",
+             L"TopLevelWindowForOverflowXamlIsland", L"XamlExplorerHostIslandWindow", L"ForegroundStaging",
+             L"Windows.UI.Core.CoreWindow", L"Progman", L"WorkerW", L"#32768", L"crt-me.overlay",
+             L"crt-me.source", L"crt-me.dim"})
+        if (!wcscmp(name, other))
+            return false;
+    return true;
+}
+
+// The application the green frame was snapped to, if it is there to be given the keyboard.
+HWND snappedApplication()
+{
+    const HWND window = app.separateFrames ? app.source.attached() : nullptr;
+    return isApplication(window) && IsWindowVisible(window) && !IsIconic(window) ? window : nullptr;
+}
+
+// Gives the keyboard, if it has come to us, to the program the picture is taken from, or failing
+// that to the one that had it.
+void returnFocus()
+{
+    if (GetForegroundWindow() != app.hwnd)
+        return;
+    const HWND window = snappedApplication() ? snappedApplication() : app.lastOther;
+    if (IsWindow(window))
+        SetForegroundWindow(window);
+}
+
 void setEditMode(bool edit)
 {
     app.editMode = edit;
     app.interactive = false;
-    setClickThrough(!edit);
+    setClickThrough(!edit && !app.separateFrames);
     if (edit) {
-        ShowWindow(app.hwnd, SW_SHOW);
-        SetForegroundWindow(app.hwnd);
+        ShowWindow(app.hwnd, app.separateFrames ? SW_SHOWNA : SW_SHOW);
+        if (!app.separateFrames)
+            SetForegroundWindow(app.hwnd);
+    } else {
+        returnFocus();
     }
     redraw();
 }
 
+// With separate frames the output is an ordinary window: it can be selected, covered and
+// brought back from the taskbar. Otherwise it floats over everything and lets clicks through.
+void setOutputWindowed(bool windowed)
+{
+    const bool visible = IsWindowVisible(app.hwnd) != FALSE;
+    ShowWindow(app.hwnd, SW_HIDE); // the taskbar only notices a style change on showing
+    LONG_PTR style = GetWindowLongPtrW(app.hwnd, GWL_EXSTYLE);
+    style = windowed ? (style & ~LONG_PTR(WS_EX_TOOLWINDOW)) | WS_EX_APPWINDOW
+                     : (style & ~LONG_PTR(WS_EX_APPWINDOW)) | WS_EX_TOOLWINDOW;
+    style = windowed ? style | WS_EX_NOACTIVATE : style & ~LONG_PTR(WS_EX_NOACTIVATE);
+    SetWindowLongPtrW(app.hwnd, GWL_EXSTYLE, style);
+    app.interactive = false;
+    setClickThrough(!windowed && !app.editMode);
+    SetWindowPos(app.hwnd, windowed ? HWND_NOTOPMOST : HWND_TOPMOST, 0, 0, 0, 0,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    if (visible)
+        ShowWindow(app.hwnd, SW_SHOWNA);
+}
+
+bool isDesktop(HWND window)
+{
+    wchar_t className[32]{};
+    GetClassNameW(window, className, 32);
+    return window == GetShellWindow() || !wcscmp(className, L"WorkerW");
+}
+
+void selectOutput()
+{
+    app.selected = true;
+    app.insideClickAt = GetTickCount64();
+    app.selectedOver = GetForegroundWindow();
+}
+
+// Decides, from what the user does elsewhere, whether a separate output is still selected. The
+// window never has the keyboard, so Esc and clicks are watched rather than received.
+void updateSelection()
+{
+    HWND front = GetForegroundWindow();
+    if (front == app.hwnd && app.separateFrames && !app.menuOpen) {
+        // Chosen on the taskbar: select it, and hand the keyboard back.
+        returnFocus();
+        front = GetForegroundWindow();
+        selectOutput();
+        app.selectedOver = front;
+    } else if (isApplication(front)) {
+        app.lastOther = front;
+    }
+
+    const bool down = GetAsyncKeyState(VK_LBUTTON) < 0 || GetAsyncKeyState(VK_RBUTTON) < 0;
+    const bool clicked = down && !app.buttonWasDown;
+    app.buttonWasDown = down;
+    if (!app.separateFrames || !IsWindowVisible(app.hwnd)) {
+        app.selected = false;
+        return;
+    }
+    if (GetAsyncKeyState(VK_ESCAPE) < 0) {
+        app.selected = false; // the running program gets the Esc as well
+        return;
+    }
+    if (clicked) {
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        RECT output, source;
+        GetWindowRect(app.hwnd, &output);
+        GetWindowRect(app.source.hwnd(), &source);
+        // Using the picture, or what it shows, keeps the selection; a click elsewhere ends it.
+        if (PtInRect(&output, cursor) || PtInRect(&source, cursor))
+            app.insideClickAt = GetTickCount64();
+        else
+            app.selected = false;
+    }
+    // Switching program by keyboard ends it too.
+    if (app.selected && GetTickCount64() - app.insideClickAt < 500)
+        app.selectedOver = front;
+    else if (app.selected && front != app.selectedOver)
+        app.selected = false;
+}
+
+// Darkens the rest of the screen while a separate output is selected.
+void updateDim()
+{
+    const HWND front = GetForegroundWindow();
+    const bool wanted = app.dim && app.selected && app.separateFrames && IsWindowVisible(app.hwnd);
+    if (wanted == app.dimmed)
+        return;
+    app.dimmed = wanted;
+    constexpr UINT still = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    if (wanted) {
+        // Over everything, the taskbar too; the green frame stays on top to be used.
+        SetWindowPos(app.hwnd, HWND_TOPMOST, 0, 0, 0, 0, still);
+        SetWindowPos(app.source.hwnd(), HWND_TOPMOST, 0, 0, 0, 0, still);
+        SetWindowPos(app.dim, app.hwnd, GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
+            GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN),
+            SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    } else {
+        ShowWindow(app.dim, SW_HIDE);
+        if (app.separateFrames) {
+            // Back among the ordinary windows, behind the one just selected.
+            SetWindowPos(app.hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, still);
+            // But never behind the desktop, which would hide the output altogether.
+            if (front && front != app.hwnd && !isDesktop(front)
+                && !(GetWindowLongPtrW(front, GWL_EXSTYLE) & WS_EX_TOPMOST))
+                SetWindowPos(app.hwnd, front, 0, 0, 0, 0, still);
+        }
+    }
+}
+
+// While the output is selected both frames are gone. Otherwise they are half see-through, and
+// solid with the pointer at them.
+void updateFrames()
+{
+    if (!app.separateFrames)
+        return;
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    auto atEdge = [&cursor](HWND window) {
+        RECT outer;
+        GetWindowRect(window, &outer);
+        RECT inner = outer;
+        const int reach = scaled(kRevealDistance);
+        InflateRect(&outer, reach, reach);
+        InflateRect(&inner, -reach, -reach);
+        return PtInRect(&outer, cursor) && !PtInRect(&inner, cursor);
+    };
+    app.source.setOpacity(app.dimmed ? 0 : atEdge(app.source.hwnd()) ? 255 : 128);
+    const float output = app.dimmed ? 0.0f : app.editMode || atEdge(app.hwnd) ? 1.0f : 0.5f;
+    if (output != app.outputFrame) {
+        app.outputFrame = output;
+        redraw();
+    }
+}
+
+void createDim(HINSTANCE instance)
+{
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = instance;
+    wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
+    wc.lpszClassName = L"crt-me.dim";
+    RegisterClassExW(&wc);
+    app.dim = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT,
+        wc.lpszClassName, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, instance, nullptr);
+    // Black at 75%. It must not be captured, or the picture would be darkened with the screen.
+    if (app.dim && !(SetLayeredWindowAttributes(app.dim, 0, 191, LWA_ALPHA)
+            && SetWindowDisplayAffinity(app.dim, WDA_EXCLUDEFROMCAPTURE))) {
+        DestroyWindow(app.dim);
+        app.dim = nullptr;
+    }
+}
+
 void setSeparateFrames(bool separate)
 {
+    const bool changed = separate != app.separateFrames;
     app.separateFrames = separate;
+    if (changed)
+        app.source.attach(nullptr);
+    if (changed)
+        setOutputWindowed(separate);
     if (separate) {
         RECT output;
         GetWindowRect(app.hwnd, &output);
@@ -295,6 +531,7 @@ void setSeparateFrames(bool separate)
             beside ? output.top : info.rcWork.top + margin, 2);
     }
     app.source.show(separate && IsWindowVisible(app.hwnd));
+    updateDim();
     followMonitor();
     redraw();
 }
@@ -311,17 +548,61 @@ void notify(const std::wstring& text)
     Shell_NotifyIconW(NIM_MODIFY, &data);
 }
 
-// Pictures\crt-me, made if need be.
+std::filesystem::path programFolder()
+{
+    wchar_t exe[MAX_PATH];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    return std::filesystem::path(exe).parent_path();
+}
+
+// Screenshots go beside the program.
 std::wstring screenshotFolder()
 {
-    PWSTR pictures = nullptr;
-    const HRESULT found = SHGetKnownFolderPath(FOLDERID_Pictures, KF_FLAG_CREATE, nullptr, &pictures);
-    const std::wstring base = SUCCEEDED(found) ? pictures : L"";
-    CoTaskMemFree(pictures);
-    winrt::check_hresult(found);
-    const std::filesystem::path folder = std::filesystem::path(base) / L"crt-me";
-    std::filesystem::create_directories(folder);
-    return folder.wstring();
+    return programFolder().wstring();
+}
+
+std::filesystem::path settingsFile()
+{
+    return programFolder() / L"crt-me.settings.json";
+}
+
+// Writes the settings file if anything has changed since it was last written.
+void saveState()
+{
+    if (!app.remember)
+        return;
+    UserState state;
+    state.settings = app.settings;
+    state.lockAspect = app.lockAspect;
+    state.separateFrames = app.separateFrames;
+    state.matchPixels = app.matchPixels;
+    state.jpeg = app.shotJpeg;
+    GetWindowRect(app.hwnd, &state.output);
+    if (app.separateFrames)
+        state.source = app.source.sourceRect();
+    state.sourceScale = app.source.scale();
+    state.sourceExact = app.source.exact();
+    const std::string text = toJson(state);
+    if (text == app.savedState)
+        return;
+    // Written aside and then renamed, so that a crash cannot leave half a file.
+    const std::filesystem::path file = settingsFile(), aside = file.wstring() + L".new";
+    std::ofstream out(aside, std::ios::binary | std::ios::trunc);
+    out << text;
+    out.close();
+    if (out && MoveFileExW(aside.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING))
+        app.savedState = text;
+}
+
+UserState loadState()
+{
+    UserState state;
+    std::ifstream in(settingsFile(), std::ios::binary);
+    if (in) {
+        app.savedState.assign(std::istreambuf_iterator<char>(in), {});
+        fromJson(app.savedState, state); // unreadable: the defaults, rewritten in a moment
+    }
+    return state;
 }
 
 // Saves the tube's picture at the overlay's size. The overlay hides itself from screen capture,
@@ -536,9 +817,12 @@ void showTrayMenu()
 
     POINT cursor;
     GetCursorPos(&cursor);
+    app.menuOpen = true;
     SetForegroundWindow(app.hwnd);
     TrackPopupMenu(menu, TPM_RIGHTBUTTON, cursor.x, cursor.y, 0, app.hwnd, nullptr);
     DestroyMenu(menu);
+    returnFocus();
+    app.menuOpen = false;
 }
 
 LRESULT hitTest(LPARAM lparam)
@@ -572,6 +856,58 @@ void keepAspect(WPARAM edge, RECT& r)
         r.bottom = r.top + wanted;
 }
 
+// The separate output does its own dragging and resizing. Windows' own would give it the keyboard.
+void holdOutput()
+{
+    GetCursorPos(&app.heldFrom);
+    GetWindowRect(app.hwnd, &app.heldRect);
+    app.heldZone = zoneAt(app.heldFrom);
+    app.held = app.sizing = true;
+    SetCapture(app.hwnd);
+    app.drag.press(app.hwnd, app.heldFrom);
+    // Clicking the picture goes to the program in it, so that it can be used straight away.
+    if (const HWND window = snappedApplication())
+        SetForegroundWindow(window);
+    selectOutput();
+}
+
+void moveHeldOutput()
+{
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    const int dx = cursor.x - app.heldFrom.x, dy = cursor.y - app.heldFrom.y;
+    RECT r = app.heldRect;
+    const int zone = app.heldZone;
+    if (!zone || (zone & kZoneMove)) {
+        OffsetRect(&r, dx, dy);
+        app.drag.moving(app.hwnd, r, [](const RECT& target) { return target; });
+    } else {
+        if (zone & kZoneLeft) r.left = std::min(r.left + dx, r.right - 320);
+        if (zone & kZoneRight) r.right = std::max(r.right + dx, r.left + 320);
+        if (zone & kZoneTop) r.top = std::min(r.top + dy, r.bottom - 240);
+        if (zone & kZoneBottom) r.bottom = std::max(r.bottom + dy, r.top + 240);
+        if (app.lockAspect) {
+            const bool left = zone & kZoneLeft, right = zone & kZoneRight, top = zone & kZoneTop,
+                bottom = zone & kZoneBottom;
+            const WPARAM edge = top ? (left ? WMSZ_TOPLEFT : right ? WMSZ_TOPRIGHT : WMSZ_TOP)
+                : bottom ? (left ? WMSZ_BOTTOMLEFT : right ? WMSZ_BOTTOMRIGHT : WMSZ_BOTTOM)
+                : left ? WMSZ_LEFT : WMSZ_RIGHT;
+            keepAspect(edge, r);
+        }
+    }
+    SetWindowPos(app.hwnd, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top,
+        SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void releaseOutput()
+{
+    if (!app.held)
+        return;
+    app.held = app.sizing = false; // first: releasing the capture calls back here
+    app.drag.end(app.hwnd);
+    ReleaseCapture();
+}
+
 LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
     if (app.taskbarCreated && message == app.taskbarCreated) {
@@ -579,9 +915,37 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         return 0;
     }
     switch (message) {
+    case WM_MOUSEACTIVATE:
+        if (app.separateFrames)
+            return MA_NOACTIVATE; // the running program keeps the keyboard
+        break;
+    case WM_LBUTTONDOWN:
+        if (app.separateFrames)
+            holdOutput();
+        return 0;
+    case WM_MOUSEMOVE:
+        if (app.held)
+            moveHeldOutput();
+        return 0;
+    case WM_LBUTTONUP:
+    case WM_CAPTURECHANGED:
+        releaseOutput();
+        return 0;
     case WM_NCHITTEST:
+        if (app.separateFrames)
+            return HTCLIENT; // never a "title bar": see holdOutput
         return (app.editMode || app.interactive) ? hitTest(lparam) : HTTRANSPARENT;
     case WM_SETCURSOR:
+        if (app.separateFrames && LOWORD(lparam) == HTCLIENT) {
+            POINT cursor{};
+            GetCursorPos(&cursor);
+            const int zone = zoneAt(cursor);
+            const bool across = zone & (kZoneLeft | kZoneRight), down = zone & (kZoneTop | kZoneBottom);
+            const bool falling = !(zone & kZoneLeft) == !(zone & kZoneTop); // top-left or bottom-right
+            SetCursor(LoadCursorW(nullptr, across && down ? (falling ? IDC_SIZENWSE : IDC_SIZENESW)
+                : across ? IDC_SIZEWE : down ? IDC_SIZENS : IDC_SIZEALL));
+            return TRUE;
+        }
         if (LOWORD(lparam) == HTCAPTION) {
             SetCursor(LoadCursorW(nullptr, IDC_SIZEALL));
             return TRUE;
@@ -623,10 +987,20 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         app.drag.end(hwnd);
         app.sizing = false;
         KillTimer(hwnd, kModalTimer);
+        if (!app.editMode)
+            returnFocus();
         return 0;
     case WM_TIMER:
-        if (wparam == kHoverTimer)
+        if (wparam == kHoverTimer) {
             updateHover();
+            updateSelection();
+            updateDim();
+            updateFrames();
+            if (GetTickCount64() - app.savedWhen > 1000) {
+                app.savedWhen = GetTickCount64();
+                saveState();
+            }
+        }
         else {
             pumpCapture();
             animate();
@@ -751,11 +1125,53 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             KillTimer(hwnd, kModalTimer);
         return 0;
     case WM_DESTROY:
+        saveState();
         trayIcon(NIM_DELETE);
         PostQuitMessage(0);
         return 0;
     }
     return DefWindowProcW(hwnd, message, wparam, lparam);
+}
+
+void noteShownFrames()
+{
+    UINT id = 0;
+    long long qpc = 0;
+    if (!app.renderer.shownFrame(id, qpc))
+        return;
+    LARGE_INTEGER frequency;
+    QueryPerformanceFrequency(&frequency);
+    for (auto sample = app.samples.rbegin(); sample != app.samples.rend(); ++sample)
+        if (sample->present == id && sample->shown == 0)
+            sample->shown = double(qpc) / double(frequency.QuadPart);
+}
+
+void restoreState()
+{
+    const UserState state = loadState();
+    app.settings = state.settings;
+    app.lockAspect = state.lockAspect;
+    app.matchPixels = state.matchPixels;
+    app.shotJpeg = state.jpeg;
+    // A position is only used if a monitor is still there.
+    auto onScreen = [](const RECT& r) { return !IsRectEmpty(&r) && MonitorFromRect(&r, MONITOR_DEFAULTTONULL); };
+    auto moveOutput = [&] {
+        if (onScreen(state.output))
+            SetWindowPos(app.hwnd, nullptr, state.output.left, state.output.top,
+                state.output.right - state.output.left, state.output.bottom - state.output.top,
+                SWP_NOZORDER | SWP_NOACTIVATE);
+    };
+    moveOutput();
+    if (state.separateFrames) {
+        setSeparateFrames(true);
+        if (onScreen(state.source)) {
+            if (state.sourceExact)
+                app.source.setArea(state.source);
+            else
+                app.source.place(state.source.left, state.source.top, state.sourceScale);
+        }
+    }
+    app.remember = true;
 }
 
 // Processes messages and frames for a while. Returns false once the app should quit.
@@ -784,6 +1200,8 @@ bool run(DWORD durationMs)
         }
         pumpCapture();
         animate();
+        if (app.measuring)
+            noteShownFrames();
     }
 }
 
@@ -922,6 +1340,8 @@ LRESULT CALLBACK enlargedPixels(HWND hwnd, UINT message, WPARAM wparam, LPARAM l
 }
 
 // Shift-drags both frames onto a window and checks where they land.
+std::string snapNote; // where the output ended up, for the report
+
 void snapDragTest(bool& outputSnapped, bool& sourceSnapped, bool& pixelsMatched)
 {
     const HINSTANCE instance = GetModuleHandleW(nullptr);
@@ -967,6 +1387,11 @@ void snapDragTest(bool& outputSnapped, bool& sourceSnapped, bool& pixelsMatched)
         {(output.left + output.right) / 2, output.top + scaled((kGripTop + kGripBottom) / 2)});
     GetWindowRect(app.hwnd, &output);
     outputSnapped = dragged && EqualRect(&output, &client);
+    snapNote = "dragged=" + std::to_string(dragged) + " output=" + std::to_string(output.left) + ","
+        + std::to_string(output.top) + " " + std::to_string(output.right - output.left) + "x"
+        + std::to_string(output.bottom - output.top) + " wanted=" + std::to_string(client.left) + ","
+        + std::to_string(client.top) + " " + std::to_string(client.right - client.left) + "x"
+        + std::to_string(client.bottom - client.top);
 
     // Move the output clear, then do the same with the green frame.
     SetWindowPos(app.hwnd, nullptr, 2400, 900, 400, 300, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -1021,6 +1446,300 @@ int perfTest(const std::wstring& reportPath)
     fwprintf(report, L"screenshots=%d\n%ls\n%ls\n", saved ? 1 : 0, png.c_str(), jpg.c_str());
     fprintf(report, "green_move_ms mean=%.2f worst=%.2f\n", source.first, source.second);
     fprintf(report, "yellow_move_ms mean=%.2f worst=%.2f\n", output.first, output.second);
+    fclose(report);
+    return 0;
+}
+
+// A small window behind the overlay that changes on every screen refresh, so that there is
+// always a new frame to capture. The two greys are close: it is not seen to flash.
+void changeSource(RECT at, const std::atomic<bool>& stop)
+{
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"crt-me.bench-source";
+    RegisterClassExW(&wc);
+    HWND window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, wc.lpszClassName, L"",
+        WS_POPUP | WS_VISIBLE, at.left, at.top, at.right - at.left, at.bottom - at.top, nullptr, nullptr,
+        wc.hInstance, nullptr);
+    if (!window)
+        return;
+    SetWindowPos(app.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    HBRUSH brushes[]{CreateSolidBrush(RGB(100, 100, 100)), CreateSolidBrush(RGB(104, 104, 104))};
+    for (int i = 0; !stop; ++i) {
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
+            DispatchMessageW(&msg);
+        HDC dc = GetDC(window);
+        RECT client;
+        GetClientRect(window, &client);
+        FillRect(dc, &client, brushes[i & 1]);
+        ReleaseDC(window, dc);
+        DwmFlush();
+    }
+    for (HBRUSH brush : brushes)
+        DeleteObject(brush);
+    DestroyWindow(window);
+}
+
+double processCpuSeconds()
+{
+    FILETIME created, exited, kernel, user;
+    GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user);
+    auto value = [](FILETIME t) { return double((ULONGLONG(t.dwHighDateTime) << 32) | t.dwLowDateTime) * 1e-7; };
+    return value(kernel) + value(user);
+}
+
+// "median / 95th percentile" in milliseconds of one stage, over the frames that reached the screen.
+template <class Stage>
+std::string spread(const std::vector<Sample>& samples, Stage stage)
+{
+    std::vector<double> ms;
+    for (const Sample& sample : samples)
+        if (sample.shown > 0)
+            ms.push_back(1000.0 * stage(sample));
+    if (ms.empty())
+        return "no data";
+    std::sort(ms.begin(), ms.end());
+    char text[80];
+    sprintf_s(text, "%6.2f / %6.2f  (%zu frames)", ms[ms.size() / 2], ms[ms.size() * 95 / 100], ms.size());
+    return text;
+}
+
+// Measures what the overlay costs and how late it is: crt-me --bench report.txt
+int benchTest(const std::wstring& reportPath)
+{
+    FILE* report = nullptr;
+    if (_wfopen_s(&report, reportPath.c_str(), L"w") != 0 || !report)
+        return 2;
+    run(5000); // past the warm-up and the controls shown at start
+
+    struct Mode {
+        const char* name;
+        crt::Connection connection;
+        crt::Condition condition;
+    };
+    const Mode modes[]{{"default (composite, typical set)", crt::Connection::Composite, crt::Condition::Typical},
+        {"RGB, faultless set", crt::Connection::Rgb, crt::Condition::Ideal}};
+    const crt::Settings defaults = app.settings;
+
+    RECT overlay;
+    GetWindowRect(app.hwnd, &overlay);
+    MONITORINFOEXW monitor{};
+    monitor.cbSize = sizeof(monitor);
+    GetMonitorInfoW(app.monitor, &monitor);
+    DEVMODEW display{};
+    display.dmSize = sizeof(display);
+    EnumDisplaySettingsW(monitor.szDevice, ENUM_CURRENT_SETTINGS, &display);
+    fprintf(report, "display %ld x %ld at %lu Hz, overlay %ld x %ld\n\n",
+        monitor.rcMonitor.right - monitor.rcMonitor.left, monitor.rcMonitor.bottom - monitor.rcMonitor.top,
+        display.dmDisplayFrequency, overlay.right - overlay.left, overlay.bottom - overlay.top);
+
+    fprintf(report, "Live. Times are median / 95th percentile in ms. Windows stamps a captured frame with the\n"
+        "time it is due on screen, so the app can get it early: a negative first stage.\n");
+    for (const Mode& mode : modes) {
+        for (const bool moving : {true, false}) {
+            app.settings = defaults;
+            app.settings.connection = mode.connection;
+            app.settings.condition = mode.condition;
+            std::atomic<bool> stop{false};
+            RECT patch = overlay;
+            InflateRect(&patch, -(overlay.right - overlay.left) / 4, -(overlay.bottom - overlay.top) / 4);
+            std::thread source;
+            if (moving)
+                source = std::thread(changeSource, patch, std::cref(stop));
+            redraw();
+            run(1500);
+            app.samples.clear();
+            app.draws = 0;
+            const int framesBefore = app.frames;
+            const double start = seconds(), cpu = processCpuSeconds();
+            app.measuring = true;
+            run(6000);
+            app.measuring = false;
+            const double length = seconds() - start, busy = processCpuSeconds() - cpu;
+            stop = true;
+            if (source.joinable())
+                source.join();
+
+            fprintf(report, "\n%s, screen %s\n", mode.name, moving ? "changing" : "left alone");
+            fprintf(report, "  captured %.1f/s, drawn %.1f/s, CPU %.1f%% of one core\n",
+                (app.frames - framesBefore) / length, app.draws / length, 100.0 * busy / length);
+            if (!moving)
+                continue;
+            const auto& s = app.samples;
+            fprintf(report, "  reaches the app    %s\n", spread(s, [](const Sample& a) { return a.arrived - a.captured; }).c_str());
+            fprintf(report, "  wait before draw   %s\n", spread(s, [](const Sample& a) { return a.drawStart - a.arrived; }).c_str());
+            fprintf(report, "  draw (CPU)         %s\n", spread(s, [](const Sample& a) { return a.drawEnd - a.drawStart; }).c_str());
+            fprintf(report, "  present to screen  %s\n", spread(s, [](const Sample& a) { return a.shown - a.drawEnd; }).c_str());
+            fprintf(report, "  behind the screen  %s\n", spread(s, [](const Sample& a) { return a.shown - a.captured; }).c_str());
+        }
+    }
+
+    PROCESS_MEMORY_COUNTERS memory{};
+    GetProcessMemoryInfo(GetCurrentProcess(), &memory, sizeof(memory));
+    fprintf(report, "\nmemory: %.0f MB working set, %.0f MB video\n", memory.WorkingSetSize / 1048576.0,
+        app.renderer.videoMemoryBytes() / 1048576.0);
+
+    fprintf(report, "\nGPU ms per frame, off screen:\n");
+    struct Case {
+        const char* name;
+        crt::Standard standard;
+        crt::Connection connection;
+        int height;
+    };
+    const Case cases[]{{"PAL composite (default)", crt::Standard::Pal, crt::Connection::Composite, 288},
+        {"PAL aerial", crt::Standard::Pal, crt::Connection::Rf, 288},
+        {"NTSC composite", crt::Standard::Ntsc, crt::Connection::Composite, 240},
+        {"RGB", crt::Standard::Pal, crt::Connection::Rgb, 288}};
+    for (const Case& c : cases) {
+        crt::Settings settings = defaults;
+        settings.standard = c.standard;
+        settings.connection = c.connection;
+        settings.signalHeight = c.height;
+        fprintf(report, "  %-26s", c.name);
+        for (const UINT height : {864u, 1440u}) {
+            View view;
+            view.cropSize[0] = app.renderer.sourceWidth();
+            view.cropSize[1] = app.renderer.sourceHeight();
+            double gpu = 0;
+            app.renderer.drawImage(height * 4 / 3, height, view, app.tube, settings, gpu);
+            fprintf(report, "  %u x %u: %5.2f", height * 4 / 3, height, gpu);
+        }
+        fprintf(report, "\n");
+    }
+    fclose(report);
+    return 0;
+}
+
+// Clicks and drags a frame with the real mouse while another window has the keyboard.
+void clickAndDrag(FILE* report, const char* name, HWND frame, POINT at, HWND other)
+{
+    SetForegroundWindow(other);
+    run(300);
+    const bool hadFocus = GetForegroundWindow() == other;
+    RECT before, after;
+    GetWindowRect(frame, &before);
+    SetCursorPos(at.x, at.y);
+    run(100);
+    sendLeftButton(true);
+    run(200);
+    const bool keptOnPress = GetForegroundWindow() == other;
+    for (int i = 1; i <= 8; ++i) {
+        SetCursorPos(at.x + i * 5, at.y + i * 4);
+        run(30);
+    }
+    sendLeftButton(false);
+    run(500);
+    GetWindowRect(frame, &after);
+    fprintf(report, "%s: other_had_focus=%d focus_kept_on_press=%d focus_kept_after_drag=%d moved=%ld,%ld resized=%ld,%ld selected=%d\n", name,
+        hadFocus ? 1 : 0,
+        keptOnPress ? 1 : 0, GetForegroundWindow() == other ? 1 : 0, after.left - before.left,
+        after.top - before.top, (after.right - after.left) - (before.right - before.left),
+        (after.bottom - after.top) - (before.bottom - before.top), app.selected ? 1 : 0);
+}
+
+// Selects a separate output and reports what the windows around it did. Uses no mouse or keys.
+int dimTest(const std::wstring& reportPath)
+{
+    run(3000);
+    setSeparateFrames(true);
+    run(500);
+    const HWND before = GetForegroundWindow();
+    selectOutput();
+    run(1000);
+    const bool focusKept = GetForegroundWindow() == before && before != app.hwnd;
+    FILE* report = nullptr;
+    if (_wfopen_s(&report, reportPath.c_str(), L"w") != 0 || !report)
+        return 2;
+    BYTE alpha = 0;
+    DWORD affinity = 0;
+    auto opacity = [&alpha](HWND window) {
+        alpha = 0;
+        GetLayeredWindowAttributes(window, nullptr, &alpha, nullptr);
+        return int(alpha);
+    };
+    fprintf(report, "output_selected=%d focus_left_alone=%d\n", app.selected ? 1 : 0, focusKept ? 1 : 0);
+    fprintf(report, "dim_shown=%d\n", app.dim && IsWindowVisible(app.dim) ? 1 : 0);
+    if (app.dim) {
+        GetWindowDisplayAffinity(app.dim, &affinity);
+        fprintf(report, "dim_opacity=%d excluded_from_capture=%d\n", opacity(app.dim),
+            affinity == WDA_EXCLUDEFROMCAPTURE ? 1 : 0);
+        fprintf(report, "dim_directly_behind_output=%d\n", GetWindow(app.hwnd, GW_HWNDNEXT) == app.dim ? 1 : 0);
+    }
+    fprintf(report, "green_frame_opacity=%d output_frame_percent=%d\n", opacity(app.source.hwnd()), int(app.outputFrame * 100));
+    app.selected = false; // as Esc or a click elsewhere would
+    run(1000);
+    fprintf(report, "after_deselect_dim_shown=%d output_topmost=%d output_frame_percent=%d\n",
+        app.dim && IsWindowVisible(app.dim) ? 1 : 0,
+        (GetWindowLongPtrW(app.hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) ? 1 : 0, int(app.outputFrame * 100));
+    setSeparateFrames(false);
+    run(500);
+    setSeparateFrames(true);
+    run(500);
+    HWND other = CreateWindowExW(0, L"STATIC", L"focus test", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 40, 40, 320, 200,
+        nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    RECT output, source;
+    GetWindowRect(app.hwnd, &output);
+    GetWindowRect(app.source.hwnd(), &source);
+    clickAndDrag(report, "output", app.hwnd,
+        {(output.left + output.right) / 2, (output.top + output.bottom) / 2}, other);
+    app.selected = false; // a selected output hides the green frame
+    run(300);
+    clickAndDrag(report, "green_frame", app.source.hwnd(),
+        {(source.left + source.right) / 2, source.top + app.source.border() / 2}, other);
+    GetWindowRect(app.hwnd, &output);
+    clickAndDrag(report, "output_corner", app.hwnd, {output.right - 4, output.bottom - 4}, other);
+    GetWindowRect(app.hwnd, &output);
+    clickAndDrag(report, "output_again", app.hwnd,
+        {(output.left + output.right) / 2, (output.top + output.bottom) / 2}, other);
+    SetCursorPos(cursor.x, cursor.y);
+    DestroyWindow(other);
+    setSeparateFrames(false);
+    run(500);
+    setSeparateFrames(true);
+    run(500);
+    other = CreateWindowExW(0, L"STATIC", L"focus test", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 40, 40, 320, 200,
+        nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    SetForegroundWindow(other);
+    run(500);
+    const bool had = GetForegroundWindow() == other;
+    SetForegroundWindow(app.hwnd);
+    run(500);
+    fprintf(report, "activated_like_taskbar: other_had_focus=%d focus_returned=%d selected=%d\n", had ? 1 : 0,
+        GetForegroundWindow() == other ? 1 : 0, app.selected ? 1 : 0);
+    fprintf(report, "taskbar_counts_as_application=%d\n",
+        isApplication(FindWindowW(L"Shell_TrayWnd", nullptr)) ? 1 : 0);
+    HWND snapped = CreateWindowExW(0, L"STATIC", L"snapped app", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 380, 40, 320, 200,
+        nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    app.source.attach(snapped);
+    auto check = [&](const char* name, auto act) {
+        SetForegroundWindow(other);
+        run(500);
+        const bool otherFirst = GetForegroundWindow() == other;
+        act();
+        run(500);
+        fprintf(report, "%s: other_had_focus=%d snapped_app_has_focus=%d selected=%d\n", name, otherFirst ? 1 : 0,
+            GetForegroundWindow() == snapped ? 1 : 0, app.selected ? 1 : 0);
+    };
+    check("snapped_click_output", [&] {
+        GetCursorPos(&cursor);
+        GetWindowRect(app.hwnd, &output);
+        SetCursorPos((output.left + output.right) / 2, (output.top + output.bottom) / 2);
+        run(100);
+        sendLeftButton(true);
+        run(150);
+        sendLeftButton(false);
+        SetCursorPos(cursor.x, cursor.y);
+    });
+    check("snapped_activate_like_taskbar", [&] { SetForegroundWindow(app.hwnd); });
+    DestroyWindow(snapped);
+    DestroyWindow(other);
+    setSeparateFrames(false);
+    run(500);
+    fprintf(report, "single_frame_topmost=%d\n", (GetWindowLongPtrW(app.hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) ? 1 : 0);
     fclose(report);
     return 0;
 }
@@ -1100,6 +1819,7 @@ int selfTest(const std::wstring& reportPath)
     fprintf(report, "source_frame_move=%d\n", frameMoved ? 1 : 0);
     fprintf(report, "source_frame_snap=%d\n", frameSnapped ? 1 : 0);
     fprintf(report, "shift_snap_output=%d\n", outputSnapped ? 1 : 0);
+    fprintf(report, "shift_snap_output_detail: %s\n", snapNote.c_str());
     fprintf(report, "shift_snap_source=%d\n", sourceSnapped ? 1 : 0);
     fprintf(report, "enlarged_pixels_matched=%d\n", pixelsMatched ? 1 : 0);
     fprintf(report, "result=%s\n", pass ? "PASS" : "FAIL");
@@ -1148,6 +1868,7 @@ int renderStill(int argc, wchar_t** argv)
         else if (option == L"--bleed" && i + 1 < argc) settings.bleed = std::clamp(_wtoi(argv[++i]), 0, 2);
         else if (option == L"--overscan") settings.overscan = true;
         else if (option == L"--trails") settings.trails = true;
+        else if (option == L"--no-trails") settings.trails = false;
         else if (option == L"--rolling") settings.rollingScan = true;
         else if (option == L"--power-on" && i + 1 < argc) power = crt::poweringOn(_wtof(argv[++i]));
         else if (option == L"--power-off" && i + 1 < argc) power = crt::poweringOff(_wtof(argv[++i]));
@@ -1230,11 +1951,12 @@ int snapTest(HINSTANCE instance, const std::wstring& reportPath)
     MapWindowPoints(window, nullptr, reinterpret_cast<POINT*>(&client), 2);
     const POINT inside{(client.left + client.right) / 2, (client.top + client.bottom) / 2};
     const POINT title{inside.x, client.top - 10};
-    const auto content = snapTargetAt(inside);
+    HWND named = nullptr;
+    const auto content = snapTargetAt(inside, &named);
     const auto whole = snapTargetAt(title);
     DestroyWindow(window);
 
-    const bool contentOk = content && EqualRect(&*content, &client);
+    const bool contentOk = content && EqualRect(&*content, &client) && named == window;
     const bool wholeOk = whole && whole->top < client.top && whole->left <= client.left
         && whole->right >= client.right && whole->bottom >= client.bottom;
     FILE* report = nullptr;
@@ -1296,6 +2018,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
     const std::wstring reportPath =
         (argc == 3 && std::wstring(argv[1]) == L"--selftest") ? argv[2] : L"";
     const std::wstring perfPath = (argc == 3 && std::wstring(argv[1]) == L"--perftest") ? argv[2] : L"";
+    const std::wstring benchPath = (argc == 3 && std::wstring(argv[1]) == L"--bench") ? argv[2] : L"";
+    const std::wstring dimPath = (argc == 3 && std::wstring(argv[1]) == L"--dimtest") ? argv[2] : L"";
     LocalFree(argv);
     const bool testing = !reportPath.empty();
 
@@ -1333,10 +2057,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         app.renderer.initDevice();
         app.renderer.attachWindow(app.hwnd);
         app.source.create(instance, app.hwnd);
+        createDim(instance);
         app.ready = true;
         app.switchedAt = seconds(); // the set warms up as the program starts
         followMonitor();
         ShowWindow(app.hwnd, SW_SHOWNA);
+
+        // Test runs start from the defaults and leave the file alone.
+        if (reportPath.empty() && perfPath.empty() && benchPath.empty() && dimPath.empty())
+            restoreState();
 
         app.taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
         trayIcon(NIM_ADD);
@@ -1346,7 +2075,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         SetTimer(app.hwnd, kHoverTimer, 30, nullptr);
 
         int code = 0;
-        if (!perfPath.empty()) {
+        if (!dimPath.empty()) {
+            code = dimTest(dimPath);
+            DestroyWindow(app.hwnd);
+        } else if (!benchPath.empty()) {
+            code = benchTest(benchPath);
+            DestroyWindow(app.hwnd);
+        } else if (!perfPath.empty()) {
             code = perfTest(perfPath);
             DestroyWindow(app.hwnd);
         } else if (testing) {

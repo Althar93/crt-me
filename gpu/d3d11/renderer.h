@@ -1,13 +1,14 @@
 #pragma once
 #include <windows.h>
 #include <d3d11.h>
-#include <dxgi1_3.h>
+#include <dxgi1_4.h>
 #include <dcomp.h>
 #include <winrt/base.h>
 
 #include <cstdint>
 #include <vector>
 
+#include "core/hdr_image.h"
 #include "core/pixel_grid.h"
 #include "core/tube.h"
 
@@ -21,6 +22,7 @@ struct View {
     int activeZone = 0;
     float uiScale = 1;
     bool separateFrames = false; // draws the yellow output frame
+    float frameOpacity = 1;      // of that frame
     double seconds = 1.0; // since the previous draw, for the supply and trails
     double time = 0;      // running clock, for hum and degauss
     crt::PowerState power;
@@ -38,6 +40,10 @@ public:
     // Draws to the window.
     // Whether the screen can take another frame. A true result must be followed by draw().
     bool readyForFrame();
+    // For the benchmark: which present was made last, and when one reached the screen.
+    UINT lastPresentId();
+    bool shownFrame(UINT& presentId, long long& qpc);
+    double videoMemoryBytes();
     // Looks for enlarged pixels in a region of the latest source picture.
     crt::PixelGrid pixelGrid(RECT region);
     void draw(const View& view, const crt::Tube& tube, const crt::Settings& settings);
@@ -90,6 +96,8 @@ private:
     winrt::com_ptr<ID3D11PixelShader> haloEmissionShader_, haloShader_;
     winrt::com_ptr<ID3D11SamplerState> sampler_;
     winrt::com_ptr<ID3D11ShaderResourceView> kernelView_;
+    winrt::com_ptr<ID3D11ShaderResourceView> panorama_;
+    float roomMean_ = 1;
     double halationTotal_ = 0, halationTruncated_ = 0;
     UINT width_ = 0, height_ = 0;
 };

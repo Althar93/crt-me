@@ -29,6 +29,9 @@ BOOL CALLBACK visit(HWND hwnd, LPARAM parameter)
         return TRUE;
     if (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TRANSPARENT)
         return TRUE; // click-through overlays
+    wchar_t className[32];
+    if (GetClassNameW(hwnd, className, 32) && !wcscmp(className, L"crt-me.overlay"))
+        return TRUE; // our own picture is not a source
     DWORD cloaked = 0;
     DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
     if (cloaked)
@@ -117,12 +120,14 @@ std::optional<RECT> elementAt(HWND window, POINT point)
 
 } // namespace
 
-std::optional<RECT> snapTargetAt(POINT point)
+std::optional<RECT> snapTargetAt(POINT point, HWND* window)
 {
     Search search{point};
     EnumWindows(visit, reinterpret_cast<LPARAM>(&search));
     if (!search.found)
         return std::nullopt;
+    if (window)
+        *window = search.found;
 
     RECT client;
     if (GetClientRect(search.found, &client) && !IsRectEmpty(&client)) {
@@ -151,10 +156,10 @@ void DragSnap::moving(HWND hwnd, RECT& proposed, const std::function<RECT(const 
     POINT cursor;
     GetCursorPos(&cursor);
     std::optional<RECT> target;
-    if (GetKeyState(VK_SHIFT) < 0) {
+    if (GetAsyncKeyState(VK_SHIFT) < 0) { // async: the frames never hold the keyboard
         const bool moved = std::abs(cursor.x - askedAt_.x) + std::abs(cursor.y - askedAt_.y) > 12;
         if (!target_ || (moved && GetTickCount64() - askedWhen_ > 80) || GetTickCount64() - askedWhen_ > 500) {
-            target_ = snapTargetAt(cursor);
+            target_ = snapTargetAt(cursor, &targetWindow_);
             askedAt_ = cursor;
             askedWhen_ = GetTickCount64();
         }

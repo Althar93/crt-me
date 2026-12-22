@@ -105,7 +105,7 @@ struct Settings {
     bool overscan = false;
     int bleed = 1;       // colour bleed: 0 off, 1 typical, 2 heavy (crt::kBleed)
     bool rollingScan = false; // emulated: a slow visible sweep, not the real scan
-    bool trails = false; // emulated: real phosphors have faded before the next field
+    bool trails = true; // emulated: real phosphors have faded before the next field
 };
 
 } // namespace crt

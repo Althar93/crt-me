@@ -29,9 +29,10 @@ void SourceFrame::create(HINSTANCE instance, HWND listener)
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = L"crt-me.source";
     RegisterClassExW(&wc);
-    hwnd_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+    hwnd_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED,
         wc.lpszClassName, L"crt-me source", WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, this);
     winrt::check_bool(hwnd_ != nullptr);
+    winrt::check_bool(SetLayeredWindowAttributes(hwnd_, 0, 255, LWA_ALPHA)); // a layered window shows nothing without
     winrt::check_bool(SetWindowDisplayAffinity(hwnd_, WDA_EXCLUDEFROMCAPTURE));
 }
 
@@ -126,6 +127,14 @@ void SourceFrame::shape()
     SetWindowRgn(hwnd_, outer, TRUE); // the system now owns the region
 }
 
+void SourceFrame::setOpacity(int opacity)
+{
+    if (opacity == opacity_)
+        return;
+    opacity_ = opacity;
+    SetLayeredWindowAttributes(hwnd_, 0, BYTE(opacity), LWA_ALPHA);
+}
+
 void SourceFrame::paint()
 {
     PAINTSTRUCT ps;
@@ -143,59 +152,106 @@ void SourceFrame::paint()
     EndPaint(hwnd_, &ps);
 }
 
+int SourceFrame::zoneAt(POINT p) const
+{
+    RECT r;
+    GetWindowRect(hwnd_, &r);
+    const int c = MulDiv(kCorner, int(GetDpiForWindow(hwnd_)), 96);
+    const bool left = p.x < r.left + c, right = p.x >= r.right - c;
+    const bool top = p.y < r.top + c, bottom = p.y >= r.bottom - c;
+    if (top && left) return HTTOPLEFT;
+    if (top && right) return HTTOPRIGHT;
+    if (bottom && left) return HTBOTTOMLEFT;
+    if (bottom && right) return HTBOTTOMRIGHT;
+    return HTCAPTION; // the rest of the border moves the frame
+}
+
+void SourceFrame::hold()
+{
+    GetCursorPos(&heldFrom_);
+    GetWindowRect(hwnd_, &heldRect_);
+    held_ = zoneAt(heldFrom_);
+    scaleBeforeDrag_ = scale_;
+    exactBeforeDrag_ = exact_;
+    drag_.press(hwnd_, heldFrom_);
+    SetCapture(hwnd_);
+    SendMessageW(listener_, kDragging, 1, 0);
+}
+
+void SourceFrame::dragHeld()
+{
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    const int dx = cursor.x - heldFrom_.x, dy = cursor.y - heldFrom_.y;
+    RECT r = heldRect_;
+    if (held_ == HTCAPTION) {
+        OffsetRect(&r, dx, dy);
+        scale_ = scaleBeforeDrag_;
+        exact_ = exactBeforeDrag_;
+        drag_.moving(hwnd_, r, [this](const RECT& target) { return fitted(target); });
+    } else {
+        const bool left = held_ == HTTOPLEFT || held_ == HTBOTTOMLEFT;
+        const bool top = held_ == HTTOPLEFT || held_ == HTTOPRIGHT;
+        (left ? r.left : r.right) += dx;
+        (top ? r.top : r.bottom) += dy;
+        snap(top ? (left ? WMSZ_TOPLEFT : WMSZ_TOPRIGHT) : (left ? WMSZ_BOTTOMLEFT : WMSZ_BOTTOMRIGHT), r);
+    }
+    SetWindowPos(hwnd_, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top,
+        SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void SourceFrame::release()
+{
+    if (!held_)
+        return;
+    held_ = 0; // first: releasing the capture calls back here
+    RECT now;
+    GetWindowRect(hwnd_, &now);
+    if (drag_.snapped())
+        attached_ = drag_.window();
+    else if (!EqualRect(&now, &heldRect_))
+        attached_ = nullptr; // a click alone changes nothing
+    if (drag_.snapped())
+        PostMessageW(listener_, kSnapped, 0, 0);
+    drag_.end(hwnd_);
+    ReleaseCapture();
+    SendMessageW(listener_, kDragging, 0, 0);
+}
+
 LRESULT SourceFrame::handle(UINT message, WPARAM wparam, LPARAM lparam)
 {
     switch (message) {
     case WM_PAINT:
         paint();
         return 0;
-    case WM_NCHITTEST: {
-        RECT r;
-        GetWindowRect(hwnd_, &r);
-        const int x = GET_X_LPARAM(lparam), y = GET_Y_LPARAM(lparam);
-        const int c = MulDiv(kCorner, int(GetDpiForWindow(hwnd_)), 96);
-        const bool left = x < r.left + c, right = x >= r.right - c;
-        const bool top = y < r.top + c, bottom = y >= r.bottom - c;
-        if (top && left) return HTTOPLEFT;
-        if (top && right) return HTTOPRIGHT;
-        if (bottom && left) return HTBOTTOMLEFT;
-        if (bottom && right) return HTBOTTOMRIGHT;
-        return HTCAPTION; // the rest of the border moves the frame
-    }
-    case WM_SETCURSOR:
-        if (LOWORD(lparam) == HTCAPTION) {
-            SetCursor(LoadCursorW(nullptr, IDC_SIZEALL));
-            return TRUE;
-        }
-        break;
-    case WM_SIZING:
-        snap(wparam, *reinterpret_cast<RECT*>(lparam));
+    case WM_NCHITTEST:
+        return HTCLIENT; // never a "title bar" or sizing border
+    case WM_MOUSEACTIVATE:
+        return MA_NOACTIVATE;
+    case WM_SETCURSOR: {
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        const int zone = held_ ? held_ : zoneAt(cursor);
+        SetCursor(LoadCursorW(nullptr, zone == HTCAPTION ? IDC_SIZEALL
+            : zone == HTTOPLEFT || zone == HTBOTTOMRIGHT ? IDC_SIZENWSE : IDC_SIZENESW));
         return TRUE;
+    }
     case WM_GETMINMAXINFO: {
         // Small enough for any snapped target; resizing by hand has its own minimum.
         const int smallest = hwnd_ ? 2 * border() + 16 : 16;
         reinterpret_cast<MINMAXINFO*>(lparam)->ptMinTrackSize = {smallest, smallest};
         return 0;
     }
-    case WM_NCLBUTTONDOWN:
-        drag_.press(hwnd_, {GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)});
-        scaleBeforeDrag_ = scale_;
-        exactBeforeDrag_ = exact_;
-        break; // Windows runs the drag from here
-    case WM_ENTERSIZEMOVE:
-        SendMessageW(listener_, kDragging, 1, 0);
+    case WM_LBUTTONDOWN:
+        hold();
         return 0;
-    case WM_MOVING: {
-        scale_ = scaleBeforeDrag_;
-        exact_ = exactBeforeDrag_;
-        drag_.moving(hwnd_, *reinterpret_cast<RECT*>(lparam), [this](const RECT& r) { return fitted(r); });
-        return TRUE;
-    }
-    case WM_EXITSIZEMOVE:
-        if (drag_.snapped())
-            PostMessageW(listener_, kSnapped, 0, 0);
-        drag_.end(hwnd_);
-        SendMessageW(listener_, kDragging, 0, 0);
+    case WM_MOUSEMOVE:
+        if (held_)
+            dragHeld();
+        return 0;
+    case WM_LBUTTONUP:
+    case WM_CAPTURECHANGED:
+        release();
         return 0;
     case WM_WINDOWPOSCHANGED:
         shape();

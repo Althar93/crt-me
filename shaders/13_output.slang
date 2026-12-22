@@ -1,7 +1,6 @@
 // The final pass: what each pixel of the window shows.
 
-[shader("fragment")]
-float4 tubeMain(float4 position : SV_Position) : SV_Target
+float4 screenPixel(float4 position)
 {
     // Traced before any branch, because the derivatives need every pixel.
     float3 incoming, normal;
@@ -20,9 +19,6 @@ float4 tubeMain(float4 position : SV_Position) : SV_Target
     float2 edge = min(position.xy, target.xy - position.xy);
     if (min(edge.x, edge.y) < target.z)
         return float4(1.0, 0.6, 0.0, 1);
-    if (bands.z > 0.5 && min(edge.x, edge.y) < 2.0 * ui.z)
-        return float4(1.0, 0.9, 0.0, 1);
-
     if (ui.w > 0.5)
     {
         bool onPicture = all(uv >= 0.0) && all(uv <= 1.0);
@@ -54,4 +50,15 @@ float4 tubeMain(float4 position : SV_Position) : SV_Target
     if (any(at < 0.0) || any(at >= sizes.xy))
         return float4(0, 0, 0, 1);
     return float4(source.SampleLevel(linearClamp, at / sizes.xy, 0).rgb, 1);
+}
+
+// The picture, with the yellow output frame laid over its edge when the frames are separate.
+[shader("fragment")]
+float4 tubeMain(float4 position : SV_Position) : SV_Target
+{
+    float4 pixel = screenPixel(position);
+    float2 edge = min(position.xy, target.xy - position.xy);
+    if (bands.z > 0.5 && min(edge.x, edge.y) < 2.0 * ui.z && target.w < 0.5)
+        pixel.rgb = lerp(pixel.rgb, float3(1.0, 0.9, 0.0), bands.w);
+    return pixel;
 }
