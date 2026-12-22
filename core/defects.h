@@ -3,6 +3,8 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <utility>
 
 namespace crt {
 
@@ -27,6 +29,62 @@ inline Defects defectsFor(Condition condition)
     default: return {};
     }
 }
+
+// Emulated: a real set does not age by being shaken about on a screen. On top of its condition,
+// this much of the way to a set in far worse shape than a merely worn one.
+inline Defects withWear(Defects d, float wear)
+{
+    const Defects wrecked{2.4f, 1.4f, 0.05f, 0.55f, 0.022f, 0.018f, 0.08f, 1.2f};
+    auto toward = [wear](float from, float to) { return from + wear * std::max(to - from, 0.0f); };
+    d.convergenceMm = toward(d.convergenceMm, wrecked.convergenceMm);
+    d.defocus = toward(d.defocus, wrecked.defocus);
+    d.breathing = toward(d.breathing, wrecked.breathing);
+    d.limiter = toward(d.limiter, wrecked.limiter);
+    d.pincushion = toward(d.pincushion, wrecked.pincushion);
+    d.tilt = toward(d.tilt, wrecked.tilt);
+    d.hum = toward(d.hum, wrecked.hum);
+    d.jitterPixels = toward(d.jitterPixels, wrecked.jitterPixels);
+    return d;
+}
+
+// Watches a window being dragged about for vigorous shaking: quick reversals of a good length.
+struct ShakeMeter {
+    struct Axis { int at = 0, turn = 0, way = 0; } x, y;
+    double first = 0;
+    int reversals = 0;
+    bool started = false;
+
+    // Takes the window's new position; true once it has been shaken enough to do some harm.
+    bool moved(int left, int top, double seconds, int reach)
+    {
+        if (!started) {
+            x = {left, left, 0};
+            y = {top, top, 0};
+            started = true;
+            return false;
+        }
+        for (auto [axis, now] : {std::pair<Axis*, int>{&x, left}, {&y, top}}) {
+            const int step = now - axis->at, way = step > 0 ? 1 : step < 0 ? -1 : 0;
+            if (way && axis->way && way != axis->way) {
+                if (std::abs(axis->at - axis->turn) >= reach) {
+                    if (!reversals || seconds - first > 1.5) {
+                        reversals = 0;
+                        first = seconds;
+                    }
+                    ++reversals;
+                }
+                axis->turn = axis->at;
+            }
+            if (way)
+                axis->way = way;
+            axis->at = now;
+        }
+        if (reversals < 5 || seconds - first > 1.5)
+            return false;
+        reversals = 0;
+        return true;
+    }
+};
 
 inline constexpr float kOverscan = 0.05f; // hidden at each edge
 // Emulated phosphor trails: light left over from one field to the next, red lingering most.
@@ -59,8 +117,11 @@ inline PowerState poweringOn(double t)
 }
 
 // Deflection dies before the tube discharges: the picture folds to a line, then a dot.
+// Played faster than the 1.6 s it was first drawn at: a matter of taste, not of the tube.
+inline constexpr double kPowerOffHurry = 1.5;
 inline PowerState poweringOff(double t)
 {
+    t *= kPowerOffHurry;
     PowerState s;
     s.brightness = 0;
     if (t < 0.08) {
@@ -78,6 +139,6 @@ inline PowerState poweringOff(double t)
 }
 
 inline constexpr double kPowerOnSeconds = 3.0;
-inline constexpr double kPowerOffSeconds = 1.6;
+inline constexpr double kPowerOffSeconds = 1.6 / kPowerOffHurry;
 
 } // namespace crt

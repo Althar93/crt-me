@@ -1,3 +1,4 @@
+#include <bit>
 #include <windows.h>
 #include <windowsx.h>
 #include <dwmapi.h>
@@ -35,10 +36,11 @@ constexpr UINT kModalTimer = 1;
 constexpr UINT kHoverTimer = 2;
 constexpr UINT kExitTimer = 3; // closes the program once the set has switched off
 constexpr int kHotkeyEdit = 1;
+constexpr int kHotkeyLock = 2;
 constexpr UINT kOutputSnapped = WM_APP + 5;
 
 // Parts of the window that can be grabbed.
-enum Button { kNoButton, kPowerButton, kHelpButton, kSourceButton, kShotButton }; // at the output's top right
+enum Button { kNoButton, kPowerButton, kHelpButton, kSourceButton, kShotButton, kUnitButton, kInputButton, kSignalButton, kFolderButton }; // along the output's top
 enum Zone : int { kZoneLeft = 1, kZoneRight = 2, kZoneTop = 4, kZoneBottom = 8, kZoneMove = 16 };
 
 // Sizes at 100% scaling. The grip position must match the shader.
@@ -52,12 +54,12 @@ enum MenuId : UINT {
     kMenuCrt, kMenuBoost, kMenuWhite9300, kMenuWhiteD65, kMenuSignal256, kMenuSignal320, kMenuSignal410, kMenuSignal640,
     kMenuCurved, kMenuHalation, kMenuRoomDark, kMenuRoomDim, kMenuRoomLit,
     kMenuRgb, kMenuSVideo, kMenuComposite, kMenuRf, kMenuLines240, kMenuLines288, kMenuFrames,
-    kMenuPal, kMenuNtsc, kMenuC64,
+    kMenuPal, kMenuNtsc, kMenuC64, kMenuNative,
     kMenuIdeal, kMenuTypical, kMenuWorn, kMenuOverscan, kMenuTrails, kMenuPower, kMenuDegauss,
     kMenuMatchPixels, kMenuShot, kMenuShotFolder, kMenuShotPng, kMenuShotJpg,
     kMenuBleedOff, kMenuBleedTypical, kMenuBleedHeavy, kMenuRollingScan,
     kMenuUnitBuiltIn, kMenuUnitFolder, kMenuExactMask, kMenuSoftEdge, kMenuAbout,
-    kMenuReset, kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrain, kMenuBurnIn,
+    kMenuReset, kMenuLock, kMenuRepair, kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrain, kMenuBurnIn,
     kMenuUnitFirst = 1000, // one for each file in the units folder
 };
 
@@ -108,6 +110,16 @@ struct App {
     bool dirty = false; // a redraw is waiting for the screen
     long long drawnField = -1;
     ULONGLONG aboutSince = 0;         // when the About card went up; 0 while it is down
+    crt::ShakeMeter shake;
+    int inputBefore = -1;             // in use before a set switched it, to be put back
+    int standardBefore = -1;          // likewise
+    int standardForced = -1;          // and what the set switched it to
+    int tunedTo = -1;                 // input and standard last drawn
+    double retunedAt = -10;           // when they last changed, which brings static
+    Button hovered = kNoButton;       // the button the pointer is on, which is named
+    bool locked = false;              // the mouse is left to whatever is being used beneath
+    std::wstring lockHotkey = L"Ctrl+Alt+S";
+    ULONGLONG captionUntil = 0;       // on-screen lettering is up until then; 0 while there is none
     bool aboutButton = false;
     int dimPercent = 75;              // from the settings file, which may be edited while running
     std::filesystem::file_time_type settingsStamp{};
@@ -197,22 +209,69 @@ crt::PowerState powerState(double now)
     return state;
 }
 
+constexpr double kSnowSeconds = 0.35; // of static when the input or signal is changed
+
 // Dots, noise, hum, the supply and switching all change while the screen is still.
 bool animating()
 {
     if (!app.ready || !app.settings.enabled || !IsWindowVisible(app.hwnd))
         return false;
     const double now = seconds();
+    if (now - app.retunedAt < kSnowSeconds + 0.1)
+        return true;
     if (now - app.switchedAt < (app.powered ? crt::kPowerOnSeconds : crt::kPowerOffSeconds) + 0.2)
         return true;
     if (!app.powered)
         return false;
     return app.settings.connection == crt::Connection::Composite
         || app.settings.connection == crt::Connection::Rf
-        || app.settings.condition != crt::Condition::Ideal || app.settings.trails
+        || app.settings.condition != crt::Condition::Ideal || app.settings.trails || app.settings.wearPercent
         || app.settings.faintTail || app.settings.doming || app.settings.burnIn
         || app.settings.rollingScan
         || now - app.degaussedAt < 2.2;
+}
+
+// Where the set keeps the source's shape, black goes at its sides or above and below. Left to
+// itself a 4:3 set takes whatever it is given and a widescreen one keeps the shape.
+void keepProportions(View& view, double sourceShape, const crt::Tube& tube)
+{
+    const double screen = double(tube.widthMm) / tube.heightMm;
+    view.kept[0] = view.kept[1] = 1;
+    const bool keep = tube.fit == crt::Fit::Keep
+        || (tube.fit == crt::Fit::Auto && std::abs(screen - 4.0 / 3.0) >= 0.02);
+    if (!keep || std::abs(sourceShape - screen) < 0.01)
+        return;
+    const int axis = sourceShape < screen ? 0 : 1;
+    view.kept[axis] = float(axis == 0 ? sourceShape / screen : screen / sourceShape);
+    const float grown = view.cropSize[axis] / view.kept[axis];
+    view.cropOrigin[axis] -= (grown - view.cropSize[axis]) / 2;
+    view.cropSize[axis] = grown;
+}
+
+// The Native signal has the source's resolution: a pixel for each of the source's and a line for
+// each of its lines (of the original ones, where it was found enlarged), up to a limit. The beam
+// is scaled with it, so that spot and scanline keep their proportions.
+struct Signalled {
+    crt::Settings settings;
+    crt::Tube tube;
+};
+Signalled signalled(const View& view, const crt::Tube& tube, const crt::Settings& settings)
+{
+    Signalled s{settings, tube};
+    if (settings.standard != crt::Standard::Native || view.card || view.cropSize[0] < 1 || view.cropSize[1] < 1)
+        return s;
+    constexpr float kMostAcross = 1920, kMostDown = 1200; // beyond this the cost is not worth it
+    const float enlarged = float(std::max(app.detectedScale, 1));
+    const float shrink = std::min({1.0f / enlarged, kMostAcross / view.cropSize[0], kMostDown / view.cropSize[1]});
+    s.settings.signalWidth = std::max(int(std::lround(view.cropSize[0] * shrink)), 64);
+    s.settings.signalHeight = std::max(int(std::lround(view.cropSize[1] * shrink)), 16);
+    // Held as shares of a 320-wide, 240-line picture; make them the same in the new pixels and lines.
+    const float across = 320.0f / s.settings.signalWidth, down = 240.0f / s.settings.signalHeight;
+    s.tube.spotHorizontal *= across;
+    s.tube.videoAmp *= across;
+    s.tube.spotDark *= down;
+    s.tube.spotBright *= down;
+    return s;
 }
 
 // What the overlay is showing, without the frames and controls drawn around it.
@@ -231,6 +290,8 @@ View currentView()
     view.cropOrigin[1] = float(crop.top - info.rcMonitor.top);
     view.cropSize[0] = float(crop.right - crop.left);
     view.cropSize[1] = float(crop.bottom - crop.top);
+    if (view.cropSize[1] > 0)
+        keepProportions(view, view.cropSize[0] / view.cropSize[1], app.tube);
     view.uiScale = float(GetDpiForWindow(app.hwnd)) / 96.0f;
     view.field = currentField();
     view.time = seconds();
@@ -243,6 +304,8 @@ int aboutWidth()
 {
     return app.settings.signalWidth <= 410 ? std::max(app.settings.signalWidth, 256) : 320;
 }
+
+void nameButton(Renderer& renderer, View& view, Button button, int width, float scale);
 
 void redraw()
 {
@@ -258,6 +321,11 @@ void redraw()
     view.separateFrames = app.separateFrames;
     view.frameOpacity = app.outputFrame;
     view.buttons = app.outputFrame;
+    {
+        RECT r;
+        GetWindowRect(app.hwnd, &r);
+        nameButton(app.renderer, view, app.hovered, r.right - r.left, view.uiScale);
+    }
     view.borderWidth = app.editMode ? 6.0f : 0.0f;
     view.shadow = true;
     view.testPattern = app.testPattern;
@@ -267,13 +335,25 @@ void redraw()
         view.cropOrigin[0] = view.cropOrigin[1] = 0;
         view.cropSize[0] = float(aboutWidth());
         view.cropSize[1] = float(app.settings.signalHeight);
+        crt::Tube drawn = app.tube;
+        drawn.fit = crt::Fit::Keep; // the card is drawn for a 4:3 screen, whatever the set
+        keepProportions(view, 4.0 / 3.0, drawn);
     }
+    view.caption = app.captionUntil != 0;
+    const int tuned = int(app.settings.connection) * 8 + int(app.settings.standard);
+    if (app.tunedTo >= 0 && tuned != app.tunedTo)
+        app.retunedAt = seconds();
+    app.tunedTo = tuned;
+    // Full at first, the picture coming back through it over the last third.
+    const double since = seconds() - app.retunedAt;
+    view.snow = float(std::clamp((kSnowSeconds - since) / (kSnowSeconds / 3), 0.0, 1.0));
     view.activeZone = app.zone;
     view.seconds = view.time - app.drawnAt;
     app.drawnAt = view.time;
     app.drawnField = view.field;
     const double drawStart = seconds();
-    app.renderer.draw(view, app.tube, app.settings);
+    const Signalled as = signalled(view, app.tube, app.settings);
+    app.renderer.draw(view, as.tube, as.settings);
     if (app.measuring) {
         ++app.draws;
         // Only the first draw of each captured frame says how late the screen's content is.
@@ -322,9 +402,22 @@ void setClickThrough(bool through)
 // A click-through window gets no mouse messages, so the cursor is polled instead.
 Button buttonAt(POINT p);
 
+// Names the button under the pointer, but not while one is held.
+void updateNaming()
+{
+    POINT cursor{};
+    const bool may = app.ready && !app.locked && !app.pressed && !app.sizing && app.outputFrame > 0.1f
+        && !app.ignorePointer && GetCursorPos(&cursor);
+    const Button on = may ? buttonAt(cursor) : kNoButton;
+    if (on != app.hovered) {
+        app.hovered = on;
+        redraw();
+    }
+}
+
 void updateHover()
 {
-    if (!app.ready || app.sizing || !IsWindowVisible(app.hwnd))
+    if (!app.ready || app.sizing || app.locked || !IsWindowVisible(app.hwnd))
         return;
 
     POINT cursor;
@@ -393,8 +486,12 @@ void returnFocus()
         SetForegroundWindow(window);
 }
 
+void setLocked(bool locked);
+
 void setEditMode(bool edit)
 {
+    if (edit && app.locked)
+        setLocked(false);
     app.editMode = edit;
     app.interactive = false;
     setClickThrough(!edit && !app.separateFrames);
@@ -463,6 +560,10 @@ void updateSelection()
         app.selected = false;
         return;
     }
+    if (app.locked) {
+        app.selected = false;
+        return;
+    }
     if (app.ignorePointer)
         return; // the unit test selects for itself, whatever else is going on
     if (GetAsyncKeyState(VK_ESCAPE) < 0) {
@@ -490,6 +591,7 @@ void updateSelection()
 
 bool watchingFullScreen();
 bool fillsScreen();
+bool freeShape();
 void applyDim();
 
 // Darkens the rest of the screen around a full-screen output: partly while a separate one is
@@ -504,8 +606,8 @@ void updateDim()
     const float target = !wanted ? 0.0f : float(full ? app.fullDimPercent : app.dimPercent);
     // Into black over a second or so, back quickly. A separate output drops behind other windows
     // when it is let go, so there the dimming goes at once rather than fade over it.
-    float next = target > app.dimNow ? std::min(target, app.dimNow + (app.dimNow < app.dimPercent ? 25.0f : 1.0f))
-                                     : std::max(target, app.dimNow - 25.0f);
+    float next = target > app.dimNow ? std::min(target, app.dimNow + (app.dimNow < app.dimPercent ? 37.5f : 1.5f))
+                                     : std::max(target, app.dimNow - 37.5f);
     if (!wanted && (app.separateFrames || minimised))
         next = 0;
     const bool changed = next != app.dimNow;
@@ -541,15 +643,52 @@ void updateDim()
 }
 
 // The buttons in the output's top right corner, where tubeMain() draws them.
+// Where each button's middle is, across a window so wide. From the right, in groups set apart:
+// close and help; signal, input and source; TV unit. From the left, screenshot and its folder.
+int buttonAcross(Button button, int width, float scale)
+{
+    auto left = [&](int in) { return int(std::lround(in * scale)); };
+    auto right = [&](int in) { return width - left(in); };
+    switch (button) {
+    case kPowerButton: return right(28);
+    case kHelpButton: return right(62);
+    case kSignalButton: return right(108);
+    case kInputButton: return right(142);
+    case kSourceButton: return right(176);
+    case kUnitButton: return right(222);
+    case kShotButton: return left(28);
+    default: return left(62);
+    }
+}
+
 Button buttonAt(POINT p)
 {
     RECT r;
     GetWindowRect(app.hwnd, &r);
-    auto on = [&](int fromRight) {
-        return std::hypot(p.x - (r.right - scaled(fromRight)), p.y - (r.top + scaled(28))) <= scaled(15);
-    };
-    return on(28) ? kPowerButton : on(62) ? kHelpButton : on(96) ? kSourceButton
-        : on(130) ? kShotButton : kNoButton;
+    const float scale = scaled(1000) / 1000.0f;
+    for (int i = kPowerButton; i <= kFolderButton; ++i)
+        if (std::hypot(p.x - (r.left + buttonAcross(Button(i), r.right - r.left, scale)),
+                p.y - (r.top + scaled(28))) <= scaled(15))
+            return Button(i);
+    return kNoButton;
+}
+
+// Puts a button's name under it, held within the window.
+void nameButton(Renderer& renderer, View& view, Button button, int width, float scale)
+{
+    constexpr const wchar_t* names[]{L"", L"Close", L"Help", L"Source: drag onto a window", L"Screenshot",
+        L"TV unit", L"Input", L"Signal", L"Screenshot folder"}; // as Button
+    if (button == kNoButton)
+        return;
+    const std::wstring name = names[button];
+    renderer.setLabel(drawLabel(name), UINT(labelWidth(name)), UINT(kLabelHeight));
+    const int dot = std::max(int(std::lround(scale * 1.5f)), 1); // whole pixels to each dot
+    const int across = labelWidth(name) * dot, edge = int(std::lround(8 * scale));
+    view.label[0] = float(std::clamp(buttonAcross(button, width, scale) - across / 2, edge,
+        std::max(width - edge - across, edge)));
+    view.label[1] = float(std::lround(48 * scale));
+    view.label[2] = float(across);
+    view.label[3] = float(kLabelHeight * dot);
 }
 
 void noteCursor()
@@ -567,6 +706,13 @@ void noteCursor()
 void updateFrames()
 {
     noteCursor();
+    if (app.locked) {
+        if (app.outputFrame != 0) {
+            app.outputFrame = 0;
+            redraw();
+        }
+        return;
+    }
     POINT cursor{};
     GetCursorPos(&cursor);
     auto atEdge = [&cursor](HWND window) {
@@ -589,10 +735,10 @@ void updateFrames()
     const bool pointed = !app.ignorePointer && (stirred || atEdge(app.hwnd) || buttonAt(cursor));
     if (app.editMode || pointed || app.pressed || now < app.introUntil)
         app.frameWanted = now;
-    constexpr float kHoldMs = 1500, kFadeMs = 500;
+    constexpr float kHoldMs = 1500, kFadeMs = 333;
     const float wanted = std::clamp(1.0f - (float(now - app.frameWanted) - kHoldMs) / kFadeMs, 0.0f, 1.0f);
     // Coming up takes about a sixth of a second; going is timed above.
-    const float output = std::min(wanted, app.outputFrame + 0.2f);
+    const float output = std::min(wanted, app.outputFrame + 0.3f);
     if (output != app.outputFrame) {
         app.outputFrame = output;
         redraw();
@@ -602,7 +748,7 @@ void updateFrames()
 void showAbout(bool show)
 {
     if (show) {
-        app.renderer.setCard(drawAboutCard(aboutWidth(), app.settings.signalHeight),
+        app.renderer.setCard(drawAboutCard(aboutWidth(), app.settings.signalHeight, app.lockHotkey),
             UINT(aboutWidth()), UINT(app.settings.signalHeight));
         app.aboutSince = GetTickCount64();
         app.aboutButton = true; // the click that chose it does not count
@@ -651,7 +797,8 @@ bool fillsScreen()
 // output has to be selected, or another program may be in use beside it.
 bool watchingFullScreen()
 {
-    return pointerStill() && app.outputFrame <= 0.0f && (app.selected || !app.separateFrames)
+    // Filtering the whole screen, the desktop beneath is still in use: nothing may catch its clicks.
+    return !app.locked && !freeShape() && pointerStill() && app.outputFrame <= 0.0f && (app.selected || !app.separateFrames)
         && IsWindowVisible(app.hwnd) && !IsIconic(app.hwnd) && fillsScreen();
 }
 
@@ -815,8 +962,85 @@ bool readUnit(const std::filesystem::path& file, Unit& unit, std::wstring& error
 }
 
 // Puts a unit to work, moving to an input it has if it lacks the one in use.
+// The shape of the picture of the set in use. Sizes within a whisker of 4:3 are exactly that.
+double pictureAspect()
+{
+    const double shape = double(app.tube.widthMm) / app.tube.heightMm;
+    return std::abs(shape - 4.0 / 3.0) < 0.02 ? 4.0 / 3.0 : shape;
+}
+
+// Gives a locked window the shape of a newly chosen set: the same height about the same centre,
+// shrunk if that would be wider than its monitor.
+void shapeToSet()
+{
+    const bool following = app.unit.tube.fit == crt::Fit::Match && app.separateFrames;
+    if ((!app.lockAspect && !following) || !app.hwnd || IsIconic(app.hwnd))
+        return;
+    RECT r;
+    GetWindowRect(app.hwnd, &r);
+    MONITORINFO info{sizeof(info)};
+    GetMonitorInfoW(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST), &info);
+    int height = r.bottom - r.top, width = int(std::lround(height * pictureAspect()));
+    if (const int most = info.rcMonitor.right - info.rcMonitor.left; width > most) {
+        width = most;
+        height = int(std::lround(width / pictureAspect()));
+    }
+    SetWindowPos(app.hwnd, nullptr, (r.left + r.right - width) / 2, (r.top + r.bottom - height) / 2, width, height,
+        SWP_NOZORDER | SWP_NOACTIVATE);
+    app.beforeFull = {};
+}
+
+// A matching set has no shape of its own: its screen is as tall as the file says and as wide as
+// the source's shape makes that. With separate frames the output window follows too. Returns
+// whether anything changed.
+bool matchSource()
+{
+    if (app.unit.tube.fit != crt::Fit::Match || !app.hwnd || IsIconic(app.hwnd))
+        return false;
+    RECT r;
+    if (app.separateFrames)
+        r = app.source.sourceRect();
+    else
+        GetWindowRect(app.hwnd, &r);
+    if (r.right <= r.left || r.bottom <= r.top)
+        return false;
+    const double shape = std::clamp(double(r.right - r.left) / (r.bottom - r.top), 0.3, 4.0);
+    const float width = float(app.tube.heightMm * shape);
+    if (std::abs(width - app.tube.widthMm) < 0.5f)
+        return false;
+    app.tube.widthMm = width;
+    if (app.separateFrames)
+        shapeToSet();
+    return true;
+}
+
+// The single window of a matching set is itself the source, so it can be any shape.
+bool freeShape()
+{
+    return app.unit.tube.fit == crt::Fit::Match && !app.separateFrames;
+}
+
+void forgetDetection();
+
+// A signal standard brings its line count with it, and the C64's its pixels across.
+void setStandard(crt::Standard standard)
+{
+    crt::Settings& s = app.settings;
+    s.standard = standard;
+    if (standard == crt::Standard::C64Pal) {
+        s.signalHeight = 288;
+        s.signalWidth = 410; // the VIC-II's pixels across the active line
+    } else if (standard != crt::Standard::Native) {
+        if (s.signalWidth == 410)
+            s.signalWidth = 320;
+        s.signalHeight = standard == crt::Standard::Ntsc ? 240 : 288;
+    }
+    forgetDetection();
+}
+
 void applyUnit(const Unit& unit)
 {
+    const double before = pictureAspect();
     app.unit = unit;
     app.tube = unit.tube;
     if (!(unit.inputs & (1u << int(app.settings.connection))))
@@ -826,6 +1050,14 @@ void applyUnit(const Unit& unit)
                 app.settings.connection = input;
                 break;
             }
+    if (!(unit.signals & (1u << int(app.settings.standard)))) {
+        int standard = 0;
+        while (standard < 3 && !(unit.signals & (1u << standard)))
+            ++standard;
+        setStandard(crt::Standard(standard));
+    }
+    if (!matchSource() && pictureAspect() != before && !freeShape())
+        shapeToSet();
 }
 
 // An empty name is the built-in set. On failure the picture stays as it was.
@@ -842,6 +1074,183 @@ void chooseUnit(const std::wstring& file)
     app.unitStamp = file.empty() ? std::filesystem::file_time_type{}
                                  : std::filesystem::last_write_time(unitsFolder() / file, ignored);
     applyUnit(unit);
+}
+
+// Locked, CRT-me only shows the picture: the mouse passes straight through, with no frames,
+// buttons or hidden pointer, so a game played with it is left alone. A separate output stays on
+// top meanwhile.
+void showCaption(const std::wstring& text);
+void setLocked(bool locked)
+{
+    if (locked == app.locked)
+        return;
+    if (locked) {
+        setEditMode(false);
+        if (app.aboutSince)
+            showAbout(false);
+    }
+    app.locked = locked;
+    app.pressed = kNoButton;
+    ReleaseCapture();
+    app.selected = app.highlight = app.interactive = false;
+    app.zone = 0;
+    app.outputFrame = 0;
+    app.introUntil = 0;
+    setClickThrough(locked || !app.separateFrames);
+    if (app.separateFrames)
+        SetWindowPos(app.hwnd, locked ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    app.source.show(!locked && app.separateFrames && IsWindowVisible(app.hwnd));
+    updateDim();
+    showCaption(locked ? L"Locked: " + app.lockHotkey + L" to unlock" : L"Unlocked");
+    redraw();
+}
+
+// Claims the hotkey in the settings, saying so if another program has it already.
+void registerLockHotkey()
+{
+    UnregisterHotKey(app.hwnd, kHotkeyLock);
+    UINT modifiers = 0, key = 0;
+    if (parseHotkey(app.lockHotkey, modifiers, key)
+        && !RegisterHotKey(app.hwnd, kHotkeyLock, modifiers | MOD_NOREPEAT, key))
+        notify(app.lockHotkey + L" is in use by another program. Set lockHotkey in the settings file to another; "
+               L"the tray menu locks and unlocks too.");
+}
+
+// Puts a set's name on the picture for a moment.
+void showCaption(const std::wstring& text)
+{
+    app.renderer.setCaption(drawCaption(aboutWidth(), app.settings.signalHeight, text), UINT(aboutWidth()),
+        UINT(app.settings.signalHeight));
+    app.captionUntil = GetTickCount64() + 2000;
+}
+
+// Each good shake of the dragged window wears the set a tenth further, and says how far.
+void noteShake(int left, int top, double now)
+{
+    if (!app.shake.moved(left, top, now, scaled(70)))
+        return;
+    // One more shake of a set already wrecked knocks it right again.
+    app.settings.wearPercent = app.settings.wearPercent >= 100 ? 0 : std::min(app.settings.wearPercent + 20, 100);
+    showCaption(L"Wear " + std::to_wstring(app.settings.wearPercent) + L"%");
+    redraw();
+}
+
+void forgetDetection();
+
+// Which of the choices a set has this one is, as "2/4".
+std::wstring placeAmong(unsigned offered, int chosen)
+{
+    return std::to_wstring(std::popcount(offered & ((2u << chosen) - 1))) + L"/"
+        + std::to_wstring(std::popcount(offered & 15u));
+}
+
+// The signal button: on to the next standard the set in use takes, saying which.
+void nextSignal()
+{
+    constexpr const wchar_t* names[]{L"PAL", L"NTSC", L"C64 PAL", L"Native"}; // as crt::Standard
+    for (int step = 1; step <= 4; ++step) {
+        const int standard = (int(app.settings.standard) + step) % 4;
+        if (app.unit.signals & (1u << standard)) {
+            if (standard != int(app.settings.standard))
+                setStandard(crt::Standard(standard));
+            showCaption(L"Signal " + placeAmong(app.unit.signals, standard) + L"\n" + names[standard]);
+            redraw();
+            return;
+        }
+    }
+}
+
+// Choosing a set by hand, which may switch the input too: unlike chooseUnit, which also serves to
+// restore what was saved.
+void pickUnit(const std::wstring& file)
+{
+    const int was = app.unit.picks;
+    const bool wasNative = app.unit.native;
+    // The standard wanted is the one in use, unless the last set switched to it.
+    crt::Standard wanted = app.settings.standard;
+    if (int(wanted) == app.standardForced || (wasNative && wanted == crt::Standard::Native))
+        wanted = app.standardBefore >= 0 ? crt::Standard(app.standardBefore) : crt::Standard::Pal;
+    chooseUnit(file);
+    if (app.unitFile != file)
+        return; // it would not read
+    const int picks = app.unit.picks;
+    if (picks >= 0) {
+        if (was < 0)
+            app.inputBefore = int(app.settings.connection);
+        app.settings.connection = crt::Connection(picks);
+    } else if (was >= 0 && app.inputBefore >= 0 && int(app.settings.connection) == was
+        && (app.unit.inputs & (1u << app.inputBefore))) {
+        app.settings.connection = crt::Connection(app.inputBefore);
+    }
+    // What the set takes: its own choice, else what was wanted, else the first it has.
+    int want = int(wanted);
+    if (app.unit.native)
+        want = int(crt::Standard::Native);
+    else if (!(app.unit.signals & (1u << want)))
+        for (want = 0; want < 3 && !(app.unit.signals & (1u << want));)
+            ++want;
+    app.standardForced = want == int(wanted) ? -1 : want;
+    if (app.standardForced >= 0)
+        app.standardBefore = int(wanted);
+    if (want != int(app.settings.standard))
+        setStandard(crt::Standard(want));
+    redraw();
+}
+
+// The cable button: on to the next input the set in use has, saying which.
+void nextInput()
+{
+    constexpr const wchar_t* names[]{L"RGB", L"S-Video", L"Composite", L"Aerial (RF)"}; // as crt::Connection
+    for (int step = 1; step <= 4; ++step) {
+        const int input = (int(app.settings.connection) + step) % 4;
+        if (app.unit.inputs & (1u << input)) {
+            app.settings.connection = crt::Connection(input);
+            showCaption(L"Input " + placeAmong(app.unit.inputs, input) + L"\n" + names[input]);
+            redraw();
+            return;
+        }
+    }
+}
+
+// Every set in the order it is offered: the default, the built-in one (an empty name), and then
+// the other files by name.
+std::vector<std::wstring> unitChoices()
+{
+    std::vector<std::wstring> files;
+    std::error_code ignored;
+    for (const auto& entry : std::filesystem::directory_iterator(unitsFolder(), ignored))
+        if (entry.path().extension() == L".json" && files.size() < 200)
+            files.push_back(entry.path().filename().wstring());
+    std::sort(files.begin(), files.end());
+    files.insert(files.begin(), std::wstring());
+    if (const auto first = std::find(files.begin(), files.end(), kDefaultUnit); first != files.end())
+        std::rotate(files.begin(), first, first + 1);
+    return files;
+}
+
+// The monitor button: on to the next set that reads, saying which it is.
+void nextUnit()
+{
+    const std::vector<std::wstring> choices = unitChoices();
+    const auto found = std::find(choices.begin(), choices.end(), app.unitFile);
+    const size_t at = found == choices.end() ? 0 : size_t(found - choices.begin());
+    for (size_t step = 1; step <= choices.size(); ++step) {
+        const std::wstring& file = choices[(at + step) % choices.size()];
+        Unit unit;
+        std::wstring error;
+        if (file.empty() || readUnit(unitsFolder() / file, unit, error)) {
+            pickUnit(file);
+            constexpr const wchar_t* signals[]{L"PAL", L"NTSC", L"C64 PAL", L"Native"}; // as crt::Standard
+            // Counted among the files offered, one that will not read keeping its number.
+            showCaption(L"Unit " + std::to_wstring((at + step) % choices.size() + 1) + L"/"
+                + std::to_wstring(choices.size()) + L"\n"
+                + (file.empty() ? std::wstring(L"Built-in 14-inch slot mask") : unit.name) + L"\n"
+                + signals[int(app.settings.standard)]);
+            redraw();
+            return;
+        }
+    }
 }
 
 // Takes up changes saved to the file of the set in use.
@@ -885,7 +1294,12 @@ void rereadDim()
     UserState state;
     state.dimPercent = app.dimPercent;
     state.fullscreenDimPercent = app.fullDimPercent;
+    state.lockHotkey = app.lockHotkey;
     if (fromJson(text, state)) {
+        if (state.lockHotkey != app.lockHotkey) {
+            app.lockHotkey = state.lockHotkey;
+            registerLockHotkey();
+        }
         app.dimPercent = state.dimPercent;
         app.fullDimPercent = state.fullscreenDimPercent;
     }
@@ -905,6 +1319,7 @@ void saveState()
     state.jpeg = app.shotJpeg;
     state.dimPercent = app.dimPercent;
     state.fullscreenDimPercent = app.fullDimPercent;
+    state.lockHotkey = app.lockHotkey;
     GetWindowRect(app.hwnd, &state.output);
     if (app.separateFrames)
         state.source = app.source.sourceRect();
@@ -961,7 +1376,8 @@ bool saveScreenshot(const std::wstring& folder, std::wstring& path)
     Image image{UINT(client.right), UINT(client.bottom), {}};
     if (app.renderer.sourceWidth() <= 0 || !image.width || !image.height)
         return false;
-    image.bgra = app.renderer.drawImage(image.width, image.height, view, app.tube, app.settings, gpuMs, true);
+    const Signalled as = signalled(view, app.tube, app.settings);
+    image.bgra = app.renderer.drawImage(image.width, image.height, view, as.tube, as.settings, gpuMs, true);
     for (size_t i = 3; i < image.bgra.size(); i += 4)
         image.bgra[i] = 255; // as it looks over black
 
@@ -1082,9 +1498,12 @@ void resetSettings()
     app.shotJpeg = fresh.jpeg;
     app.dimPercent = fresh.dimPercent;
     app.fullDimPercent = fresh.fullscreenDimPercent;
+    setLocked(false);
+    app.lockHotkey = fresh.lockHotkey;
+    registerLockHotkey();
     app.detectedScale = 0;
     app.beforeFull = {};
-    chooseUnit(L"");
+    chooseUnit(fresh.unit);
     // The window as at a first start: in the middle of the main screen, 4:3, 60% of its height.
     const int screenW = GetSystemMetrics(SM_CXSCREEN), screenH = GetSystemMetrics(SM_CYSCREEN);
     const int height = screenH * 3 / 5, width = height * 4 / 3;
@@ -1121,7 +1540,7 @@ void showTrayMenu()
     item(kMenuPower, L"TV power", app.powered);
     line();
     group(L"Frame and snapping", [&] {
-        item(kMenuAspect, L"Lock 4:3", app.lockAspect);
+        item(kMenuAspect, L"Lock picture shape", app.lockAspect);
         item(kMenuFrames, L"Separate source (green) and output (yellow)", app.separateFrames);
         item(kMenuMatchPixels, L"Match enlarged pixels when snapping", app.matchPixels);
         if (app.detectedScale) {
@@ -1131,9 +1550,11 @@ void showTrayMenu()
         }
     });
     group(L"Signal and input", [&] {
-        item(kMenuPal, L"PAL (50 Hz)", s.standard == crt::Standard::Pal);
-        item(kMenuNtsc, L"NTSC (60 Hz)", ntsc);
-        item(kMenuC64, L"Commodore 64, PAL (50.12 Hz)", s.standard == crt::Standard::C64Pal);
+        item(kMenuPal, L"PAL (50 Hz)", s.standard == crt::Standard::Pal, (app.unit.signals & 1) != 0);
+        item(kMenuNtsc, L"NTSC (60 Hz)", ntsc, (app.unit.signals & 2) != 0);
+        item(kMenuC64, L"Commodore 64, PAL (50.12 Hz)", s.standard == crt::Standard::C64Pal, (app.unit.signals & 4) != 0);
+        item(kMenuNative, L"Native: the source's resolution (not a broadcast signal)",
+            s.standard == crt::Standard::Native, (app.unit.signals & 8) != 0);
         line();
         item(kMenuRgb, L"Input: RGB", rgb, (app.unit.inputs & 1) != 0);
         item(kMenuSVideo, L"Input: S-Video", s.connection == crt::Connection::SVideo, (app.unit.inputs & 2) != 0);
@@ -1189,21 +1610,19 @@ void showTrayMenu()
     // Read afresh each time, so that files added or removed show without a restart.
     app.unitList.clear();
     group(L"TV unit", [&] {
-        item(kMenuUnitBuiltIn, L"Built-in 14-inch slot mask", app.unitFile.empty());
-        std::error_code ignored;
-        for (const auto& entry : std::filesystem::directory_iterator(unitsFolder(), ignored))
-            if (entry.path().extension() == L".json" && app.unitList.size() < 200)
-                app.unitList.push_back(entry.path().filename().wstring());
-        std::sort(app.unitList.begin(), app.unitList.end());
-        for (size_t i = 0; i < app.unitList.size(); ++i) {
-            const std::wstring& file = app.unitList[i];
+        for (const std::wstring& file : unitChoices()) {
+            if (file.empty()) {
+                item(kMenuUnitBuiltIn, L"Built-in 14-inch slot mask", app.unitFile.empty());
+                continue;
+            }
             Unit unit;
             std::wstring error, label;
             const bool good = readUnit(unitsFolder() / file, unit, error);
             label = good ? unit.name : file + L" (has a mistake: choose to see it)";
             for (size_t at = label.find(L'&'); at != std::wstring::npos; at = label.find(L'&', at + 2))
                 label.insert(at, 1, L'&'); // a single & would underline the next letter
-            item(kMenuUnitFirst + UINT(i), label.c_str(), app.unitFile == file);
+            item(kMenuUnitFirst + UINT(app.unitList.size()), label.c_str(), app.unitFile == file);
+            app.unitList.push_back(file);
         }
         line();
         item(kMenuUnitFolder, L"Open units folder", false);
@@ -1216,6 +1635,9 @@ void showTrayMenu()
         item(kMenuShotJpg, L"Save as JPG", app.shotJpeg);
     });
     line();
+    item(kMenuLock, (L"Lock: leave the mouse alone\t" + app.lockHotkey).c_str(), app.locked);
+    if (app.settings.wearPercent)
+        item(kMenuRepair, (L"Wear from shaking: " + std::to_wstring(app.settings.wearPercent) + L"% (repair)").c_str(), false);
     item(kMenuReset, L"Reset settings to default...", false);
     item(kMenuAbout, L"About CRT-me " CRTME_VERSION, app.aboutSince != 0);
     item(kMenuExit, L"Exit", false);
@@ -1251,10 +1673,10 @@ void keepAspect(WPARAM edge, RECT& r)
 {
     const int width = r.right - r.left, height = r.bottom - r.top;
     if (edge == WMSZ_TOP || edge == WMSZ_BOTTOM) {
-        r.right = r.left + MulDiv(height, 4, 3);
+        r.right = r.left + int(std::lround(height * pictureAspect()));
         return;
     }
-    const int wanted = MulDiv(width, 3, 4);
+    const int wanted = int(std::lround(width / pictureAspect()));
     if (edge == WMSZ_TOPLEFT || edge == WMSZ_TOPRIGHT)
         r.top = r.bottom - wanted;
     else
@@ -1274,7 +1696,9 @@ void toggleFullscreen()
     const int screenW = screen.right - screen.left, screenH = screen.bottom - screen.top;
     const int width = now.right - now.left, height = now.bottom - now.top;
     const double scale = std::min(double(screenW) / width, double(screenH) / height);
-    const int fullW = int(std::lround(width * scale)), fullH = int(std::lround(height * scale));
+    // A matching set with no source of its own takes the whole monitor: a filter over all of it.
+    const int fullW = freeShape() ? screenW : int(std::lround(width * scale));
+    const int fullH = freeShape() ? screenH : int(std::lround(height * scale));
     const int left = screen.left + (screenW - fullW) / 2, top = screen.top + (screenH - fullH) / 2;
     RECT to{left, top, left + fullW, top + fullH};
     // Within a pixel of full already: go back.
@@ -1312,6 +1736,7 @@ void holdOutput()
     }
     GetWindowRect(app.hwnd, &app.heldRect);
     app.heldZone = zoneAt(app.heldFrom);
+    app.shake = {};
     app.held = app.sizing = true;
     SetCapture(app.hwnd);
     app.drag.press(app.hwnd, app.heldFrom);
@@ -1336,7 +1761,7 @@ void moveHeldOutput()
         if (zone & kZoneRight) r.right = std::max(r.right + dx, r.left + 320);
         if (zone & kZoneTop) r.top = std::min(r.top + dy, r.bottom - 240);
         if (zone & kZoneBottom) r.bottom = std::max(r.bottom + dy, r.top + 240);
-        if (app.lockAspect) {
+        if (app.lockAspect && !freeShape()) {
             const bool left = zone & kZoneLeft, right = zone & kZoneRight, top = zone & kZoneTop,
                 bottom = zone & kZoneBottom;
             const WPARAM edge = top ? (left ? WMSZ_TOPLEFT : right ? WMSZ_TOPRIGHT : WMSZ_TOP)
@@ -1441,6 +1866,14 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             }
             if (chosen && button == kPowerButton)
                 PostMessageW(hwnd, WM_COMMAND, kMenuExit, 0);
+            if (chosen && button == kUnitButton)
+                nextUnit();
+            if (chosen && button == kInputButton)
+                nextInput();
+            if (chosen && button == kSignalButton)
+                nextSignal();
+            if (chosen && button == kFolderButton)
+                openScreenshotFolder();
             if (chosen && button == kShotButton)
                 PostMessageW(hwnd, WM_COMMAND, kMenuShot, 0);
             if (chosen && button == kHelpButton)
@@ -1485,7 +1918,7 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         }
         break;
     case WM_SIZING:
-        if (app.lockAspect) {
+        if (app.lockAspect && !freeShape()) {
             keepAspect(wparam, *reinterpret_cast<RECT*>(lparam));
             return TRUE;
         }
@@ -1500,12 +1933,17 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             auto pos = reinterpret_cast<WINDOWPOS*>(lparam);
             if (!(pos->flags & SWP_NOSIZE))
                 app.renderer.resize(pos->cx, pos->cy);
+            // Only a drag by hand can shake the set: not a resize, nor the program moving itself.
+            // Heard here because WM_MOVE is never sent when this message is kept from Windows.
+            else if (app.sizing && !(pos->flags & SWP_NOMOVE))
+                noteShake(pos->x, pos->y, seconds());
             followMonitor();
             redraw();
         }
         return 0;
     // Dragging runs a modal loop inside Windows, so a timer keeps frames flowing.
     case WM_ENTERSIZEMOVE:
+        app.shake = {};
         app.sizing = true;
         SetTimer(hwnd, kModalTimer, 10, nullptr);
         return 0;
@@ -1534,10 +1972,17 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             return 0; // nothing may bring the frames back
         if (wparam == kHoverTimer) {
             updateHover();
+            updateNaming();
             updateSelection();
             updateDim();
+            if (matchSource())
+                redraw();
             updateFrames();
             updateAbout();
+            if (app.captionUntil && GetTickCount64() >= app.captionUntil) {
+                app.captionUntil = 0;
+                redraw();
+            }
             updateCursor();
             updateShadow();
             if (GetTickCount64() - app.savedWhen > 1000) {
@@ -1558,6 +2003,8 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
     case WM_HOTKEY:
         if (wparam == kHotkeyEdit)
             setEditMode(!app.editMode);
+        if (wparam == kHotkeyLock)
+            setLocked(!app.locked);
         return 0;
     case kTrayMessage:
         if (LOWORD(lparam) == NIN_BALLOONUSERCLICK)
@@ -1577,12 +2024,12 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         // Choosing a size or standard by hand ends the detected one.
         if ((LOWORD(wparam) >= kMenuSignal256 && LOWORD(wparam) <= kMenuSignal640)
             || (LOWORD(wparam) >= kMenuLines240 && LOWORD(wparam) <= kMenuLines288)
-            || (LOWORD(wparam) >= kMenuPal && LOWORD(wparam) <= kMenuC64))
+            || (LOWORD(wparam) >= kMenuPal && LOWORD(wparam) <= kMenuNative))
             forgetDetection();
         if (LOWORD(wparam) >= kMenuUnitFirst && LOWORD(wparam) - kMenuUnitFirst < app.unitList.size())
-            chooseUnit(app.unitList[LOWORD(wparam) - kMenuUnitFirst]);
+            pickUnit(app.unitList[LOWORD(wparam) - kMenuUnitFirst]);
         switch (LOWORD(wparam)) {
-        case kMenuUnitBuiltIn: chooseUnit(L""); break;
+        case kMenuUnitBuiltIn: pickUnit(L""); break;
         case kMenuUnitFolder:
             ShellExecuteW(nullptr, L"open", unitsFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             break;
@@ -1599,13 +2046,15 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
                 forgetDetection();
             break;
         case kMenuEdit: setEditMode(!app.editMode); break;
+        case kMenuLock: setLocked(!app.locked); break;
+        case kMenuRepair: app.settings.wearPercent = 0; showCaption(L"Repaired"); break;
         case kMenuVisible:
             ShowWindow(hwnd, IsWindowVisible(hwnd) ? SW_HIDE : SW_SHOWNA);
             app.introUntil = GetTickCount64() + kIntroMs;
             app.source.show(app.separateFrames && IsWindowVisible(hwnd));
             redraw();
             break;
-        case kMenuAspect: app.lockAspect = !app.lockAspect; break;
+        case kMenuAspect: app.lockAspect = !app.lockAspect; shapeToSet(); break;
         case kMenuExit: beginExit(); break;
         case kMenuCrt: app.settings.enabled = !app.settings.enabled; break;
         case kMenuBoost: app.settings.brightnessBoost = !app.settings.brightnessBoost; break;
@@ -1642,23 +2091,10 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         case kMenuRf: app.settings.connection = crt::Connection::Rf; break;
         case kMenuLines240: app.settings.signalHeight = 240; break;
         case kMenuLines288: app.settings.signalHeight = 288; break;
-        case kMenuC64:
-            app.settings.standard = crt::Standard::C64Pal;
-            app.settings.signalHeight = 288;
-            app.settings.signalWidth = 410; // the VIC-II's pixels across the active line
-            break;
-        case kMenuPal:
-            app.settings.standard = crt::Standard::Pal;
-            if (app.settings.signalWidth == 410)
-                app.settings.signalWidth = 320;
-            app.settings.signalHeight = 288;
-            break;
-        case kMenuNtsc:
-            app.settings.standard = crt::Standard::Ntsc;
-            if (app.settings.signalWidth == 410)
-                app.settings.signalWidth = 320;
-            app.settings.signalHeight = 240;
-            break;
+        case kMenuC64: setStandard(crt::Standard::C64Pal); break;
+        case kMenuNative: setStandard(crt::Standard::Native); break;
+        case kMenuPal: setStandard(crt::Standard::Pal); break;
+        case kMenuNtsc: setStandard(crt::Standard::Ntsc); break;
         case kMenuFrames: setSeparateFrames(!app.separateFrames); break;
         case kMenuIdeal: app.settings.condition = crt::Condition::Ideal; break;
         case kMenuTypical: app.settings.condition = crt::Condition::Typical; break;
@@ -1724,6 +2160,7 @@ void restoreState()
     app.shotJpeg = state.jpeg;
     app.dimPercent = state.dimPercent;
     app.fullDimPercent = state.fullscreenDimPercent;
+    app.lockHotkey = state.lockHotkey;
     // A position is only used if a monitor is still there.
     auto onScreen = [](const RECT& r) { return !IsRectEmpty(&r) && MonitorFromRect(&r, MONITOR_DEFAULTTONULL); };
     auto moveOutput = [&] {
@@ -2038,6 +2475,54 @@ int unitTest(const std::wstring& reportPath)
     fprintf(report, "fills_screen=%d\nrestored=%d\n", filled, restored);
     bool pass = chosen && reloaded && kept && builtIn && shown == 1.0f && later == 0.0f && aboutUp
         && filled && restored;
+    // A matching set takes the shape of the source: the green frame's with separate frames, and
+    // otherwise whatever the window is made. The built-in set puts the window back to 4:3.
+    auto shapeNow = [] {
+        RECT r;
+        GetWindowRect(app.hwnd, &r);
+        return double(r.right - r.left) / (r.bottom - r.top);
+    };
+    auto screenShape = [] { return double(app.tube.widthMm) / app.tube.heightMm; };
+    app.lockAspect = true;
+    setSeparateFrames(true);
+    chooseUnit(L"default.json");
+    app.source.setArea({100, 100, 100 + 640, 100 + 360});
+    run(300);
+    const bool wide = std::abs(shapeNow() - 16.0 / 9.0) < 0.01 && std::abs(screenShape() - 16.0 / 9.0) < 0.01;
+    app.source.setArea({100, 100, 100 + 400, 100 + 500});
+    run(300);
+    const bool tall = std::abs(shapeNow() - 0.8) < 0.01 && std::abs(screenShape() - 0.8) < 0.01;
+    setSeparateFrames(false);
+    SetWindowPos(app.hwnd, nullptr, 0, 0, 900, 450, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    run(300);
+    const bool free = std::abs(screenShape() - 2.0) < 0.01 && std::abs(shapeNow() - 2.0) < 0.01;
+    toggleFullscreen();
+    app.introUntil = 0;
+    app.cursorMoved = 0;
+    run(3000);
+    RECT whole;
+    GetWindowRect(app.hwnd, &whole);
+    MONITORINFO screen{sizeof(screen)};
+    GetMonitorInfoW(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST), &screen);
+    const bool filter = EqualRect(&whole, &screen.rcMonitor) && app.dimNow == 0 && !cursorIdle();
+    toggleFullscreen();
+    fprintf(report, "filters_whole_screen=%d\n", filter);
+    pass = pass && filter;
+    chooseUnit(L"");
+    const bool narrow = std::abs(shapeNow() - 4.0 / 3.0) < 0.01;
+    fprintf(report, "follows_green_frame=%d\nfollows_window=%d\nshape_restored=%d\n", wide && tall, free, narrow);
+    pass = pass && wide && tall && free && narrow;
+    // The monitor button goes through every set and comes round to the built-in one, naming each.
+    int sets = 0;
+    do {
+        nextUnit();
+        ++sets;
+    } while (!app.unitFile.empty() && sets < 50);
+    const bool named = app.captionUntil != 0;
+    run(2600);
+    const bool cycled = sets == 8 && app.tube.mask == crt::Mask::Slot && named && app.captionUntil == 0;
+    fprintf(report, "sets_cycled=%d\ncycle_and_name=%d\n", sets, cycled);
+    pass = pass && cycled;
     // Reset puts changed settings and the built-in set back.
     app.settings.exactMask = true;
     app.settings.room = 2;
@@ -2045,7 +2530,8 @@ int unitTest(const std::wstring& reportPath)
     resetSettings();
     run(100);
     const bool reset = !app.settings.exactMask && app.settings.room == 0 && app.lockAspect && !app.separateFrames
-        && app.unitFile.empty();
+        && app.unitFile == kDefaultUnit;
+    chooseUnit(L""); // what follows is about a set that keeps its shape
     fprintf(report, "reset_to_default=%d\n", reset);
     pass = pass && reset;
     // Full screen and left alone, the surround goes black; a moment's movement brings it back.
@@ -2085,6 +2571,108 @@ int unitTest(const std::wstring& reportPath)
     pass = pass && smallClear && fullDims;
     fprintf(report, "full_screen_goes_black=%d\nmovement_brings_it_back=%d\n", blacked, lifted);
     pass = pass && blacked && lifted;
+    // Locked, the pointer passes through and nothing comes up; unlocked, as before.
+    setSeparateFrames(true);
+    setLocked(true);
+    app.cursorMoved = GetTickCount64();
+    run(300);
+    const bool locked = (GetWindowLongPtrW(app.hwnd, GWL_EXSTYLE) & WS_EX_TRANSPARENT)
+        && (GetWindowLongPtrW(app.hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) && app.outputFrame == 0
+        && !IsWindowVisible(app.source.hwnd()) && !app.selected;
+    setLocked(false);
+    run(300);
+    const bool unlocked = !(GetWindowLongPtrW(app.hwnd, GWL_EXSTYLE) & WS_EX_TRANSPARENT)
+        && IsWindowVisible(app.source.hwnd());
+    setSeparateFrames(false);
+    UINT modifiers = 0, key = 0;
+    const bool parsed = parseHotkey(L"ctrl+shift+F12", modifiers, key) && key == VK_F12
+        && !parseHotkey(L"S", modifiers, key) && !parseHotkey(L"Shift+S", modifiers, key)
+        && !parseHotkey(L"Ctrl+", modifiers, key);
+    fprintf(report, "locks=%d\nunlocks=%d\nhotkeys_parse=%d\n", locked, unlocked, parsed);
+    pass = pass && locked && unlocked && parsed;
+    // The cable button goes round the inputs of the set in use, and no others.
+    pickUnit(L"");
+    app.settings.connection = crt::Connection::Rgb;
+    int seen = 0;
+    for (int i = 0; i < 4; ++i) {
+        nextInput();
+        seen |= 1 << int(app.settings.connection);
+    }
+    app.unit.inputs = 1u << int(crt::Connection::Composite);
+    nextInput();
+    nextInput();
+    const bool inputs = seen == 15 && app.settings.connection == crt::Connection::Composite;
+    fprintf(report, "inputs_cycle=%d\n", inputs);
+    pass = pass && inputs;
+    // The signal button keeps to what the set takes; picking a set that lacks the standard in use
+    // switches, and leaving puts it back.
+    pickUnit(L"");
+    setStandard(crt::Standard::Pal);
+    pickUnit(L"sony-kv-13tr28.json");
+    const bool forced = app.settings.standard == crt::Standard::Ntsc;
+    nextSignal();
+    const bool only = app.settings.standard == crt::Standard::Ntsc;
+    pickUnit(L"");
+    const bool standardBack = app.settings.standard == crt::Standard::Pal;
+    int met = 0;
+    for (int i = 0; i < 4; ++i) {
+        nextSignal();
+        met |= 1 << int(app.settings.standard);
+    }
+    fprintf(report, "signals_limited=%d\nsignals_cycle=%d\n", forced && only && standardBack, met == 15);
+    pass = pass && forced && only && standardBack && met == 15;
+    // Changing the input brings static; leaving it alone does not.
+    pickUnit(L"");
+    run(300); // a draw may wait for the screen
+    app.retunedAt = -10;
+    run(300);
+    const bool calm = seconds() - app.retunedAt > 1;
+    nextInput();
+    run(100);
+    const bool snowed = seconds() - app.retunedAt < 0.3 && animating();
+    fprintf(report, "static_on_change=%d\n", calm && snowed);
+    pass = pass && calm && snowed;
+    // Picking the default set switches to RGB and Native, and leaving it puts both back.
+    pickUnit(L"");
+    app.settings.standard = crt::Standard::C64Pal;
+    app.settings.connection = crt::Connection::Composite;
+    pickUnit(kDefaultUnit);
+    const bool toRgb = app.settings.connection == crt::Connection::Rgb
+        && app.settings.standard == crt::Standard::Native;
+    pickUnit(L"");
+    const bool putBack = app.settings.connection == crt::Connection::Composite
+        && app.settings.standard == crt::Standard::C64Pal;
+    app.settings.standard = crt::Standard::Pal;
+    fprintf(report, "default_picks_rgb=%d\ninput_put_back=%d\n", toRgb, putBack);
+    pass = pass && toRgb && putBack;
+    // Shaking wears the set; carrying it steadily across does not; a reset mends it. The window
+    // is really moved, as if dragged.
+    auto carry = [](int x, int y) {
+        SetWindowPos(app.hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    };
+    app.sizing = true;
+    app.shake = {};
+    for (int i = 0; i < 30; ++i)
+        carry(100 + i * 20, 100);
+    const bool steady = app.settings.wearPercent == 0;
+    for (int i = 0; i < 24; ++i)
+        carry(200 + (i / 4 % 2 ? 4 - i % 4 : i % 4) * 40, 100);
+    const int worn = app.settings.wearPercent;
+    // At the most, the next shake mends it.
+    app.settings.wearPercent = 100;
+    app.shake = {};
+    for (int i = 0; i < 40 && app.settings.wearPercent == 100; ++i)
+        carry(200 + (i / 4 % 2 ? 4 - i % 4 : i % 4) * 40, 100);
+    const bool wrapped = app.settings.wearPercent == 0;
+    app.settings.wearPercent = worn;
+    fprintf(report, "shake_at_full_mends=%d\n", wrapped);
+    pass = pass && wrapped;
+    app.sizing = false;
+    resetSettings();
+    fprintf(report, "steady_no_wear=%d\nwear_after_shaking=%d\nrepaired_by_reset=%d\n", steady, worn,
+        app.settings.wearPercent == 0);
+    pass = pass && steady && worn > 0 && app.settings.wearPercent == 0;
+    chooseUnit(L"");
     // Closing switches the set off first: the window is still there part way, and gone after.
     beginExit();
     run(700);
@@ -2536,7 +3124,10 @@ int renderStill(int argc, wchar_t** argv)
     std::wstring previous;
     int lines = 0, across = 0;
     bool about = false, framed = false; // framed: with the yellow frame and close button
+    std::wstring caption;
     Unit unit; // the built-in set unless --unit names a file
+    bool snow = false;
+    int hovered = 0;
     for (int i = 6; i < argc; ++i) {
         const std::wstring option = argv[i];
         if (option == L"--boost") settings.brightnessBoost = true;
@@ -2551,6 +3142,14 @@ int renderStill(int argc, wchar_t** argv)
         else if (option == L"--grain") settings.grain = true;
         else if (option == L"--burn-in") settings.burnIn = true;
         else if (option == L"--frame") framed = true;
+        else if (option == L"--hover" && i + 1 < argc)
+            hovered = _wtoi(argv[++i]); // with --frame, the button to name: 1 is close
+        else if (option == L"--snow")
+            snow = true; // as just after the input is changed
+        else if (option == L"--caption" && i + 1 < argc) {
+            caption = argv[++i];
+            std::replace(caption.begin(), caption.end(), L'|', L'\n'); // further lines
+        }
         else if (option == L"--d65") settings.white9300K = false;
         else if (option == L"--off") settings.enabled = false;
         else if (option == L"--input" && i + 1 < argc) {
@@ -2567,6 +3166,7 @@ int renderStill(int argc, wchar_t** argv)
             if (name == L"pal") settings.standard = crt::Standard::Pal;
             else if (name == L"ntsc") settings.standard = crt::Standard::Ntsc;
             else if (name == L"c64") settings.standard = crt::Standard::C64Pal;
+            else if (name == L"native") settings.standard = crt::Standard::Native;
             else return 2;
         }
         else if (option == L"--field" && i + 1 < argc) field = _wtoi(argv[++i]);
@@ -2613,19 +3213,28 @@ int renderStill(int argc, wchar_t** argv)
     renderer.setSourcePixels(input.bgra, input.width, input.height);
 
     View view;
+    view.snow = snow ? 1.0f : 0.0f;
     view.cropSize[0] = float(input.width);
     view.cropSize[1] = float(input.height);
     if (about) {
         const int cardAcross = settings.signalWidth <= 410 ? std::max(settings.signalWidth, 256) : 320;
-        renderer.setCard(drawAboutCard(cardAcross, settings.signalHeight), UINT(cardAcross), UINT(settings.signalHeight));
+        renderer.setCard(drawAboutCard(cardAcross, settings.signalHeight, L"Ctrl+Alt+S"), UINT(cardAcross), UINT(settings.signalHeight));
         view.card = true;
         view.cropSize[0] = float(cardAcross);
         view.cropSize[1] = float(settings.signalHeight);
     }
+    if (unit.tube.fit == crt::Fit::Match && !about)
+        unit.tube.widthMm = unit.tube.heightMm * view.cropSize[0] / view.cropSize[1];
+    keepProportions(view, view.cropSize[0] / view.cropSize[1], unit.tube);
     view.field = field;
     view.power = power;
     view.separateFrames = framed;
     view.buttons = framed ? 1.0f : 0.0f;
+    if (!caption.empty()) {
+        const int wide = settings.signalWidth <= 410 ? std::max(settings.signalWidth, 256) : 320;
+        renderer.setCaption(drawCaption(wide, settings.signalHeight, caption), UINT(wide), UINT(settings.signalHeight));
+        view.caption = true;
+    }
     view.time = double(field) / crt::signalFor(settings.standard).fieldsPerSecond;
     double gpuMs = 0;
     // --after: one field of another picture first, then this one a field later.
@@ -2635,12 +3244,16 @@ int renderStill(int argc, wchar_t** argv)
         View earlier = view;
         earlier.cropSize[0] = float(before.width);
         earlier.cropSize[1] = float(before.height);
-        renderer.drawImage(UINT(width), UINT(height), earlier, unit.tube, settings, gpuMs, true);
+        const Signalled then = signalled(earlier, unit.tube, settings);
+        renderer.drawImage(UINT(width), UINT(height), earlier, then.tube, then.settings, gpuMs, true);
         renderer.setSourcePixels(input.bgra, input.width, input.height);
         view.seconds = 1.0 / crt::signalFor(settings.standard).fieldsPerSecond;
     }
     Image output{UINT(width), UINT(height), {}};
-    output.bgra = renderer.drawImage(output.width, output.height, view, unit.tube, settings, gpuMs,
+    if (view.buttons > 0 && hovered > 0 && hovered <= kFolderButton)
+        nameButton(renderer, view, Button(hovered), int(output.width), view.uiScale);
+    const Signalled as = signalled(view, unit.tube, settings);
+    output.bgra = renderer.drawImage(output.width, output.height, view, as.tube, as.settings, gpuMs,
         !previous.empty());
     saveImage(argv[3], output);
 
@@ -2801,6 +3414,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         app.taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
         trayIcon(NIM_ADD);
         RegisterHotKey(app.hwnd, kHotkeyEdit, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'C');
+        registerLockHotkey(); // after the settings have been read
         app.introUntil = GetTickCount64() + kIntroMs;
         SetTimer(app.hwnd, kHoverTimer, 30, nullptr);
 

@@ -16,9 +16,24 @@ cmake --build build --config Release
 .\build\Release\crt-me.exe
 ```
 
-It starts as a 4:3 window in the middle of the primary monitor. Its controls show for a few seconds at start, and again whenever the cursor comes near an edge.
+It starts as a 4:3 window in the middle of the primary monitor; *Lock picture shape* in the tray keeps it the shape of the TV unit in use, or the source's for the *Default* one, whose single window can be any shape. Its controls show for a few seconds at start, and again whenever the cursor comes near an edge.
 
-The source is reduced to 288 lines (PAL) or 240, so ordinary text is hard to read. That is what the tube would receive. It starts on **composite** input, with the colour smear and crawling dots that brings; pick *Input: RGB* for the cleanest picture.
+A first run uses the *Default* TV unit, with RGB input and the *Native* signal: the source's own resolution, up to 1920 x 1200. For the look of a real set, pick another unit, signal or input, with the buttons or the tray icon. PAL reduces the source to 288 lines and NTSC to 240, so ordinary text is hard to read: that is what the tube would receive. Composite input adds colour smear and crawling dots.
+
+## The buttons
+
+Move the pointer over the picture to show them, and rest it on one to see its name.
+
+| Where | Button | What it does |
+|---|---|---|
+| Top left | Screenshot (camera) | Saves the picture beside `crt-me.exe`, as PNG or JPG |
+| Top left | Screenshot folder | Opens where they are saved |
+| Top right | TV unit (monitor) | The next set |
+| Top right | Source (arrow into a box) | Drag it onto a window or video; a plain click drops the source |
+| Top right | Input (cable) | The next input the set has |
+| Top right | Signal (square wave) | The next signal standard the set takes |
+| Top right | Help (**?**) | Version and shortcuts, shown on the tube |
+| Top right | Close (power) | Switches the set off and quits |
 
 ## Separate source and output
 
@@ -37,15 +52,18 @@ For pixel art, set the line count to match the game (usually 240), then line the
 |---|---|
 | Move | Drag the grip at the top centre |
 | Resize | Drag an edge or corner (the outer 12 px) |
-| Save a screenshot | The tray menu or the camera button at the output's top right; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
+| Save a screenshot | The tray menu or the camera button at the output's top left; the folder button beside it opens where they go; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
 | Fill the screen, and back | Double-click the output. In the single window, double-click its top grip, or anywhere in move / resize mode |
-| Close the program | With separate frames, the power button at the output's top right, shown with the yellow frame; or *Exit* in the tray menu. The set switches off before the window goes; asking twice closes at once |
+| Close the program | The power button at the output's top right, shown when the pointer moves over it; or *Exit* in the tray menu. The set switches off before the window goes; asking twice closes at once |
 | Version and shortcuts | Tray: *About CRT-me*, or the **?** button at the output's top right; shown on the tube, `Esc` or a click closes it |
+| Play with the mouse | `Ctrl+Alt+S` or *Lock* in the tray: no frames or buttons, and every click goes to what is beneath. The same again unlocks |
+| Change the TV unit, input or signal | The buttons above, or *TV unit* and *Signal and input* in the tray menu. Changing input or signal brings a moment of static (emulated) |
+| Wear the set | Drag the window and shake it hard: each shake adds 20% wear (emulated), shown on screen; a shake at 100% brings it back to 0%. It is not saved: closing the program clears it. *Wear from shaking* in the tray repairs it |
 | Pick the source | Drag the source button (arrow into a box, top right) onto a window or video and let go; from the single window this switches to separate frames. A plain click drops the source: the window shows what is behind it again, and lets clicks through |
 | Snap to a window | Hold `Shift` while moving either frame: over a title bar or border it takes the whole window, over the inside its content |
 | Keep controls up and drag from anywhere | `Ctrl+Alt+C` or the tray icon; `Esc` to leave |
 | CRT effect on/off, input, lines, width, white point, separate frames, hide, unlock 4:3, exit | Tray icon |
-| PAL (50 Hz, 288 or 240 lines), NTSC (60 Hz, 240 lines) or Commodore 64 PAL | Tray icon |
+| PAL (50 Hz, 288 or 240 lines), NTSC (60 Hz, 240 lines), Commodore 64 PAL or Native | Tray icon |
 | Colour bleed: off, typical (default), heavy. S-Video, composite and aerial only | Tray: *Effects* |
 | Rolling scan (**emulated, not simulated**), off by default | Tray: *Effects* |
 | Curved faceplate, halation, dark / dim / lit room | Tray icon |
@@ -78,7 +96,7 @@ Runs the same tube on a picture file, without any capture, and writes the GPU ti
 .\build\Release\crt-me.exe --render in.png out.png 1920 1440
 ```
 
-Options: `--standard pal|ntsc|c64`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--boost`, `--no-boost`, `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
+Options: `--standard pal|ntsc|c64|native`, `--unit file.json`, `--snow`, `--frame`, `--hover N`, `--caption text`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--boost`, `--no-boost`, `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
 
 The overlay does not appear in screenshots or screen recordings.
 
@@ -113,6 +131,8 @@ python tools/regress.py
 ```
 
 ## Settings
+
+`lockHotkey`, `Ctrl+Alt+S` by default, locks and unlocks. Use any of `Ctrl`, `Alt`, `Shift` and `Win` with a letter, digit or `F1`-`F24`.
 
 `fullscreenDimPercent`, 100 by default, is how dark the surround goes in full screen once the cursor and frames have gone; 0 leaves it as it was. A separate output has to be selected for this.
 

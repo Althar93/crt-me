@@ -47,7 +47,7 @@ struct Signal {
 
 inline Signal signalFor(Standard standard)
 {
-    if (standard == Standard::Ntsc) {
+    if (standard == Standard::Ntsc || standard == Standard::Native) {
         // fsc = 227.5 x line rate. The field step is that of broadcast timing (262.5 lines
         // a field), a four-field sequence. Consoles each had their own.
         return {3579545.0, 52.6e-6, 60000.0 / 1001.0, 60.0, 754, 0.5, 0.75,

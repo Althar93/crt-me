@@ -18,6 +18,7 @@
 struct View {
     float cropOrigin[2]{}; // region of the source behind the output, in source pixels
     float cropSize[2]{};
+    float kept[2]{1, 1}; // share of that region, about its centre, that is source; the rest is black
     float borderWidth = 0;
     bool testPattern = false; // solid magenta, for the self-test
     bool showControls = false;
@@ -25,6 +26,9 @@ struct View {
     float uiScale = 1;
     bool separateFrames = false; // draws the yellow output frame
     bool card = false;           // shows the card instead of the captured screen
+    bool caption = false;        // lays the caption over it
+    float label[4]{};            // where the hovered button's name goes: left, top, width, height
+    float snow = 0;              // emulated: how much of the signal is lost to static
     bool shadow = false;         // lets the black around the picture clear with distance
     float frameOpacity = 1;      // of that frame
     float buttons = 0;           // opacity of the buttons at the top right
@@ -53,6 +57,10 @@ public:
     crt::PixelGrid pixelGrid(RECT region);
     // A picture of our own that View::card shows in place of the captured screen.
     void setCard(const std::vector<std::uint8_t>& bgra, UINT width, UINT height);
+    // The name shown where View::label says, clear of the tube's own picture.
+    void setLabel(const std::vector<std::uint8_t>& bgra, UINT width, UINT height);
+    // Lettering that View::caption lays over the picture, clear where its alpha is zero.
+    void setCaption(const std::vector<std::uint8_t>& bgra, UINT width, UINT height);
     void draw(const View& view, const crt::Tube& tube, const crt::Settings& settings);
     // Draws off screen and returns BGRA pixels. gpuMs receives the mean GPU time of a frame.
     std::vector<std::uint8_t> drawImage(UINT width, UINT height, const View& view,
@@ -96,6 +104,8 @@ private:
     winrt::com_ptr<ID3D11Texture2D> source_;
     winrt::com_ptr<ID3D11ShaderResourceView> sourceView_;
     winrt::com_ptr<ID3D11ShaderResourceView> cardView_;
+    winrt::com_ptr<ID3D11ShaderResourceView> captionView_;
+    winrt::com_ptr<ID3D11ShaderResourceView> labelView_;
     UINT cardWidth_ = 0, cardHeight_ = 0;
     D3D11_TEXTURE2D_DESC sourceDesc_{};
     Buffer signal_, wire_, decoded_, bled_, lines_, haloEmission_, halo_;

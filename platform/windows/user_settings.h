@@ -6,8 +6,17 @@
 #include "core/tube.h"
 
 // What is remembered from one run to the next, kept as JSON beside the program.
+// The set a first run starts with, and the first in the menu: the one that takes the source's shape.
+inline constexpr const wchar_t* kDefaultUnit = L"default.json";
+
 struct UserState {
-    crt::Settings settings;
+    // A first run starts on the default set, with the signal picking it would choose.
+    crt::Settings settings = [] {
+        crt::Settings s;
+        s.connection = crt::Connection::Rgb;
+        s.standard = crt::Standard::Native;
+        return s;
+    }();
     bool lockAspect = true;
     bool separateFrames = false;
     bool matchPixels = true;
@@ -18,8 +27,13 @@ struct UserState {
     RECT source{};        // the area inside the green frame; empty if not recorded
     int sourceScale = 2;  // its whole multiple of the signal ...
     bool sourceExact = false; // ... unless it was snapped to an exact size
-    std::wstring unit;    // file name in the units folder; empty for the built-in set
+    std::wstring unit = kDefaultUnit; // file name in the units folder; empty for the built-in set
+    std::wstring lockHotkey = L"Ctrl+Alt+S"; // locks out the mouse and unlocks again
 };
+
+// Reads "Ctrl+Alt+S" and the like: any of Ctrl, Alt, Shift and Win, then A-Z, 0-9 or F1-F24.
+// At least one of Ctrl, Alt or Win is needed, or a function key, so that typing cannot set it off.
+bool parseHotkey(const std::wstring& text, UINT& modifiers, UINT& key);
 
 std::string toJson(const UserState& state);
 // Changes only what the text holds, within sensible limits. False if it is not JSON.

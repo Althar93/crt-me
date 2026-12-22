@@ -17,10 +17,12 @@ inline constexpr Chromaticity kWhite9300K = {0.2831, 0.2971};
 
 inline constexpr Chromaticity kSmpteC[3] = {{0.630, 0.340}, {0.310, 0.595}, {0.155, 0.070}};
 enum class Mask { Slot, Grille, Dot };
+enum class Fit { Auto, Keep, Stretch, Match }; // for a source of another shape; match: the screen takes its shape
 enum class Faceplate { Spherical, Cylindrical, Flat }; // cylindrical: curved across, straight down
 
 struct Tube {
     float widthMm = 270.0f, heightMm = 203.0f;
+    Fit fit = Fit::Auto; // auto: a 4:3 set stretches it to fill, any other keeps its shape
     Mask mask = Mask::Slot;
     int damperWires = 0;       // the fine wires whose shadows cross an aperture grille
     float triadPitchMm = 0.6f;
@@ -109,7 +111,9 @@ inline Matrix3 phosphorToSrgb(const Chromaticity (&primary)[3], Chromaticity whi
 }
 
 enum class Connection { Rgb, SVideo, Composite, Rf };
-enum class Standard { Pal, Ntsc, C64Pal }; // C64Pal: PAL colour with the VIC-II's timing
+// C64Pal: PAL colour with the VIC-II's timing. Native: not a broadcast standard, the source's own
+// resolution, with NTSC's timing and colour for everything else.
+enum class Standard { Pal, Ntsc, C64Pal, Native };
 
 struct Settings {
     bool enabled = true;
@@ -117,6 +121,7 @@ struct Settings {
     Standard standard = Standard::Pal;
     int signalWidth = 320, signalHeight = 288; // NTSC has 240 lines
     bool white9300K = true;
+    int wearPercent = 0;          // emulated: built up by shaking the window; not saved
     bool exactMask = false;       // emulated: the mask repeats in whole screen pixels
     bool softEdge = true;         // emulated: the black around the picture fades out onto the desktop
     bool saturation = true;       // green and blue give a little less at high beam current

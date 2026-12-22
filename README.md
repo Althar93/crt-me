@@ -4,7 +4,7 @@ CRT-me is a Windows overlay that redraws whatever is behind it as it would look 
 
 Rather than laying a filter of scanlines over the picture, it follows the signal through the set: encoding (PAL or NTSC), the connection into the TV, the electron beam, the slot mask and phosphors, and the curved glass in front of them. A few effects are emulated instead, and are labelled as such.
 
-> **Made with AI.** CRT-me was built with Claude, Anthropic's AI, under the direction of its author. That includes the code, the design, the testing, the documents and the artwork made for it (the icon and test card). The demo screenshot and the room panorama are other people's work, credited where they appear.
+> **Made with AI.** CRT-me was built with Claude, Anthropic's AI, under the direction of its author. That includes the code, the design, the testing, the documents and the artwork made for it (the icon and test card). The demo and game screenshots and the room panorama are other people's work, credited where they appear.
 
 ## Why
 
@@ -34,26 +34,57 @@ Close up, composite and aerial turn fine black and white stripes into false colo
 
 These are stills from the program's own renderer. On screen the noise and dot patterns also move as they would (the C64's dot pattern stands still). Open a picture at full size: scaling it down can add patterns of its own.
 
+## A game, three connections
+
+*Zyron*, a Commodore 64 shoot-'em-up, as it is and through CRT-me over S-Video, composite and aerial.
+
+![A scene from Zyron without CRT-me, and over S-Video, composite and aerial](docs/images/zyron-compare.jpg)
+
+![Close-up of the same over each connection](docs/images/zyron-detail.jpg)
+
+## Different sets
+
+The same moment of *Sunrush* on four TV units. Each has its own mask, pitch and glass.
+
+![Sunrush on the Default unit, the Commodore 1702 and 1084S monitors and a Sony Trinitron](docs/images/units-detail.jpg)
+
+## Changing channel, and wear
+
+Changing the input or signal brings a moment of static. A set can also be worn: pick *Worn* in the tray, or shake the window hard to build up wear until you close the program. The static and the shaking are emulated.
+
+![Static while the input changes, the picture returning, a worn set over aerial, and a Commodore 1702 over composite](docs/images/features.jpg)
+
+*Zyron* and *Sunrush* are from [wagiminator/C64-Games](https://github.com/wagiminator/C64-Games) (made with a lot of help by Claude, its README says), under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The pictures above that show them are changed versions under the same licence, not this project's MIT licence.
+
 ## What it does
 
 - A movable, resizable overlay, or a separate source frame and output window.
-- PAL, NTSC and Commodore 64 PAL over RGB, S-Video, composite or aerial.
+- PAL, NTSC and Commodore 64 PAL over RGB, S-Video, composite or aerial, or a *Native* signal at the source's own resolution (not a broadcast standard).
 - Scanlines, slot mask, curvature, halation, reflections, colour bleed, phosphor trails, and the faults of a typical or worn set.
-- Profiles of particular sets, as [JSON files you can write](units/README.md).
+- Profiles of particular sets, as [JSON files you can write](units/README.md), including *Default*, a made-up flat one that takes the source's shape, whatever that is; double-clicked with no separate source, it filters the whole screen.
 - Snaps to a window or video, screenshots, and remembered settings.
+- A lock that leaves the mouse to your game, static when changing channel, and wear you can shake into the set.
 
 ## The buttons
 
-Move the mouse over the picture and four buttons fade in at its top right.
+Move the mouse over the picture and buttons fade in at its top corners, in the single window and with separate frames alike. Rest the pointer on one to see its name.
 
-<img src="docs/images/buttons-corner.png" width="340" alt="The four buttons at the top right of the picture">
+<img src="docs/images/buttons-corner.png" alt="The buttons at the top corners of the picture: screenshot and its folder on the left; TV unit; source, input and signal; help and close on the right">
 
 | | Button | What it does |
 |---|---|---|
 | <img src="docs/images/button-screenshot.png" width="32" alt="Camera"> | Screenshot | Saves the picture beside `crt-me.exe`, as PNG or JPG. |
+| <img src="docs/images/button-folder.png" width="32" alt="Folder"> | Screenshot folder | Opens the folder screenshots are saved in. |
+| <img src="docs/images/button-unit.png" width="32" alt="Monitor"> | TV unit | Steps through the built-in set and those in the `units` folder, showing each name on the screen for a moment. |
 | <img src="docs/images/button-source.png" width="32" alt="Arrow into a box"> | Source | Drag it onto a window or video to show that in the picture. A plain click goes back to showing what is behind the window. |
+| <img src="docs/images/button-input.png" width="32" alt="Plug"> | Input | Steps through the inputs the set has (RGB, S-Video, composite, aerial), showing each on the screen for a moment. |
+| <img src="docs/images/button-signal.png" width="32" alt="Square wave"> | Signal | Steps through the signal standards the set takes (PAL, NTSC, C64, Native), showing each on the screen for a moment. |
 | <img src="docs/images/button-help.png" width="32" alt="Question mark"> | Help | Shows the version and controls on the screen itself; Esc or a click closes it. |
 | <img src="docs/images/button-close.png" width="32" alt="Power symbol"> | Close | Switches the set off and quits. |
+
+## Playing with the mouse
+
+Press `Ctrl+Alt+S` to lock: CRT-me stops reacting to the mouse, so nothing pops up and your game keeps the focus. Press it again to unlock. The key can be changed in the settings file.
 
 ## Get it
 
@@ -73,4 +104,6 @@ It has not been compared with a real CRT: the figures for the reference set are 
 - [Reference tube](docs/03-reference-tube.md)
 - [Performance figures](docs/04-performance.md)
 
-The room reflected in the screen is a CC0 panorama from Poly Haven (see [assets/room](assets/room/README.md)).
+## Licence
+
+CRT-me is released under the [MIT licence](LICENSE). The room panorama (CC0, from [Poly Haven](assets/room/README.md)) the Camel Park screenshot (public domain, [details](testcards/camelpark/README.md)) and the *Zyron* and *Sunrush* screenshots and pictures made from them (CC BY-SA 3.0, [details](testcards/zyron/README.md)) are not the author's work.

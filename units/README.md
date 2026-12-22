@@ -4,6 +4,8 @@ Each `.json` file here is one set. They appear under *TV unit* in the tray menu.
 
 Saving the file of the set in use updates the picture within about a second. If the file has a mistake, a notification says what is wrong and the picture stays as it was.
 
+A first run uses `default.json`, the made-up set that takes the source's shape (`"source": "match"`) and resolution (`"signal": "native"`).
+
 The easiest start is to copy `generic-14-slot.json`. Only `name` is required; anything left out keeps the built-in set's value. A misspelt setting is reported, not ignored.
 
 | Setting | Meaning | Range |
@@ -11,6 +13,7 @@ The easiest start is to copy `generic-14-slot.json`. Only `name` is required; an
 | `name` | shown in the menu | text |
 | `notes`, `sources` | for readers; the program ignores them | anything |
 | `screen.widthMm`, `screen.heightMm` | visible picture | 50-1000, 40-800 |
+| `screen.source` | a source of another shape: `keep` it, with black bars, `stretch` it to fill, `match` (the screen takes the source's shape, so `widthMm` only counts until there is one), or `auto` (stretch on 4:3, keep on others) | |
 | `mask.type` | `slot`, `grille` (aperture grille) or `dot` | |
 | `mask.pitchMm` | from one colour to the next of the same colour; for `dot`, between nearest dots of one colour | 0.15-2 |
 | `mask.slotPitchMm` | slot mask: from slot to slot downwards | 0.15-3 |
@@ -28,6 +31,9 @@ The easiest start is to copy `generic-14-slot.json`. Only `name` is required; an
 | `phosphor.reflectance` | how much light the screen scatters back | 0-0.9 |
 | `phosphor.persistence` | light left over to the next field, red, green, blue (emulated; needs *Phosphor trails*) | three numbers, 0-0.95 |
 | `inputs` | any of `rgb`, `svideo`, `composite`, `rf` | |
+| `signals` | any of `pal`, `ntsc`, `c64`, `native`; all of them if left out | |
+| `signal` | `native`: picking the set chooses the *Native* signal, the source's own resolution; leaving puts back the standard in use | |
+| `input` | one of them, switched to when the set is picked; leaving for a set without this puts back what was in use | |
 
 The size of the overlay window is yours to choose: a unit sets the proportions of mask and picture, not how big it is on your screen. A fine mask on a large tube can be finer than your display can show, and then fades to a plain colour.
 

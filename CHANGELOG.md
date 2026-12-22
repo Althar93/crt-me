@@ -2,6 +2,32 @@
 
 CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork.
 
+## 0.4.0 (22 December 2026)
+
+**Buttons**
+
+- Along the top of the picture, coming with the mouse: screenshot and its folder (new) on the left; on the right the TV unit, then source, input and signal, then help and close.
+- New buttons step through the TV units, the set's inputs and its signal standards. Each message says which choice of how many, such as 2/4.
+- Each button is named when the pointer is on it.
+
+**Sets and signals**
+
+- A made-up flat set called *Default* (`units/default.json`) takes the source's shape, so nothing is stretched or barred. It is used on a first run and after a reset. With no separate source, a double-click then filters the whole monitor.
+- A *Native* signal choice: the source's own resolution, up to 1920 x 1200, with NTSC timing. It is not a broadcast standard. Picking *Default* chooses it, and RGB.
+- A unit can list the signals it takes (`signals`) and whether a source of another shape is kept or stretched (`screen.source`). The two Sony units take NTSC only.
+- A locked window otherwise takes the shape of the set in use.
+
+**Using it**
+
+- Lock: `Ctrl+Alt+S` (or the tray menu) leaves the mouse entirely to what you are using, for games played with it. The hotkey is `lockHotkey` in the settings file.
+- Changing the input or signal brings a moment of static, like changing channel (emulated).
+- Shaking the window hard wears the set (emulated), a fifth at a time, with the level shown on screen. A shake at 100% brings it back to 0%, as does the tray. Closing the program clears it.
+- The fades and the switch-off are 1.5 times faster.
+
+**Project**
+
+- Released under the MIT licence.
+
 ## 0.3.0 (22 December 2026)
 
 - The damper wire's shadow on aperture grille sets is much fainter; it looked like a black line. Its strength is assumed.

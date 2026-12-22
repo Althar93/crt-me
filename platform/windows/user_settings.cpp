@@ -19,7 +19,7 @@ void visit(UserState& s, Flag flag, Number number, Rect rect)
 {
     crt::Settings& t = s.settings;
     flag(L"crtEffect", t.enabled);
-    number(L"standard", t.standard, 0, 2);     // PAL, NTSC, C64
+    number(L"standard", t.standard, 0, 3);     // PAL, NTSC, C64, native
     number(L"input", t.connection, 0, 3);      // RGB, S-Video, composite, aerial
     number(L"linesPerField", t.signalHeight, 16, 1280);
     number(L"pixelsAcross", t.signalWidth, 64, 1280);
@@ -55,6 +55,38 @@ void visit(UserState& s, Flag flag, Number number, Rect rect)
 
 } // namespace
 
+bool parseHotkey(const std::wstring& text, UINT& modifiers, UINT& key)
+{
+    modifiers = 0;
+    key = 0;
+    for (size_t from = 0; from <= text.size();) {
+        const size_t to = std::min(text.find(L'+', from), text.size());
+        std::wstring part = text.substr(from, to - from);
+        for (wchar_t& c : part)
+            c = (c >= L'a' && c <= L'z') ? wchar_t(c - 32) : c;
+        const bool last = to == text.size();
+        from = to + 1;
+        if (!last) {
+            if (part == L"CTRL") modifiers |= MOD_CONTROL;
+            else if (part == L"ALT") modifiers |= MOD_ALT;
+            else if (part == L"SHIFT") modifiers |= MOD_SHIFT;
+            else if (part == L"WIN") modifiers |= MOD_WIN;
+            else return false;
+        } else if (part.size() == 1 && ((part[0] >= L'A' && part[0] <= L'Z') || (part[0] >= L'0' && part[0] <= L'9'))) {
+            key = part[0];
+        } else if (part.size() >= 2 && part.size() <= 3 && part[0] == L'F'
+            && part.find_first_not_of(L"0123456789", 1) == std::wstring::npos) {
+            const int number = std::stoi(part.substr(1));
+            if (number < 1 || number > 24)
+                return false;
+            key = VK_F1 + number - 1;
+        } else {
+            return false;
+        }
+    }
+    return key >= VK_F1 || (key && (modifiers & (MOD_CONTROL | MOD_ALT | MOD_WIN)));
+}
+
 std::string toJson(const UserState& state)
 {
     UserState s = state;
@@ -71,6 +103,7 @@ std::string toJson(const UserState& state)
         });
     // A file name can hold neither a quote nor a backslash, so it needs no escaping.
     add(L"unit", L"\"" + s.unit + L"\"");
+    add(L"lockHotkey", L"\"" + s.lockHotkey + L"\""); // only ever one that parsed
     return winrt::to_string(text + L"\n}\n");
 }
 
@@ -88,6 +121,12 @@ bool fromJson(const std::string& text, UserState& state)
         // Only a plain file name: the setting must not reach outside the units folder.
         if (name.find_first_of(L"\\/:") == std::wstring::npos)
             state.unit = name;
+    }
+    if (auto found = find(L"lockHotkey", JsonValueType::String)) {
+        const std::wstring wanted{found.GetString()};
+        UINT modifiers = 0, key = 0;
+        if (parseHotkey(wanted, modifiers, key))
+            state.lockHotkey = wanted;
     }
     visit(state,
         [&](const wchar_t* name, bool& value) {

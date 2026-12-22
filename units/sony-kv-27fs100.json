@@ -26,6 +26,7 @@
     "transmission": 0.5,
     "viewingDistanceMm": 1600
   },
+  "signals": ["ntsc"],
   "inputs": [
     "svideo",
     "composite",

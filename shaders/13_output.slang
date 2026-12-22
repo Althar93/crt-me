@@ -27,8 +27,8 @@ float4 screenPixel(float4 position)
     if (ui.x > 0.5 && controls(position.xy, control))
         return float4(control, 1);
 
-    float2 edge = min(position.xy, target.xy - position.xy);
-    if (min(edge.x, edge.y) < target.z)
+    float2 inset = min(position.xy, target.xy - position.xy);
+    if (min(inset.x, inset.y) < target.z)
         return float4(1.0, 0.6, 0.0, 1);
     if (ui.w > 0.5)
     {
@@ -59,13 +59,15 @@ float4 screenPixel(float4 position)
 
     // CRT off: show the source region, scaled to the window.
     float2 at = crop.xy + position.xy / target.xy * crop.zw;
-    if (any(at < 0.0) || any(at >= sizes.xy))
+    if (any(at < 0.0) || any(at >= sizes.xy) || any(abs(at - crop.xy - 0.5 * crop.zw) > 0.5 * crop.zw * edge.zw))
         return float4(0, 0, 0, 1);
     return float4(source.SampleLevel(linearClamp, at / sizes.xy, 0).rgb, 1);
 }
 
-// The buttons at the top right, coming and going with the mouse: from the right, close,
-// help, source, which is dragged onto what is to be shown, and screenshot. Each is on a dark disc, p being in units from its centre.
+// The buttons along the top, coming and going with the mouse: from the right, close and help;
+// the next signal, the next input and source, which is dragged onto what is to be shown; and the
+// next TV unit. From the left, screenshot and the folder they are saved in. Each is on a dark
+// disc, p being in units from its centre.
 float powerSymbol(float2 p, float scale)
 {
     float ring = saturate((1.2 - abs(length(p) - 6.5)) * scale + 0.5);
@@ -107,19 +109,85 @@ float cameraSymbol(float2 p, float scale)
     return saturate((1.1 - min(body, min(hump, lens))) * scale + 0.5);
 }
 
+// A screen on a stand.
+float monitorSymbol(float2 p, float scale)
+{
+    float2 d = abs(p - float2(0.0, -1.5)) - float2(8.0, 5.5);
+    float frame = saturate((1.1 - abs(max(d.x, d.y))) * scale + 0.5);
+    float neck = saturate((1.1 - abs(p.x)) * scale + 0.5) * saturate((p.y - 4.0) * scale + 0.5)
+        * saturate((8.0 - p.y) * scale + 0.5);
+    float foot = saturate((1.1 - abs(p.y - 8.0)) * scale + 0.5) * saturate((5.0 - abs(p.x)) * scale + 0.5);
+    return max(frame, max(neck, foot));
+}
+
+// A phono plug on its lead: pin, body and cable.
+float plugBox(float2 p, float2 centre, float2 halves, float scale)
+{
+    float2 d = abs(p - centre) - halves;
+    return saturate(-max(d.x, d.y) * scale + 0.5);
+}
+
+float cableSymbol(float2 p, float scale)
+{
+    float pin = plugBox(p, float2(0.0, -7.0), float2(1.3, 2.5), scale);
+    float body = plugBox(p, float2(0.0, -1.0), float2(4.5, 3.6), scale);
+    float grip = plugBox(p, float2(0.0, 3.8), float2(2.6, 1.4), scale);
+    // The lead leaves downwards and turns away to the left.
+    float down = plugBox(p, float2(0.0, 6.0), float2(1.0, 1.6), scale);
+    float bend = saturate((1.0 - abs(length(p - float2(-3.0, 7.0)) - 3.0)) * scale + 0.5);
+    if (p.y < 7.0 || p.x > 0.5)
+        bend = 0.0;
+    return max(max(pin, body), max(grip, max(down, bend)));
+}
+
+// A square wave, for the signal.
+float waveSymbol(float2 p, float scale)
+{
+    float low = plugBox(p, float2(-6.5, 4.0), float2(2.5, 1.0), scale);
+    float rise = plugBox(p, float2(-4.0, 0.0), float2(1.0, 5.0), scale);
+    float high = plugBox(p, float2(0.0, -4.0), float2(5.0, 1.0), scale);
+    float fall = plugBox(p, float2(4.0, 0.0), float2(1.0, 5.0), scale);
+    float after = plugBox(p, float2(6.5, 4.0), float2(2.5, 1.0), scale);
+    return max(max(low, rise), max(high, max(fall, after)));
+}
+
+// A folder: the outline of its body with the tab standing on the left.
+float folderSymbol(float2 p, float scale)
+{
+    float body = plugBox(p, float2(0.0, 1.5), float2(8.0, 5.5), scale);
+    float hollow = plugBox(p, float2(0.0, 2.25), float2(6.2, 3.0), scale);
+    float tab = plugBox(p, float2(-4.5, -5.0), float2(3.5, 1.5), scale);
+    return max(body * (1.0 - hollow), tab);
+}
+
 float4 cornerButtons(float2 position, float4 pixel)
 {
     float scale = ui.z;
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 8; ++i)
     {
-        float2 p = (position - float2(target.x - (28.0 + 34.0 * i) * scale, 28.0 * scale)) / scale;
+        // Six count in from the right; the camera and its folder count in from the left.
+        // The groups on the right stand a little apart.
+        float gap = i == 5 ? 24.0 : i >= 2 ? 12.0 : 0.0;
+        float across = i < 6 ? target.x - (28.0 + 34.0 * i + gap) * scale : (28.0 + 34.0 * (i - 6)) * scale;
+        float2 p = (position - float2(across, 28.0 * scale)) / scale;
         float disc = saturate((14.0 - length(p)) * scale + 0.5);
         if (disc <= 0.0)
             continue;
         float mark = i == 0 ? powerSymbol(p, scale) : i == 1 ? helpSymbol(p, scale)
-            : i == 2 ? sourceSymbol(p, scale) : cameraSymbol(p, scale);
+            : i == 2 ? waveSymbol(p, scale) : i == 3 ? cableSymbol(p, scale)
+            : i == 4 ? sourceSymbol(p, scale) : i == 5 ? monitorSymbol(p, scale)
+            : i == 6 ? cameraSymbol(p, scale) : folderSymbol(p, scale);
         float3 colour = lerp(float3(0.06, 0.06, 0.06), float3(1.0, 0.9, 0.0), mark);
         pixel = lerp(pixel, float4(colour, 1.0), disc * edge.y);
+    }
+    // The name of the button under the pointer, its dots kept square and sharp.
+    float2 at = position - label.xy;
+    if (label.z > 0.0 && all(at >= 0.0) && all(at < label.zw))
+    {
+        uint w, h;
+        labelText.GetDimensions(w, h);
+        float3 colour = labelText.Load(int3(at / label.zw * float2(w, h), 0)).rgb;
+        pixel = lerp(pixel, float4(colour, 1.0), edge.y);
     }
     return pixel;
 }
@@ -129,8 +197,8 @@ float4 cornerButtons(float2 position, float4 pixel)
 float4 tubeMain(float4 position : SV_Position) : SV_Target
 {
     float4 pixel = screenPixel(position);
-    float2 edge = min(position.xy, target.xy - position.xy);
-    if (bands.z > 0.5 && min(edge.x, edge.y) < 2.0 * ui.z && target.w < 0.5)
+    float2 inset = min(position.xy, target.xy - position.xy);
+    if (bands.z > 0.5 && min(inset.x, inset.y) < 2.0 * ui.z && target.w < 0.5)
         pixel = lerp(pixel, float4(1.0, 0.9, 0.0, 1.0), bands.w);
     if (edge.y > 0.0 && target.w < 0.5)
         pixel = cornerButtons(position.xy, pixel);

@@ -67,6 +67,7 @@ struct FrameParams {
     float edge[4];
     float phosphor[4];
     float wear[4];
+    float label[4];
 };
 
 // Halation is computed on a coarse grid over the picture: it is wide and soft.
@@ -263,7 +264,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
     const UINT lineSamples = encoded ? signal.samplesPerLine : settings.signalWidth;
     const float lineScale = float(settings.signalHeight) / 240.0f;
     const crt::Rf rf;
-    const crt::Defects faults = crt::defectsFor(settings.condition);
+    const crt::Defects faults = crt::withWear(crt::defectsFor(settings.condition), settings.wearPercent / 100.0f);
     const crt::PowerState& power = view.power;
     // The supply answers over some tens of milliseconds; trails fade once per field.
     const float smoothing = float(1.0 - std::exp(-view.seconds / 0.06));
@@ -308,7 +309,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {power.width, power.height, power.brightness, power.degauss},
         {power.line, power.lineHalfWidth, power.dot, float(std::fmod(view.time, 1000.0) * signal.mainsHz / 50.0)},
         {smoothing, settings.overscan ? crt::kOverscan : 0.0f,
-            float(signal.soundBeatHz / signal.subcarrierHz), 0},
+            float(signal.soundBeatHz / signal.subcarrierHz), view.snow},
         {settings.trails ? std::pow(tube.persistence[0], fields) : 0.0f,
             settings.trails ? std::pow(tube.persistence[1], fields) : 0.0f,
             settings.trails ? std::pow(tube.persistence[2], fields) : 0.0f, 0},
@@ -317,14 +318,15 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {},
         {float(tube.mask), float(tube.faceplate), float(tube.damperWires), settings.exactMask ? 1.0f : 0.0f},
         // Only a window can be seen through; a saved picture is black to its edges.
-        {view.shadow && settings.softEdge ? shadowWidthMm(tube) : 0.0f, view.buttons, 0, 0},
+        {view.shadow && settings.softEdge ? shadowWidthMm(tube) : 0.0f, view.buttons, view.kept[0], view.kept[1]},
         // Strengths are assumed: none of these has a measured figure for a particular set.
         {settings.saturation ? 0.06f : 0.0f, settings.saturation ? 0.12f : 0.0f,
             settings.scatter ? 0.02f : 0.0f, settings.grain ? 0.07f : 0.0f},
         // Doming: how far the colour strays. Burn-in: light lost after long use. The tail: the
         // level it starts from, and what is left of it after this frame.
         {settings.doming ? 0.3f : 0.0f, settings.burnIn ? 0.3f : 0.0f,
-            settings.faintTail ? 0.0015f : 0.0f, float(std::exp(-view.seconds / 0.4))}};
+            settings.faintTail ? 0.0015f : 0.0f, float(std::exp(-view.seconds / 0.4))},
+        {view.label[0], view.label[1], view.label[2], view.label[3]}};
     const crt::Bleed& bleed = crt::kBleed[settings.bleed];
     if (settings.bleed) {
         // A Gaussian is 3 dB down at a sigma of 0.1325 / bandwidth.
@@ -346,6 +348,10 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
     ID3D11SamplerState* samplers[]{sampler_.get()};
     context_->PSSetSamplers(0, 1, samplers);
 
+    ID3D11ShaderResourceView* lettering[]{view.caption && !card ? captionView_.get() : nullptr};
+    context_->PSSetShaderResources(6, 1, lettering);
+    ID3D11ShaderResourceView* named[]{view.label[2] > 0 ? labelView_.get() : nullptr};
+    context_->PSSetShaderResources(7, 1, named);
     ID3D11ShaderResourceView* last = picture;
     ID3D11ShaderResourceView* halo = nullptr;
     ID3D11ShaderResourceView* current = nullptr;
@@ -488,6 +494,28 @@ void Renderer::setCard(const std::vector<std::uint8_t>& bgra, UINT width, UINT h
     check_hresult(device_->CreateShaderResourceView(texture.get(), nullptr, cardView_.put()));
     cardWidth_ = width;
     cardHeight_ = height;
+}
+
+void Renderer::setCaption(const std::vector<std::uint8_t>& bgra, UINT width, UINT height)
+{
+    D3D11_TEXTURE2D_DESC desc{width, height, 1, 1, DXGI_FORMAT_B8G8R8A8_UNORM, {1, 0},
+        D3D11_USAGE_IMMUTABLE, D3D11_BIND_SHADER_RESOURCE, 0, 0};
+    D3D11_SUBRESOURCE_DATA data{bgra.data(), width * 4, 0};
+    winrt::com_ptr<ID3D11Texture2D> texture;
+    check_hresult(device_->CreateTexture2D(&desc, &data, texture.put()));
+    captionView_ = nullptr;
+    check_hresult(device_->CreateShaderResourceView(texture.get(), nullptr, captionView_.put()));
+}
+
+void Renderer::setLabel(const std::vector<std::uint8_t>& bgra, UINT width, UINT height)
+{
+    D3D11_TEXTURE2D_DESC desc{width, height, 1, 1, DXGI_FORMAT_B8G8R8A8_UNORM, {1, 0},
+        D3D11_USAGE_IMMUTABLE, D3D11_BIND_SHADER_RESOURCE, 0, 0};
+    D3D11_SUBRESOURCE_DATA data{bgra.data(), width * 4, 0};
+    winrt::com_ptr<ID3D11Texture2D> texture;
+    check_hresult(device_->CreateTexture2D(&desc, &data, texture.put()));
+    labelView_ = nullptr;
+    check_hresult(device_->CreateShaderResourceView(texture.get(), nullptr, labelView_.put()));
 }
 
 void Renderer::draw(const View& view, const crt::Tube& tube, const crt::Settings& settings)
