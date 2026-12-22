@@ -1,0 +1,112 @@
+# Using and building CRT-me
+
+## Build and run (Windows)
+
+Needs Visual Studio 2026 with C++, CMake and the Vulkan SDK (for `slangc`).
+
+```powershell
+cmake -S . -B build -G "Visual Studio 18 2026" -A x64
+```
+
+```powershell
+cmake --build build --config Release
+```
+
+```powershell
+.\build\Release\crt-me.exe
+```
+
+It starts as a 4:3 window in the middle of the primary monitor. Its controls show for a few seconds at start, and again whenever the cursor comes near an edge.
+
+The source is reduced to 288 lines (PAL) or 240, so ordinary text is hard to read. That is what the tube would receive. It starts on **composite** input, with the colour smear and crawling dots that brings; pick *Input: RGB* for the cleanest picture.
+
+## Separate source and output
+
+Tray: *Frame and snapping*, then *Separate source (green) and output (yellow)*. The output then has a taskbar button and other windows can cover it. Click it to select it: everything around it is darkened by 75%, while the program you were using keeps the keyboard. Esc, a click outside both frames, or switching program ends the selection. If the green frame was Shift-snapped to an application, clicking the output, its taskbar button or the tray hands the keyboard to that application (this is not remembered after a restart). The two frames are half see-through, solid with the pointer at them, and hidden while the output is selected.
+
+- The **green frame** marks what is fed to the tube. Drag its border to move it and a corner to resize it. It snaps to whole multiples of the signal size (320x288, 640x576, ...). Clicks inside it pass through.
+- The **yellow window** shows the result, and can be any size, anywhere.
+
+Snapping gives a frame the exact size of its target. In a browser or app, holding `Shift` over a video or picture takes that element, not the whole window, where the program reports its contents to Windows accessibility. A target that is not 4:3 is stretched into the 4:3 picture.
+
+If the snapped area holds enlarged pixels (an emulator at 2x, 3x and so on, without smoothing), the signal is set to the original size and a notification says what was found. Smoothed or compressed video cannot be measured this way, so your own setting stays. Turn this off with *Match enlarged pixels when snapping* in the tray.
+
+For pixel art, set the line count to match the game (usually 240), then line the green frame up with its picture at a whole-number scale.
+
+| Action | How |
+|---|---|
+| Move | Drag the grip at the top centre |
+| Resize | Drag an edge or corner (the outer 12 px) |
+| Save a screenshot | `Ctrl+Alt+S` or the tray menu; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
+| Snap to a window | Hold `Shift` while moving either frame: over a title bar or border it takes the whole window, over the inside its content |
+| Keep controls up and drag from anywhere | `Ctrl+Alt+C` or the tray icon; `Esc` to leave |
+| CRT effect on/off, input, lines, width, white point, separate frames, hide, unlock 4:3, exit | Tray icon |
+| PAL (50 Hz, 288 or 240 lines), NTSC (60 Hz, 240 lines) or Commodore 64 PAL | Tray icon |
+| Colour bleed: off, typical (default), heavy. S-Video, composite and aerial only | Tray: *Effects* |
+| Rolling scan (**emulated, not simulated**), off by default | Tray: *Effects* |
+| Curved faceplate, halation, dark / dim / lit room | Tray icon |
+| Faultless / typical / worn set, overscan, trails, degauss, TV power | Tray icon |
+
+A **typical** set (the default) has slight convergence error and corner blur, swells a little and dims on bright pictures. A **worn** one has more of all of these, plus tilt, hum and line jitter. The set warms up when the program starts, and *TV power* switches it off and on. *Phosphor trails* is emulated: real phosphors have faded before the next field.
+
+With the curved faceplate on, what you see is bent inward toward the edges, but clicks are not: near the edges the pointer can miss what it appears to be over. Turn curvature off when you need to click accurately.
+
+**Brightness:** a real mask blocks most of the light, so the physical picture comes out at about 16% of your display's peak (linear). *Brightness boost (emulated)*, on by default, brings it close to the source's brightness: it drives the picture harder and lets the mask fade toward white, which is not what a tube does. Turn it off in *Effects* for the physical picture.
+
+## Still images
+
+Runs the same tube on a picture file, without any capture, and writes the GPU time to `out.png.txt`:
+
+```powershell
+.\build\Release\crt-me.exe --render in.png out.png 1920 1440
+```
+
+Options: `--standard pal|ntsc|c64`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--boost`, `--no-boost`, `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
+
+The overlay does not appear in screenshots or screen recordings.
+
+`crt-me.exe --selftest report.txt` checks capture, self-exclusion, click-through, moving and resizing, the source frame and Shift-snapping. It flashes magenta, takes over the mouse for a few seconds (leave it and the keyboard alone) and saves no screen content.
+
+## C64 test card
+
+`testcards/c64-pal.png` holds the 16 VIC-II colours, brightness-ordered bars, one-pixel stripes, checkerboards and text, with the border. Colours follow [Pepto's VIC-II model](https://www.pepto.de/projects/colorvic/). Regenerate it with `python tools/make_c64_card.py`.
+
+Show it full size in an image viewer, Shift-snap the green frame onto it, and choose *Commodore 64, PAL* (which sets 288 lines and 410 pixels across). S-Video corresponds to a monitor with separate luma and chroma inputs; composite to the single-cable connection.
+
+The *Commodore 64* option uses the machine's own timing: 283.5 colour cycles per line and about 50.12 Hz, so its dot pattern stands still instead of crawling. Still approximated: the chip's colour waveform is treated as an ideal PAL encoder's, and quirks that differ between chip revisions and boards are not modelled.
+
+## Regression test
+
+Fetch the game screenshots once (NES, SNES, Mega Drive, PlayStation). They show commercial games, so git ignores them.
+
+```powershell
+python tools/fetch_testcards.py
+```
+
+Before a change, store how the pictures look now:
+
+```powershell
+python tools/regress.py --update
+```
+
+After it, compare. Any difference is listed:
+
+```powershell
+python tools/regress.py
+```
+
+## Settings
+
+Tray choices and window positions are saved in `crt-me.settings.json` beside `crt-me.exe` and restored at the next start. Delete the file to go back to the defaults.
+
+## Benchmark
+
+With no other copy running:
+
+```powershell
+.\build\Release\crt-me.exe --bench bench.txt
+```
+
+It takes about a minute and reports the delay from screen to overlay by stage, CPU use, memory and GPU time per frame. A small grey patch changes behind the overlay while it runs.
+
+The reflected room is a CC0 panorama from Poly Haven (see [assets/room](../assets/room/README.md)).
