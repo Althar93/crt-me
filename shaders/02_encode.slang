@@ -1,0 +1,56 @@
+// The cable, sending end: PAL or NTSC luma and colour combined into the waveform a source sends.
+// Skipped on RGB input.
+
+// ---- PAL and NTSC: build the waveform a source sends, then decode it as a set does. ----
+// connection: 1 S-Video (luma and chroma on separate wires), 2 composite, 3 RF.
+
+// Windowed-sinc low-pass tap.
+float lowPass(int n, float cutoff, int reach)
+{
+    float x = 6.2831853 * cutoff * n;
+    float sinc = n == 0 ? 1.0 : sin(x) / x;
+    return 2.0 * cutoff * sinc * (0.5 + 0.5 * cos(3.14159265 * n / (reach + 1.0)));
+}
+
+// Subcarrier angle. Only the fraction of a cycle matters.
+float subcarrier(int sampleIndex, int line)
+{
+    return 6.2831853 * frac((sampleIndex + 0.5) * carrier.x + line * standard.x + carrier.y);
+}
+
+// PAL inverts the V component's phase on alternate lines. NTSC does not.
+float vSwitch(int line)
+{
+    return standard.y > 0.5 && (line & 1) != 0 ? -1.0 : 1.0;
+}
+
+// Target: samples per line x signal lines. Output: luma in r, modulated chroma in g.
+[shader("fragment")]
+float4 encodeMain(float4 position : SV_Position) : SV_Target
+{
+    int x = int(position.x);
+    int line = int(position.y);
+    float toPixel = sizes.z / target.x; // target.x is samples per line in this pass
+    bool pal = standard.y > 0.5;
+    float2 axis = pal ? float2(0.0, 1.0) : float2(0.544639, 0.838671); // sin, cos of 33 degrees
+    int reach = pal ? 13 : 24;          // NTSC's narrow filters need more taps
+    float3 sum = 0, total = 0;
+    [loop] for (int n = -reach; n <= reach; ++n)
+    {
+        int column = int(floor((x + n + 0.5) * toPixel));
+        float3 rgb = column >= 0 && column < int(sizes.z) ? source.Load(int3(column, line, 0)).rgb : float3(0.0);
+        float y = dot(rgb, float3(0.299, 0.587, 0.114));
+        float2 uv = float2(0.492 * (rgb.b - y), 0.877 * (rgb.r - y));
+        // PAL carries U and V as they are; NTSC turns them into I and Q.
+        float2 pair = pal ? uv : float2(-uv.x * axis.x + uv.y * axis.y, uv.x * axis.y + uv.y * axis.x);
+        float3 weight = float3(abs(n) <= 8 ? lowPass(n, bands.x, 8) : 0.0,
+                               lowPass(n, standard.z, reach), lowPass(n, standard.w, reach));
+        sum += weight * float3(y, pair);
+        total += weight;
+    }
+    float3 yuv = sum / total;
+    if (!pal) // back to U and V for modulation
+        yuv.yz = float2(-yuv.y * axis.x + yuv.z * axis.y, yuv.y * axis.y + yuv.z * axis.x);
+    float angle = subcarrier(x, line);
+    return float4(yuv.x, yuv.y * sin(angle) + vSwitch(line) * yuv.z * cos(angle), 0, 1);
+}

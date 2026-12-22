@@ -1,0 +1,95 @@
+#pragma once
+#include <windows.h>
+#include <d3d11.h>
+#include <dxgi1_3.h>
+#include <dcomp.h>
+#include <winrt/base.h>
+
+#include <cstdint>
+#include <vector>
+
+#include "core/pixel_grid.h"
+#include "core/tube.h"
+
+// What to draw, in the window's terms. The renderer adds the tube's parameters.
+struct View {
+    float cropOrigin[2]{}; // region of the source behind the output, in source pixels
+    float cropSize[2]{};
+    float borderWidth = 0;
+    bool testPattern = false; // solid magenta, for the self-test
+    bool showControls = false;
+    int activeZone = 0;
+    float uiScale = 1;
+    bool separateFrames = false; // draws the yellow output frame
+    double seconds = 1.0; // since the previous draw, for the supply and trails
+    double time = 0;      // running clock, for hum and degauss
+    crt::PowerState power;
+    long long field = 0; // counts signal fields, for the moving parts of the signal
+};
+
+class Renderer {
+public:
+    void initDevice();
+    void attachWindow(HWND hwnd);
+    void resize(UINT width, UINT height);
+    // Keeps a copy of the newest source frame, so the window can move over a still screen.
+    void setSource(ID3D11Texture2D* frame);
+    void setSourcePixels(const std::vector<std::uint8_t>& bgra, UINT width, UINT height);
+    // Draws to the window.
+    // Whether the screen can take another frame. A true result must be followed by draw().
+    bool readyForFrame();
+    // Looks for enlarged pixels in a region of the latest source picture.
+    crt::PixelGrid pixelGrid(RECT region);
+    void draw(const View& view, const crt::Tube& tube, const crt::Settings& settings);
+    // Draws off screen and returns BGRA pixels. gpuMs receives the mean GPU time of a frame.
+    std::vector<std::uint8_t> drawImage(UINT width, UINT height, const View& view,
+        const crt::Tube& tube, const crt::Settings& settings, double& gpuMs, bool once = false);
+    // Fraction of pure magenta pixels in a region of the source copy. Used by the self-test.
+    double magentaFraction(RECT region);
+
+    ID3D11Device* device() const { return device_.get(); }
+    float sourceWidth() const { return float(sourceDesc_.Width); }
+    float sourceHeight() const { return float(sourceDesc_.Height); }
+    double halationTotal() const { return halationTotal_; }
+    double halationTruncated() const { return halationTruncated_; }
+
+private:
+    struct Buffer {
+        winrt::com_ptr<ID3D11Texture2D> texture;
+        winrt::com_ptr<ID3D11ShaderResourceView> view;
+        winrt::com_ptr<ID3D11RenderTargetView> target;
+        UINT width = 0, height = 0;
+    };
+
+    void ensure(Buffer& buffer, UINT width, UINT height);
+    void pass(ID3D11PixelShader* shader, ID3D11ShaderResourceView* input,
+        ID3D11RenderTargetView* output, UINT width, UINT height,
+        ID3D11ShaderResourceView* second = nullptr, ID3D11ShaderResourceView* third = nullptr);
+    void prepareGlass(const crt::Tube& tube);
+    void render(ID3D11RenderTargetView* output, UINT width, UINT height, const View& view,
+        const crt::Tube& tube, const crt::Settings& settings);
+
+    winrt::com_ptr<ID3D11Device> device_;
+    winrt::com_ptr<ID3D11DeviceContext> context_;
+    winrt::com_ptr<IDXGISwapChain1> swapChain_;
+    HANDLE frameSlot_ = nullptr; // signalled when a frame may be queued
+    winrt::com_ptr<IDCompositionDevice> composition_;
+    winrt::com_ptr<IDCompositionTarget> target_;
+    winrt::com_ptr<IDCompositionVisual> visual_;
+    winrt::com_ptr<ID3D11RenderTargetView> renderTarget_;
+    winrt::com_ptr<ID3D11VertexShader> vertexShader_;
+    winrt::com_ptr<ID3D11PixelShader> signalShader_, linesShader_, tubeShader_;
+    winrt::com_ptr<ID3D11Buffer> constants_;
+    winrt::com_ptr<ID3D11Texture2D> source_;
+    winrt::com_ptr<ID3D11ShaderResourceView> sourceView_;
+    D3D11_TEXTURE2D_DESC sourceDesc_{};
+    Buffer signal_, wire_, decoded_, lines_, haloEmission_, halo_;
+    winrt::com_ptr<ID3D11PixelShader> encodeShader_, decodeShader_, supplyShader_, trailShader_;
+    Buffer load_[2], trail_[2];
+    int loadIndex_ = 0, trailIndex_ = 0;
+    winrt::com_ptr<ID3D11PixelShader> haloEmissionShader_, haloShader_;
+    winrt::com_ptr<ID3D11SamplerState> sampler_;
+    winrt::com_ptr<ID3D11ShaderResourceView> kernelView_;
+    double halationTotal_ = 0, halationTruncated_ = 0;
+    UINT width_ = 0, height_ = 0;
+};

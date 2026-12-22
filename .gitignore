@@ -1,0 +1,5 @@
+# Build output
+/build/
+
+# Per-machine settings
+.claude/settings.local.json

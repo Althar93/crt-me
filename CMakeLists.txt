@@ -1,0 +1,51 @@
+cmake_minimum_required(VERSION 3.28)
+project(crt-me LANGUAGES CXX)
+
+if(NOT WIN32)
+  message(FATAL_ERROR "Only the Windows backend exists so far.")
+endif()
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+find_program(SLANGC slangc HINTS "$ENV{VULKAN_SDK}/Bin" REQUIRED)
+
+add_executable(crt-me WIN32
+  platform/windows/main.cpp
+  platform/windows/capture.cpp
+  platform/windows/image_io.cpp
+  platform/windows/source_frame.cpp
+  platform/windows/window_snap.cpp
+  gpu/d3d11/renderer.cpp)
+
+target_include_directories(crt-me PRIVATE .)
+target_compile_definitions(crt-me PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_compile_options(crt-me PRIVATE /W4 /permissive- /utf-8)
+target_link_libraries(crt-me PRIVATE d3d11 dxgi dcomp windowsapp windowscodecs ole32 oleaut32 dwmapi user32 shell32)
+
+set(SHADER_SRC "${CMAKE_SOURCE_DIR}/shaders/crt.slang")
+# Every part is included by crt.slang, so a change to any of them rebuilds all entry points.
+file(GLOB SHADER_PARTS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/shaders/*.slang")
+set(SHADER_OUT "")
+foreach(pair "vsMain:vs_5_0" "signalMain:ps_5_0" "linesMain:ps_5_0" "tubeMain:ps_5_0"
+    "haloEmissionMain:ps_5_0" "haloMain:ps_5_0"
+    "encodeMain:ps_5_0" "decodeMain:ps_5_0"
+    "supplyMain:ps_5_0" "trailMain:ps_5_0")
+  string(REPLACE ":" ";" parts ${pair})
+  list(GET parts 0 entry)
+  list(GET parts 1 profile)
+  set(out "${CMAKE_BINARY_DIR}/shaders/${entry}.cso")
+  add_custom_command(
+    OUTPUT ${out}
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/shaders"
+    COMMAND ${SLANGC} ${SHADER_SRC} -target dxbc -profile ${profile} -entry ${entry} -o ${out}
+    DEPENDS ${SHADER_PARTS}
+    VERBATIM)
+  list(APPEND SHADER_OUT ${out})
+endforeach()
+add_custom_target(shaders DEPENDS ${SHADER_OUT})
+add_dependencies(crt-me shaders)
+
+add_custom_command(TARGET crt-me POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_BINARY_DIR}/shaders" "$<TARGET_FILE_DIR:crt-me>/shaders"
+  VERBATIM)

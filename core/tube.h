@@ -1,0 +1,109 @@
+// The simulated tube. No OS or GPU code here.
+// Values are assumptions for a generic 14" slot-mask TV (docs/03-reference-tube.md).
+#pragma once
+#include <algorithm>
+#include <array>
+
+#include "core/defects.h"
+
+namespace crt {
+
+struct Tube {
+    float widthMm = 270.0f, heightMm = 203.0f;
+    float triadPitchMm = 0.6f;
+    float slotPitchMm = 0.7f;
+    float stripeFill = 0.70f; // lit part of each colour stripe's third of a triad
+    float slotFill = 0.85f;   // lit part of each slot period
+
+    // Spot widths (Gaussian sigma). Vertical in scanlines of a 240-line picture, growing
+    // with beam current; the renderer rescales them for other line counts.
+    float spotDark = 0.20f;
+    float spotBright = 0.30f;
+    // Horizontal, as a fraction of the picture width.
+    float spotHorizontal = 0.35f / 320.0f;
+    float videoAmp = 0.30f / 320.0f; // RGB input bandwidth
+
+    // Faceplate: concentric spherical surfaces.
+    float faceRadiusMm = 600.0f;
+    float thicknessMm = 11.0f;
+    float index = 1.53f;
+    float transmission = 0.60f;   // tint, straight through
+    float phosphorAlbedo = 0.35f; // light the screen scatters back (stripes and black matrix)
+    float viewingDistanceMm = 700.0f;
+};
+
+struct Chromaticity {
+    double x, y;
+};
+
+inline constexpr Chromaticity kSmpteC[3] = {{0.630, 0.340}, {0.310, 0.595}, {0.155, 0.070}};
+inline constexpr Chromaticity kWhiteD65 = {0.3127, 0.3290};
+inline constexpr Chromaticity kWhite9300K = {0.2831, 0.2971};
+
+using Matrix3 = std::array<std::array<double, 3>, 3>;
+
+inline double det(const Matrix3& m)
+{
+    return m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+         - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+         + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+}
+
+// Linear phosphor light to linear sRGB, scaled so tube white just fits the display.
+inline Matrix3 phosphorToSrgb(const Chromaticity (&primary)[3], Chromaticity white)
+{
+    Matrix3 p{};
+    for (int c = 0; c < 3; ++c) {
+        p[0][c] = primary[c].x / primary[c].y;
+        p[1][c] = 1.0;
+        p[2][c] = (1.0 - primary[c].x - primary[c].y) / primary[c].y;
+    }
+    // Scale each primary so that equal drive gives the white point (Cramer's rule).
+    const double w[3] = {white.x / white.y, 1.0, (1.0 - white.x - white.y) / white.y};
+    double scale[3];
+    for (int c = 0; c < 3; ++c) {
+        Matrix3 replaced = p;
+        for (int r = 0; r < 3; ++r)
+            replaced[r][c] = w[r];
+        scale[c] = det(replaced) / det(p);
+    }
+
+    constexpr Matrix3 xyzToSrgb{{{3.2406, -1.5372, -0.4986},
+                                 {-0.9689, 1.8758, 0.0415},
+                                 {0.0557, -0.2040, 1.0570}}};
+    Matrix3 out{};
+    double peak = 0.0;
+    for (int r = 0; r < 3; ++r) {
+        double sum = 0.0;
+        for (int c = 0; c < 3; ++c) {
+            for (int k = 0; k < 3; ++k)
+                out[r][c] += xyzToSrgb[r][k] * p[k][c] * scale[c];
+            sum += out[r][c];
+        }
+        peak = std::max(peak, sum);
+    }
+    for (auto& row : out)
+        for (auto& v : row)
+            v /= peak;
+    return out;
+}
+
+enum class Connection { Rgb, SVideo, Composite, Rf };
+enum class Standard { Pal, Ntsc, C64Pal }; // C64Pal: PAL colour with the VIC-II's timing
+
+struct Settings {
+    bool enabled = true;
+    Connection connection = Connection::Composite;
+    Standard standard = Standard::Pal;
+    int signalWidth = 320, signalHeight = 288; // NTSC has 240 lines
+    bool white9300K = true;
+    bool brightnessBoost = false; // emulated: not something the tube does
+    bool curved = true;
+    bool halation = true;
+    int room = 0; // 0 dark, 1 dim, 2 lit
+    Condition condition = Condition::Typical;
+    bool overscan = false;
+    bool trails = false; // emulated: real phosphors have faded before the next field
+};
+
+} // namespace crt

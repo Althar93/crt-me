@@ -1,0 +1,33 @@
+// Values and textures the program hands to every pass. Layout must match FrameParams in
+// gpu/d3d11/renderer.cpp.
+
+cbuffer Params : register(b0)
+{
+    float4 crop;   // source region: origin.xy, size.xy
+    float4 sizes;  // source.xy, signal.xy
+    float4 target; // output.xy, border width, self-test pattern
+    float4 ui;     // show controls, active zone, DPI scale, CRT enabled
+    float4 mask;   // triads across, slot periods down, stripe fill, slot fill
+    float4 spot;   // dark sigma, bright sigma (lines); horizontal, amp sigma (input samples)
+    float4 light;  // gain, mask flattening, unused, unused
+    float4 toRed, toGreen, toBlue; // phosphor light to linear sRGB
+    float4 view;    // apparent picture size on the front plane (mm).xy, eye distance, face radius
+    float4 glass;   // thickness, refractive index, curved, halation
+    float4 room;    // ambient radiance, window radiance, tint transmission, phosphor albedo
+    float4 picture; // picture size (mm).xy, halation kernel radius, samples per line into linesMain
+    float4 carrier; // subcarrier cycles per sample, field phase (cycles), connection, field number
+    float4 rf;      // noise, ghost level, ghost delay (samples), sound beat level
+    float4 bands;   // luma, chroma cut-off (cycles per sample), separate frames, unused
+    float4 faults;  // convergence (picture widths), defocus, breathing, limiter
+    float4 faults2; // pincushion, tilt, hum, line jitter (picture widths)
+    float4 power;   // raster width, height, brightness, degauss
+    float4 collapse; // line intensity, line half width, dot intensity, time (s)
+    float4 supply;  // supply smoothing, overscan, sound beat / subcarrier, unused
+    float4 trail;   // light carried over to the next field, per colour
+    float4 standard; // line phase (cycles), PAL, encoder first and second colour cut-off
+};
+
+Texture2D<float4> source : register(t0);  // each pass reads its input here
+Texture2D<float4> second : register(t1);  // halation kernel or image, or previous state
+Texture2D<float4> load : register(t2);    // average beam current (1x1)
+SamplerState linearClamp : register(s0);

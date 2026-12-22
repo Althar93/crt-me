@@ -1,0 +1,466 @@
+#include "gpu/d3d11/renderer.h"
+#include "core/glass.h"
+#include "core/signal.h"
+
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <utility>
+
+using winrt::check_hresult;
+
+namespace {
+
+std::vector<char> loadShader(const wchar_t* name)
+{
+    wchar_t exe[MAX_PATH];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    auto path = std::filesystem::path(exe).parent_path() / L"shaders" / name;
+    std::ifstream file(path, std::ios::binary);
+    if (!file)
+        throw winrt::hresult_error(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), L"Missing compiled shader");
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+
+// Layout must match the cbuffer in shaders/params.slang.
+struct FrameParams {
+    float crop[4];
+    float sizes[4];
+    float target[4];
+    float ui[4];
+    float mask[4];
+    float spot[4];
+    float light[4];
+    float colour[3][4];
+    float view[4];
+    float glass[4];
+    float room[4];
+    float picture[4];
+    float carrier[4];
+    float rf[4];
+    float bands[4];
+    float faults[4];
+    float faults2[4];
+    float power[4];
+    float collapse[4];
+    float supply[4];
+    float trail[4];
+    float standard[4];
+};
+
+// Halation is computed on a coarse grid over the picture: it is wide and soft.
+constexpr UINT kHaloWidth = 160, kHaloHeight = 120;
+constexpr int kHaloRadius = 36;
+
+} // namespace
+
+void Renderer::initDevice()
+{
+    check_hresult(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
+        D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION,
+        device_.put(), nullptr, context_.put()));
+
+    auto vs = loadShader(L"vsMain.cso");
+    check_hresult(device_->CreateVertexShader(vs.data(), vs.size(), nullptr, vertexShader_.put()));
+    const std::pair<const wchar_t*, ID3D11PixelShader**> pixelShaders[]{
+        {L"signalMain.cso", signalShader_.put()},
+        {L"linesMain.cso", linesShader_.put()},
+        {L"tubeMain.cso", tubeShader_.put()},
+        {L"haloEmissionMain.cso", haloEmissionShader_.put()},
+        {L"haloMain.cso", haloShader_.put()},
+        {L"encodeMain.cso", encodeShader_.put()},
+        {L"decodeMain.cso", decodeShader_.put()},
+        {L"supplyMain.cso", supplyShader_.put()},
+        {L"trailMain.cso", trailShader_.put()}};
+    for (auto [name, shader] : pixelShaders) {
+        auto code = loadShader(name);
+        check_hresult(device_->CreatePixelShader(code.data(), code.size(), nullptr, shader));
+    }
+
+    D3D11_BUFFER_DESC buffer{sizeof(FrameParams), D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0};
+    check_hresult(device_->CreateBuffer(&buffer, nullptr, constants_.put()));
+
+    D3D11_SAMPLER_DESC sampler{};
+    sampler.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+    sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sampler.MaxLOD = D3D11_FLOAT32_MAX;
+    check_hresult(device_->CreateSamplerState(&sampler, sampler_.put()));
+}
+
+void Renderer::prepareGlass(const crt::Tube& tube)
+{
+    if (kernelView_)
+        return;
+    const auto kernel = crt::halationKernel(tube,
+        tube.widthMm / kHaloWidth, tube.heightMm / kHaloHeight, kHaloRadius);
+    halationTotal_ = kernel.total;
+    halationTruncated_ = kernel.truncated;
+    D3D11_TEXTURE2D_DESC desc{kHaloRadius + 1, kHaloRadius + 1, 1, 1, DXGI_FORMAT_R32_FLOAT, {1, 0},
+        D3D11_USAGE_IMMUTABLE, D3D11_BIND_SHADER_RESOURCE, 0, 0};
+    D3D11_SUBRESOURCE_DATA data{kernel.value.data(), (kHaloRadius + 1) * sizeof(float), 0};
+    winrt::com_ptr<ID3D11Texture2D> texture;
+    check_hresult(device_->CreateTexture2D(&desc, &data, texture.put()));
+    check_hresult(device_->CreateShaderResourceView(texture.get(), nullptr, kernelView_.put()));
+}
+
+void Renderer::attachWindow(HWND hwnd)
+{
+    auto dxgiDevice = device_.as<IDXGIDevice1>();
+    winrt::com_ptr<IDXGIAdapter> adapter;
+    check_hresult(dxgiDevice->GetAdapter(adapter.put()));
+    winrt::com_ptr<IDXGIFactory2> factory;
+    check_hresult(adapter->GetParent(IID_PPV_ARGS(factory.put())));
+
+    RECT client{};
+    GetClientRect(hwnd, &client);
+    width_ = client.right;
+    height_ = client.bottom;
+
+    DXGI_SWAP_CHAIN_DESC1 desc{};
+    desc.Width = width_;
+    desc.Height = height_;
+    desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    desc.BufferCount = 2;
+    desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+    desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
+    // Lets drawing wait for the screen without blocking the message loop.
+    desc.Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
+    check_hresult(factory->CreateSwapChainForComposition(device_.get(), &desc, nullptr, swapChain_.put()));
+
+    auto waitable = swapChain_.as<IDXGISwapChain2>();
+    check_hresult(waitable->SetMaximumFrameLatency(1));
+    frameSlot_ = waitable->GetFrameLatencyWaitableObject();
+
+    // DirectComposition lets a click-through (layered) window show a flip-model swap chain.
+    check_hresult(DCompositionCreateDevice(dxgiDevice.get(), IID_PPV_ARGS(composition_.put())));
+    check_hresult(composition_->CreateTargetForHwnd(hwnd, TRUE, target_.put()));
+    check_hresult(composition_->CreateVisual(visual_.put()));
+    check_hresult(visual_->SetContent(swapChain_.get()));
+    check_hresult(target_->SetRoot(visual_.get()));
+    check_hresult(composition_->Commit());
+}
+
+void Renderer::resize(UINT width, UINT height)
+{
+    if (!swapChain_ || width == 0 || height == 0 || (width == width_ && height == height_))
+        return;
+    renderTarget_ = nullptr;
+    context_->ClearState();
+    check_hresult(swapChain_->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN,
+        DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT));
+    width_ = width;
+    height_ = height;
+}
+
+void Renderer::setSource(ID3D11Texture2D* frame)
+{
+    D3D11_TEXTURE2D_DESC desc;
+    frame->GetDesc(&desc);
+    if (!source_ || desc.Width != sourceDesc_.Width || desc.Height != sourceDesc_.Height) {
+        sourceView_ = nullptr;
+        source_ = nullptr;
+        sourceDesc_ = desc;
+        sourceDesc_.Usage = D3D11_USAGE_DEFAULT;
+        sourceDesc_.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        sourceDesc_.CPUAccessFlags = 0;
+        sourceDesc_.MiscFlags = 0;
+        check_hresult(device_->CreateTexture2D(&sourceDesc_, nullptr, source_.put()));
+        check_hresult(device_->CreateShaderResourceView(source_.get(), nullptr, sourceView_.put()));
+    }
+    context_->CopyResource(source_.get(), frame);
+}
+
+void Renderer::setSourcePixels(const std::vector<std::uint8_t>& bgra, UINT width, UINT height)
+{
+    D3D11_TEXTURE2D_DESC desc{width, height, 1, 1, DXGI_FORMAT_B8G8R8A8_UNORM, {1, 0},
+        D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0};
+    D3D11_SUBRESOURCE_DATA data{bgra.data(), width * 4, 0};
+    winrt::com_ptr<ID3D11Texture2D> texture;
+    check_hresult(device_->CreateTexture2D(&desc, &data, texture.put()));
+    setSource(texture.get());
+}
+
+void Renderer::ensure(Buffer& buffer, UINT width, UINT height)
+{
+    if (buffer.texture && buffer.width == width && buffer.height == height)
+        return;
+    buffer = {};
+    D3D11_TEXTURE2D_DESC desc{width, height, 1, 1, DXGI_FORMAT_R16G16B16A16_FLOAT, {1, 0},
+        D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET, 0, 0};
+    check_hresult(device_->CreateTexture2D(&desc, nullptr, buffer.texture.put()));
+    check_hresult(device_->CreateShaderResourceView(buffer.texture.get(), nullptr, buffer.view.put()));
+    check_hresult(device_->CreateRenderTargetView(buffer.texture.get(), nullptr, buffer.target.put()));
+    // The supply and trail buffers are read before they are first written.
+    const float black[4]{};
+    context_->ClearRenderTargetView(buffer.target.get(), black);
+    buffer.width = width;
+    buffer.height = height;
+}
+
+void Renderer::pass(ID3D11PixelShader* shader, ID3D11ShaderResourceView* input,
+    ID3D11RenderTargetView* output, UINT width, UINT height, ID3D11ShaderResourceView* second,
+    ID3D11ShaderResourceView* third)
+{
+    D3D11_VIEWPORT viewport{0, 0, float(width), float(height), 0, 1};
+    context_->OMSetRenderTargets(1, &output, nullptr);
+    context_->RSSetViewports(1, &viewport);
+    context_->PSSetShader(shader, nullptr, 0);
+    ID3D11ShaderResourceView* inputs[]{input, second, third};
+    context_->PSSetShaderResources(0, 3, inputs);
+    context_->Draw(3, 0);
+    // Unbind, so this texture can be the next pass's output or input.
+    ID3D11ShaderResourceView* none[]{nullptr, nullptr, nullptr};
+    context_->PSSetShaderResources(0, 3, none);
+    context_->OMSetRenderTargets(0, nullptr, nullptr);
+}
+
+void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, const View& view,
+    const crt::Tube& tube, const crt::Settings& settings)
+{
+    const float signalWidth = float(settings.signalWidth);
+    const bool encoded = settings.connection != crt::Connection::Rgb;
+    // Samples along each line as they reach the video amplifier.
+    const crt::Signal signal = crt::signalFor(settings.standard);
+    const UINT lineSamples = encoded ? signal.samplesPerLine : settings.signalWidth;
+    const float lineScale = float(settings.signalHeight) / 240.0f;
+    const crt::Rf rf;
+    const crt::Defects faults = crt::defectsFor(settings.condition);
+    const crt::PowerState& power = view.power;
+    // The supply answers over some tens of milliseconds; trails fade once per field.
+    const float smoothing = float(1.0 - std::exp(-view.seconds / 0.06));
+    const float fields = float(view.seconds * signal.fieldsPerSecond);
+    const double lumaHz = settings.connection == crt::Connection::Rf ? signal.rfLumaHz : signal.lumaHz;
+    FrameParams p{{view.cropOrigin[0], view.cropOrigin[1], view.cropSize[0], view.cropSize[1]},
+        {sourceWidth(), sourceHeight(), signalWidth, float(settings.signalHeight)},
+        {float(width), float(height), view.borderWidth, view.testPattern ? 1.0f : 0.0f},
+        {view.showControls ? 1.0f : 0.0f, float(view.activeZone), view.uiScale, settings.enabled ? 1.0f : 0.0f},
+        {tube.widthMm / tube.triadPitchMm, tube.heightMm / tube.slotPitchMm, tube.stripeFill, tube.slotFill},
+        {tube.spotDark * lineScale, tube.spotBright * lineScale,
+            tube.spotHorizontal * lineSamples, tube.videoAmp * lineSamples},
+        // Boost (emulated): a weaker mask and twice the drive.
+        {settings.brightnessBoost ? 2.0f : 1.0f, settings.brightnessBoost ? 0.5f : 0.0f, 0, 0},
+        {},
+        {float(2.0 * crt::apparentHalfSize(tube, tube.widthMm / 2)),
+            float(2.0 * crt::apparentHalfSize(tube, tube.heightMm / 2)),
+            tube.viewingDistanceMm, tube.faceRadiusMm},
+        {tube.thicknessMm, tube.index, settings.curved ? 1.0f : 0.0f, settings.halation ? 1.0f : 0.0f},
+        // Radiance relative to the tube's white.
+        {settings.room == 2 ? 0.25f : settings.room == 1 ? 0.03f : 0.0f,
+            settings.room == 2 ? 4.0f : settings.room == 1 ? 0.6f : 0.0f,
+            tube.transmission, tube.phosphorAlbedo},
+        {tube.widthMm, tube.heightMm, float(kHaloRadius), float(lineSamples)},
+        {float(signal.subcarrierHz / signal.sampleHz()), float(signal.fieldPhase(view.field)),
+            float(settings.connection), float(view.field % 997)},
+        {rf.noise, rf.ghost, float(rf.ghostSeconds * signal.sampleHz()), rf.soundBeat},
+        {float(lumaHz / signal.sampleHz()), float(signal.decodeChromaHz / signal.sampleHz()), view.separateFrames ? 1.0f : 0.0f, 0},
+        {faults.convergenceMm / tube.widthMm, faults.defocus, faults.breathing, faults.limiter},
+        {faults.pincushion, faults.tilt, faults.hum, faults.jitterPixels / signalWidth},
+        {power.width, power.height, power.brightness, power.degauss},
+        {power.line, power.lineHalfWidth, power.dot, float(std::fmod(view.time, 1000.0) * signal.mainsHz / 50.0)},
+        {smoothing, settings.overscan ? crt::kOverscan : 0.0f,
+            float(signal.soundBeatHz / signal.subcarrierHz), 0},
+        {std::pow(crt::kTrail[0], fields), std::pow(crt::kTrail[1], fields), std::pow(crt::kTrail[2], fields), 0},
+        {float(signal.linePhase), signal.pal ? 1.0f : 0.0f,
+            float(signal.encodeFirstHz / signal.sampleHz()), float(signal.encodeSecondHz / signal.sampleHz())}};
+    const auto matrix = crt::phosphorToSrgb(crt::kSmpteC,
+        settings.white9300K ? crt::kWhite9300K : crt::kWhiteD65);
+    for (int row = 0; row < 3; ++row)
+        for (int column = 0; column < 3; ++column)
+            p.colour[row][column] = float(matrix[row][column]);
+    context_->UpdateSubresource(constants_.get(), 0, nullptr, &p, 0, 0);
+
+    ID3D11Buffer* buffers[]{constants_.get()};
+    context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    context_->VSSetShader(vertexShader_.get(), nullptr, 0);
+    context_->PSSetConstantBuffers(0, 1, buffers);
+    ID3D11SamplerState* samplers[]{sampler_.get()};
+    context_->PSSetSamplers(0, 1, samplers);
+
+    ID3D11ShaderResourceView* last = sourceView_.get();
+    ID3D11ShaderResourceView* halo = nullptr;
+    ID3D11ShaderResourceView* current = nullptr;
+    if (settings.enabled && !view.testPattern) {
+        ensure(signal_, settings.signalWidth, settings.signalHeight);
+        ensure(lines_, width, settings.signalHeight);
+        pass(signalShader_.get(), sourceView_.get(), signal_.target.get(), signal_.width, signal_.height);
+        ID3D11ShaderResourceView* video = signal_.view.get();
+        if (encoded) {
+            ensure(wire_, lineSamples, settings.signalHeight);
+            ensure(decoded_, lineSamples, settings.signalHeight);
+            // Those two passes read their line length from target.x and sizes.x.
+            FrameParams stage = p;
+            stage.target[0] = float(lineSamples);
+            context_->UpdateSubresource(constants_.get(), 0, nullptr, &stage, 0, 0);
+            pass(encodeShader_.get(), video, wire_.target.get(), wire_.width, wire_.height);
+            stage.sizes[0] = float(lineSamples);
+            context_->UpdateSubresource(constants_.get(), 0, nullptr, &stage, 0, 0);
+            pass(decodeShader_.get(), wire_.view.get(), decoded_.target.get(), decoded_.width, decoded_.height);
+            context_->UpdateSubresource(constants_.get(), 0, nullptr, &p, 0, 0);
+            video = decoded_.view.get();
+        }
+        pass(linesShader_.get(), video, lines_.target.get(), lines_.width, lines_.height);
+        last = lines_.view.get();
+
+        if (settings.trails) {
+            ensure(trail_[0], lines_.width, lines_.height);
+            ensure(trail_[1], lines_.width, lines_.height);
+            trailIndex_ ^= 1;
+            pass(trailShader_.get(), last, trail_[trailIndex_].target.get(), lines_.width, lines_.height,
+                trail_[trailIndex_ ^ 1].view.get());
+            last = trail_[trailIndex_].view.get();
+        }
+        ensure(load_[0], 1, 1);
+        ensure(load_[1], 1, 1);
+        loadIndex_ ^= 1;
+        pass(supplyShader_.get(), last, load_[loadIndex_].target.get(), 1, 1, load_[loadIndex_ ^ 1].view.get());
+        current = load_[loadIndex_].view.get();
+        if (settings.halation) {
+            prepareGlass(tube);
+            ensure(haloEmission_, kHaloWidth, kHaloHeight);
+            ensure(halo_, kHaloWidth, kHaloHeight);
+            pass(haloEmissionShader_.get(), last, haloEmission_.target.get(),
+                kHaloWidth, kHaloHeight, nullptr, current);
+            pass(haloShader_.get(), haloEmission_.view.get(), halo_.target.get(),
+                kHaloWidth, kHaloHeight, kernelView_.get());
+            halo = halo_.view.get();
+        }
+    }
+    pass(tubeShader_.get(), last, output, width, height, halo, current);
+}
+
+bool Renderer::readyForFrame()
+{
+    // Checking first keeps the count of queued frames right: a slot taken must be used.
+    return sourceView_ && WaitForSingleObjectEx(frameSlot_, 0, FALSE) == WAIT_OBJECT_0;
+}
+
+void Renderer::draw(const View& view, const crt::Tube& tube, const crt::Settings& settings)
+{
+    if (!sourceView_)
+        return;
+    if (!renderTarget_) {
+        winrt::com_ptr<ID3D11Texture2D> back;
+        check_hresult(swapChain_->GetBuffer(0, IID_PPV_ARGS(back.put())));
+        check_hresult(device_->CreateRenderTargetView(back.get(), nullptr, renderTarget_.put()));
+    }
+    render(renderTarget_.get(), width_, height_, view, tube, settings);
+    check_hresult(swapChain_->Present(1, 0));
+}
+
+std::vector<std::uint8_t> Renderer::drawImage(UINT width, UINT height, const View& view,
+    const crt::Tube& tube, const crt::Settings& settings, double& gpuMs, bool once)
+{
+    D3D11_TEXTURE2D_DESC desc{width, height, 1, 1, DXGI_FORMAT_B8G8R8A8_UNORM, {1, 0},
+        D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET, 0, 0};
+    winrt::com_ptr<ID3D11Texture2D> image, staging;
+    check_hresult(device_->CreateTexture2D(&desc, nullptr, image.put()));
+    winrt::com_ptr<ID3D11RenderTargetView> output;
+    check_hresult(device_->CreateRenderTargetView(image.get(), nullptr, output.put()));
+
+    const int kWarmUp = once ? 0 : 5, kTimed = once ? 1 : 60;
+    winrt::com_ptr<ID3D11Query> disjoint, begin, end;
+    D3D11_QUERY_DESC query{D3D11_QUERY_TIMESTAMP_DISJOINT, 0};
+    check_hresult(device_->CreateQuery(&query, disjoint.put()));
+    query.Query = D3D11_QUERY_TIMESTAMP;
+    check_hresult(device_->CreateQuery(&query, begin.put()));
+    check_hresult(device_->CreateQuery(&query, end.put()));
+
+    for (int i = 0; i < kWarmUp; ++i)
+        render(output.get(), width, height, view, tube, settings);
+    context_->Begin(disjoint.get());
+    context_->End(begin.get());
+    for (int i = 0; i < kTimed; ++i)
+        render(output.get(), width, height, view, tube, settings);
+    context_->End(end.get());
+    context_->End(disjoint.get());
+
+    auto wait = [this](ID3D11Query* q, auto& value) {
+        while (context_->GetData(q, &value, sizeof(value), 0) == S_FALSE)
+            Sleep(1);
+    };
+    D3D11_QUERY_DATA_TIMESTAMP_DISJOINT clock{};
+    UINT64 first = 0, last = 0;
+    wait(disjoint.get(), clock);
+    wait(begin.get(), first);
+    wait(end.get(), last);
+    gpuMs = clock.Disjoint ? -1.0 : 1000.0 * double(last - first) / double(clock.Frequency) / kTimed;
+
+    desc.Usage = D3D11_USAGE_STAGING;
+    desc.BindFlags = 0;
+    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    check_hresult(device_->CreateTexture2D(&desc, nullptr, staging.put()));
+    context_->CopyResource(staging.get(), image.get());
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    check_hresult(context_->Map(staging.get(), 0, D3D11_MAP_READ, 0, &mapped));
+    std::vector<std::uint8_t> pixels(size_t(width) * height * 4);
+    for (UINT y = 0; y < height; ++y)
+        std::memcpy(pixels.data() + size_t(y) * width * 4,
+            static_cast<const std::uint8_t*>(mapped.pData) + size_t(y) * mapped.RowPitch, size_t(width) * 4);
+    context_->Unmap(staging.get(), 0);
+    return pixels;
+}
+
+crt::PixelGrid Renderer::pixelGrid(RECT region)
+{
+    if (!source_ || region.left < 0 || region.top < 0 || region.right > LONG(sourceDesc_.Width)
+        || region.bottom > LONG(sourceDesc_.Height) || region.right <= region.left || region.bottom <= region.top)
+        return {};
+    D3D11_TEXTURE2D_DESC desc = sourceDesc_;
+    desc.Width = region.right - region.left;
+    desc.Height = region.bottom - region.top;
+    desc.Usage = D3D11_USAGE_STAGING;
+    desc.BindFlags = 0;
+    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    winrt::com_ptr<ID3D11Texture2D> staging;
+    check_hresult(device_->CreateTexture2D(&desc, nullptr, staging.put()));
+    D3D11_BOX box{UINT(region.left), UINT(region.top), 0, UINT(region.right), UINT(region.bottom), 1};
+    context_->CopySubresourceRegion(staging.get(), 0, 0, 0, 0, source_.get(), 0, &box);
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    check_hresult(context_->Map(staging.get(), 0, D3D11_MAP_READ, 0, &mapped));
+    const auto grid = crt::findPixelGrid(static_cast<const std::uint8_t*>(mapped.pData),
+        int(desc.Width), int(desc.Height), int(mapped.RowPitch));
+    context_->Unmap(staging.get(), 0);
+    return grid;
+}
+
+double Renderer::magentaFraction(RECT region)
+{
+    if (!source_)
+        return -1.0;
+    region.left = std::max(region.left, LONG(0));
+    region.top = std::max(region.top, LONG(0));
+    region.right = std::min(region.right, LONG(sourceDesc_.Width));
+    region.bottom = std::min(region.bottom, LONG(sourceDesc_.Height));
+    if (region.right <= region.left || region.bottom <= region.top)
+        return -1.0;
+
+    D3D11_TEXTURE2D_DESC desc = sourceDesc_;
+    desc.Width = region.right - region.left;
+    desc.Height = region.bottom - region.top;
+    desc.Usage = D3D11_USAGE_STAGING;
+    desc.BindFlags = 0;
+    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    winrt::com_ptr<ID3D11Texture2D> staging;
+    check_hresult(device_->CreateTexture2D(&desc, nullptr, staging.put()));
+
+    D3D11_BOX box{UINT(region.left), UINT(region.top), 0, UINT(region.right), UINT(region.bottom), 1};
+    context_->CopySubresourceRegion(staging.get(), 0, 0, 0, 0, source_.get(), 0, &box);
+
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    check_hresult(context_->Map(staging.get(), 0, D3D11_MAP_READ, 0, &mapped));
+    size_t matches = 0;
+    for (UINT y = 0; y < desc.Height; ++y) {
+        auto row = static_cast<const unsigned char*>(mapped.pData) + y * mapped.RowPitch;
+        for (UINT x = 0; x < desc.Width; ++x) {
+            const unsigned char* bgra = row + x * 4;
+            // Loose thresholds allow for night light and colour management.
+            if (bgra[0] > 200 && bgra[1] < 55 && bgra[2] > 200)
+                ++matches;
+        }
+    }
+    context_->Unmap(staging.get(), 0);
+    return double(matches) / (double(desc.Width) * desc.Height);
+}

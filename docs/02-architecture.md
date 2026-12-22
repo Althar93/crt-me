@@ -1,0 +1,102 @@
+# Overlay architecture
+
+## Goal
+
+A physical simulation of the whole chain: signal encoding, the electron beam in the gun and deflection, the phosphor, and the light's path through the glass (shape, thickness, refraction, internal reflections) to the viewer. Electrons are modelled up to the phosphor; optics start there.
+
+## 1. Ray tracing or shaders?
+
+Shaders. Hardware ray tracing is for searching complex geometry. A CRT faceplate is two smooth surfaces that can be intersected with a formula, and most of the physics (beam, phosphor, mask, signal) is integration and filtering, not light transport.
+
+| Effect | Method |
+|---|---|
+| Signal encode/decode | Compute shader, 1D filters along each line |
+| Beam spot and scanlines | Analytic Gaussian integrals |
+| Phosphor decay | Persistence buffer, per-colour decay |
+| Mask | Procedural pattern, band-limited by a Gaussian pixel aperture to avoid moiré |
+| Curvature and refraction | Analytic ray/surface intersection per pixel |
+| Halation | Exact first-bounce kernel of the glass, integrated at startup, convolved at low resolution |
+| Room reflections | Environment map sampled along the reflected ray |
+
+The faceplate is nearly flat across the distance halation travels, so its light spread is a one-dimensional integral over emission angle. That replaces the offline Monte Carlo tracer planned earlier. Electron backscatter glare is not modelled.
+
+### Design rule: accurate first, emulation as an option
+
+Where the display cannot physically reproduce an effect, offer an emulated version as a clearly labelled setting, kept separate from the accurate path. The accurate path never changes to make room for it.
+
+| Cannot reproduce | Emulated option |
+|---|---|
+| Rolling scan and flicker at 60 Hz | Visible scan band, phosphor trail and flicker (a look, without the motion clarity) |
+| Very fine mask pitch | Enlarged or subpixel-aligned mask that stays visible |
+| Peak brightness in SDR | Brightness boost: weaker mask and scanline gaps, added bloom |
+
+## 2. Pipeline
+
+```
+capture -> crop to window -> resample to signal resolution -> [composite encode/decode]
+  -> gamma / guns -> beam + scanlines -> phosphor persistence -> mask
+  -> glass (halation, curvature, reflections) -> output transform (SDR or HDR) -> present
+```
+
+Work in linear light, in 16-bit float.
+
+**The resample step matters most.** The desktop behind the window is high resolution, but a CRT needs a 240p, 480i or 480p signal. The user picks a signal mode. For pixel art, the integer scale and offset must also be set or detected, otherwise source pixels are sampled between each other and shimmer.
+
+## 3. Windows
+
+- **Capture:** Windows.Graphics.Capture on the monitor, cropped to the overlay's rectangle. Frames arrive as D3D11 textures with no CPU copy.
+- **Not capturing ourselves:** `SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)` (Windows 10 2004 or later). Side effect: the overlay is also missing from screenshots and recordings, so provide a screenshot command and a toggle.
+- **Click-through:** layered plus transparent window styles. A hotkey or tray item switches to "edit mode" for moving and resizing.
+- **Border:** disable the yellow capture border where the OS allows it.
+- **Tray:** `Shell_NotifyIcon`, with a settings window.
+- **Second mode:** capture one chosen window and show it in a normal window (ShaderGlass calls this Clone). No self-capture problem, and it works on every platform.
+
+Open issues to prototype early: the real mouse cursor is drawn on top of the overlay, undistorted; curvature and overscan mean clicks do not land exactly where things appear; capture plus composition adds latency, to be measured; multiple monitors, DPI scaling and HDR desktops.
+
+## 4. Linux and macOS
+
+- **macOS:** ScreenCaptureKit has a content filter that excludes chosen windows, so the same overlay design should work. It needs the Screen Recording permission.
+- **Linux (Wayland):** there is no standard way to leave your own window out of a screen capture. Some compositors have their own mechanisms. Plan on window capture through the desktop portal and PipeWire (Clone mode), not a see-through overlay.
+- **Linux (X11):** overlay is possible with extra compositing work; treat as optional.
+
+## 5. Technology
+
+| Piece | Choice | Why |
+|---|---|---|
+| Language, build | C++20, CMake | Your preference; direct access to every capture API |
+| Shaders | Slang | One source, output for D3D, Vulkan and Metal; `slangc` is in the installed Vulkan SDK |
+| GPU API | D3D11 on Windows; Vulkan (Linux) and Metal (macOS) later | Capture textures are used directly, with no interop |
+| Settings UI | Dear ImGui | Small and portable |
+| Tray, windows, capture | Native code per platform | These differ too much for a toolkit to hide |
+
+Alternatives: Vulkan everywhere means one renderer but needs D3D11 interop on Windows and MoltenVK on macOS. Qt covers tray and UI but not the hard parts. SDL3 GPU and Rust/wgpu are pleasant renderers, but importing capture textures into them is extra work.
+
+```
+core/       CRT model, parameters, presets (no OS code)
+shaders/    Slang
+gpu/        thin interface + d3d11/
+platform/   windows/  (capture, overlay window, tray)
+tools/      glass ray tracer, calibration
+tests/      image tests on still inputs
+```
+
+The renderer must run on a still image without any capture, so accuracy can be tested against photos.
+
+Licensing: several well-known CRT shaders are GPL. Check licences before copying code.
+
+## 6. Milestones
+
+1. **Overlay plumbing:** capture, exclusion, click-through, move/resize, tray, pass-through shader. Measure latency.
+2. **Core tube:** signal resolution, gamma, beam, scanlines, one mask, correct at any window size.
+3. **Glass:** curvature, halation, reflections.
+4. **Signal:** composite, S-Video and RF.
+5. **Defects:** geometry, convergence, ABL, breathing, noise, power on/off, presets.
+6. **HDR output and high-refresh rolling scan.**
+7. **macOS, then Linux.**
+
+## 7. References
+
+- [ShaderGlass](https://github.com/mausimus/ShaderGlass): the overlay this resembles
+- [ShaderBeam](https://github.com/mausimus/ShaderBeam) and the [Blur Busters CRT beam simulator](https://github.com/blurbusters/crt-beam-simulator): rolling-scan simulation
+- [Sony Megatron](https://github.com/MajorPainTheCactus/SonyMegatron-ReShade): HDR mask rendering
+- [SCContentFilter](https://developer.apple.com/documentation/screencapturekit/sccontentfilter): macOS window exclusion
