@@ -1,6 +1,6 @@
 # SUNRUSH screenshot
 
-`sunrush_preview.png`: the repository preview of *SUNRUSH*, a Commodore 64 game from
+`sunrush_preview.png`: the repository preview of [*SUNRUSH*](https://github.com/wagiminator/C64-Games/tree/main/C64_Sunrush), a Commodore 64 game from
 [wagiminator/C64-Games](https://github.com/wagiminator/C64-Games), whose README says it was written
 with a lot of help by Claude and that its graphics are original.
 

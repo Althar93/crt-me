@@ -36,7 +36,7 @@ These are stills from the program's own renderer. On screen the noise and dot pa
 
 ## A game, three connections
 
-*Zyron*, a Commodore 64 shoot-'em-up, as it is and through CRT-me over S-Video, composite and aerial.
+[*Zyron*](https://github.com/wagiminator/C64-Games/tree/main/C64_Zyron), a Commodore 64 shoot-'em-up, as it is and through CRT-me over S-Video, composite and aerial.
 
 ![A scene from Zyron without CRT-me, and over S-Video, composite and aerial](docs/images/zyron-compare.jpg)
 
@@ -44,7 +44,7 @@ These are stills from the program's own renderer. On screen the noise and dot pa
 
 ## Different sets
 
-The same moment of *Sunrush* on four TV units. Each has its own mask, pitch and glass.
+The same moment of [*Sunrush*](https://github.com/wagiminator/C64-Games/tree/main/C64_Sunrush) on four TV units. Each has its own mask, pitch and glass.
 
 ![Sunrush on the Default unit, the Commodore 1702 and 1084S monitors and a Sony Trinitron](docs/images/units-detail.jpg)
 
@@ -54,7 +54,7 @@ Changing the input or signal brings a moment of static. A set can also be worn: 
 
 ![Static while the input changes, the picture returning, a worn set over aerial, and a Commodore 1702 over composite](docs/images/features.jpg)
 
-*Zyron* and *Sunrush* are from [wagiminator/C64-Games](https://github.com/wagiminator/C64-Games) (made with a lot of help by Claude, its README says), under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The pictures above that show them are changed versions under the same licence, not this project's MIT licence.
+[*Zyron*](https://github.com/wagiminator/C64-Games/tree/main/C64_Zyron) and [*Sunrush*](https://github.com/wagiminator/C64-Games/tree/main/C64_Sunrush) are by wagiminator, from [wagiminator/C64-Games](https://github.com/wagiminator/C64-Games) (made with a lot of help by Claude, its README says), under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The pictures above that show them are changed versions under the same licence, not this project's MIT licence.
 
 ## What it does
 
@@ -106,4 +106,4 @@ It has not been compared with a real CRT: the figures for the reference set are 
 
 ## Licence
 
-CRT-me is released under the [MIT licence](LICENSE). The room panorama (CC0, from [Poly Haven](assets/room/README.md)) the Camel Park screenshot (public domain, [details](testcards/camelpark/README.md)) and the *Zyron* and *Sunrush* screenshots and pictures made from them (CC BY-SA 3.0, [details](testcards/zyron/README.md)) are not the author's work.
+CRT-me is released under the [MIT licence](LICENSE). The room panorama (CC0, from [Poly Haven](assets/room/README.md)) the Camel Park screenshot (public domain, [details](testcards/camelpark/README.md)) and the [*Zyron*](https://github.com/wagiminator/C64-Games/tree/main/C64_Zyron) and [*Sunrush*](https://github.com/wagiminator/C64-Games/tree/main/C64_Sunrush) screenshots and pictures made from them (CC BY-SA 3.0, [details](testcards/zyron/README.md)) are not the author's work.

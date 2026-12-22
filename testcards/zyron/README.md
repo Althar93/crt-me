@@ -1,6 +1,6 @@
 # ZYRON screenshot
 
-`zyron_preview.png`: the repository preview of *ZYRON*, a Commodore 64 game from
+`zyron_preview.png`: the repository preview of [*ZYRON*](https://github.com/wagiminator/C64-Games/tree/main/C64_Zyron), a Commodore 64 game from
 [wagiminator/C64-Games](https://github.com/wagiminator/C64-Games), whose README says it was written
 with a lot of help by Claude and that its graphics are original.
 
