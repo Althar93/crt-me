@@ -42,6 +42,19 @@ These are stills from the program's own renderer. On screen the noise and dot pa
 - Profiles of particular sets, as [JSON files you can write](units/README.md).
 - Snaps to a window or video, screenshots, and remembered settings.
 
+## The buttons
+
+Move the mouse over the picture and four buttons fade in at its top right.
+
+<img src="docs/images/buttons-corner.png" width="340" alt="The four buttons at the top right of the picture">
+
+| | Button | What it does |
+|---|---|---|
+| <img src="docs/images/button-screenshot.png" width="32" alt="Camera"> | Screenshot | Saves the picture beside `crt-me.exe`, as PNG or JPG. |
+| <img src="docs/images/button-source.png" width="32" alt="Arrow into a box"> | Source | Drag it onto a window or video to show that in the picture. A plain click goes back to showing what is behind the window. |
+| <img src="docs/images/button-help.png" width="32" alt="Question mark"> | Help | Shows the version and controls on the screen itself; Esc or a click closes it. |
+| <img src="docs/images/button-close.png" width="32" alt="Power symbol"> | Close | Switches the set off and quits. |
+
 ## Get it
 
 Download the Windows build from [Releases](https://github.com/Althar93/crt-me/releases), unzip it and run `crt-me.exe`. It needs Windows 10 (2004 or later) or Windows 11. Settings are on its tray icon.
