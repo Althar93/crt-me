@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <windowsx.h>
 #include <dwmapi.h>
+#include <magnification.h>
 #include <psapi.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -170,6 +171,7 @@ struct App {
     ULONGLONG pressedAt = 0;    // the last press on a separate output, to tell a double one
     POINT pressedWhere{};
     POINT cursorAt{};           // where the pointer last was, and when it got there
+    bool pointerHidden = false;       // the system pointer, put away while locked
     ULONGLONG cursorMoved = 0;
     ULONGLONG frameWanted = 0;  // when the yellow frame was last asked for
 
@@ -404,10 +406,14 @@ void followMonitor()
 {
     HMONITOR current = MonitorFromWindow(app.separateFrames ? app.source.hwnd() : app.hwnd,
         MONITOR_DEFAULTTONEAREST);
-    if (current != app.monitor) {
-        app.monitor = current;
+    const bool moved = current != app.monitor;
+    app.monitor = current;
+    // With nothing on show there is nothing to capture for.
+    const bool shown = IsWindowVisible(app.hwnd) && !IsIconic(app.hwnd);
+    if (!shown)
+        app.capture.stop();
+    else if (moved || !app.capture.running())
         app.capture.start(current, app.renderer.device(), app.frameEvent);
-    }
 }
 
 void pumpCapture()
@@ -662,7 +668,9 @@ void updateRaise()
 // selected, blacked out once it is just being watched. Only in full screen, and only on its monitor.
 void updateDim()
 {
-    const bool full = app.dim && watchingFullScreen() && app.fullDimPercent > 0;
+    // Locked in full screen it stays black, though the pointer is in use: it is being played.
+    const bool lockedFull = app.locked && !freeShape() && IsWindowVisible(app.hwnd) && isFullScreen();
+    const bool full = app.dim && (watchingFullScreen() || lockedFull) && app.fullDimPercent > 0;
     const bool minimised = IsIconic(app.hwnd) != FALSE;
     const bool wanted = !minimised
         && (full || (app.dim && app.selected && app.separateFrames && IsWindowVisible(app.hwnd) && isFullScreen()));
@@ -741,7 +749,8 @@ void nameButton(Renderer& renderer, View& view, Button button, int width, float 
     if (button == kNoButton)
         return;
     const std::wstring name = button == kFullButton && view.full ? L"Exit full screen" : names[button];
-    renderer.setLabel(drawLabel(name), UINT(labelWidth(name)), UINT(kLabelHeight));
+    if (name != renderer.labelName()) // drawn every frame while the pointer is on the button
+        renderer.setLabel(name, drawLabel(name), UINT(labelWidth(name)), UINT(kLabelHeight));
     const int dot = std::max(int(std::lround(scale * 1.5f)), 1); // whole pixels to each dot
     const int across = labelWidth(name) * dot, edge = int(std::lround(8 * scale));
     view.label[0] = float(std::clamp(buttonAcross(button, width, scale) - across / 2, edge,
@@ -880,11 +889,35 @@ bool cursorIdle()
     return pointerStill() && (app.selected || watchingFullScreen());
 }
 
+// Locked, the pointer is over another program's window, as far as Windows is concerned, and only
+// the magnifier's call can put it away without taking its clicks. It hides it everywhere, so it is
+// shown again as soon as it moves, and on the way out.
+void hidePointer(bool hide)
+{
+    if (hide != app.pointerHidden && MagShowSystemCursor(!hide))
+        app.pointerHidden = hide;
+}
+
+bool restingOnLockedPicture()
+{
+    if (!app.locked || !pointerStill() || !IsWindowVisible(app.hwnd) || IsIconic(app.hwnd))
+        return false;
+    RECT area;
+    GetWindowRect(app.hwnd, &area);
+    if (isFullScreen()) { // the black around the picture too
+        MONITORINFO info{sizeof(info)};
+        GetMonitorInfoW(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST), &info);
+        area = info.rcMonitor;
+    }
+    return PtInRect(&area, app.cursorAt) != FALSE;
+}
+
 // Windows lets a program hide the pointer only over its own windows. The darkened surround is one,
 // but lets clicks through, so while the pointer rests it is made to take it.
 void updateCursor()
 {
     noteCursor();
+    hidePointer(restingOnLockedPicture());
     const bool hide = cursorIdle();
     if (app.dim) {
         const LONG_PTR style = GetWindowLongPtrW(app.dim, GWL_EXSTYLE);
@@ -1161,6 +1194,9 @@ void setLocked(bool locked)
         if (app.aboutSince)
             showAbout(false);
     }
+    // Unlocked in full screen, a separate output is taken up again, so that it stays as it was.
+    const bool stayFull = !locked && app.separateFrames && !freeShape() && IsWindowVisible(app.hwnd)
+        && isFullScreen();
     app.locked = locked;
     app.pressed = kNoButton;
     ReleaseCapture();
@@ -1173,6 +1209,8 @@ void setLocked(bool locked)
         SetWindowPos(app.hwnd, locked ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     app.source.show(!locked && app.separateFrames && IsWindowVisible(app.hwnd));
+    if (stayFull)
+        selectOutput();
     updateDim();
     showCaption(locked ? L"Locked: " + app.lockHotkey + L" to unlock" : L"Unlocked");
     redraw();
@@ -2742,10 +2780,21 @@ int unitTest(const std::wstring& reportPath)
     ShowWindow(app.hwnd, SW_SHOWMINNOACTIVE);
     run(300);
     const bool clear = app.dimNow == 0 && !IsWindowVisible(app.dim);
+    const bool rests = !app.capture.running();
     ShowWindow(app.hwnd, SW_SHOWNOACTIVATE);
     run(300);
     fprintf(report, "minimised_leaves_screen_alone=%d\n", clear);
     pass = pass && clear;
+    // Nothing is captured while there is nothing to show, and pictures arrive again after.
+    ShowWindow(app.hwnd, SW_HIDE);
+    run(300);
+    const bool stopped = !app.capture.running();
+    const int framesBefore = app.frames;
+    ShowWindow(app.hwnd, SW_SHOWNA);
+    run(1000);
+    const bool resumed = app.capture.running() && app.frames > framesBefore;
+    fprintf(report, "minimised_stops_capture=%d\nhidden_stops_capture=%d\nshowing_resumes_it=%d\n", rests, stopped, resumed);
+    pass = pass && rests && stopped && resumed;
     toggleFullscreen();
     // Selected but not full screen, the desktop is left alone; full screen, it darkens.
     setSeparateFrames(true);
@@ -2777,6 +2826,40 @@ int unitTest(const std::wstring& reportPath)
     pass = pass && smallClear && fullDims;
     fprintf(report, "full_screen_goes_black=%d\nmovement_brings_it_back=%d\n", blacked, lifted);
     pass = pass && blacked && lifted;
+    // Locked in full screen, the surround stays black and still lets the pointer through.
+    setSeparateFrames(true);
+    toggleFullscreen();
+    selectOutput();
+    run(500);
+    RECT wasFull{}, isNow{};
+    GetWindowRect(app.hwnd, &wasFull);
+    setLocked(true);
+    app.cursorMoved = GetTickCount64();
+    run(1500);
+    GetWindowRect(app.hwnd, &isNow);
+    // The pointer resting on the locked picture is put away, and comes back as it moves.
+    POINT was{};
+    GetCursorPos(&was);
+    SetCursorPos((isNow.left + isNow.right) / 2, (isNow.top + isNow.bottom) / 2);
+    run(2800);
+    const bool putAway = app.pointerHidden;
+    SetCursorPos((isNow.left + isNow.right) / 2 + 20, (isNow.top + isNow.bottom) / 2);
+    run(300);
+    const bool backAgain = !app.pointerHidden;
+    SetCursorPos(was.x, was.y);
+    fprintf(report, "locked_still_hides_pointer=%d\nmoving_shows_it=%d\n", putAway, backAgain);
+    pass = pass && putAway && backAgain;
+    const bool stays = EqualRect(&wasFull, &isNow) && IsWindowVisible(app.dim)
+        && app.dimNow == float(app.fullDimPercent) && (GetWindowLongPtrW(app.dim, GWL_EXSTYLE) & WS_EX_TRANSPARENT);
+    setLocked(false);
+    run(500);
+    const bool after = app.selected && IsWindowVisible(app.dim) && app.dimNow > 0;
+    fprintf(report, "locking_keeps_full_screen=%d\nunlocking_keeps_it=%d\n", stays, after);
+    pass = pass && stays && after;
+    app.selected = false;
+    toggleFullscreen();
+    setSeparateFrames(false);
+    run(300);
     // Locked, the pointer passes through and nothing comes up; unlocked, as before.
     setSeparateFrames(true);
     setLocked(true);
@@ -3621,6 +3704,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         createDim(instance);
         app.shadow.create(instance);
         app.ready = true;
+        // For hiding the pointer while locked. Shown at once, in case a copy that died left it hidden.
+        if (MagInitialize())
+            MagShowSystemCursor(TRUE);
+        SetUnhandledExceptionFilter([](EXCEPTION_POINTERS*) -> LONG {
+            MagShowSystemCursor(TRUE);
+            return EXCEPTION_CONTINUE_SEARCH;
+        });
         // The set warms up as the program starts; the tests begin with it warm.
         const bool warm = testing || !dimPath.empty() || !benchPath.empty() || !unitPath.empty() || !perfPath.empty();
         app.switchedAt = seconds() - (warm ? crt::kPowerOnSeconds : 0.0);
@@ -3660,6 +3750,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
             run(INFINITE);
         }
         app.ready = false;
+        hidePointer(false);
         app.capture.stop();
         CloseHandle(single);
         return code;

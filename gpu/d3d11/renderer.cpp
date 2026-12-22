@@ -507,7 +507,7 @@ void Renderer::setCaption(const std::vector<std::uint8_t>& bgra, UINT width, UIN
     check_hresult(device_->CreateShaderResourceView(texture.get(), nullptr, captionView_.put()));
 }
 
-void Renderer::setLabel(const std::vector<std::uint8_t>& bgra, UINT width, UINT height)
+void Renderer::setLabel(const std::wstring& name, const std::vector<std::uint8_t>& bgra, UINT width, UINT height)
 {
     D3D11_TEXTURE2D_DESC desc{width, height, 1, 1, DXGI_FORMAT_B8G8R8A8_UNORM, {1, 0},
         D3D11_USAGE_IMMUTABLE, D3D11_BIND_SHADER_RESOURCE, 0, 0};
@@ -516,6 +516,7 @@ void Renderer::setLabel(const std::vector<std::uint8_t>& bgra, UINT width, UINT 
     check_hresult(device_->CreateTexture2D(&desc, &data, texture.put()));
     labelView_ = nullptr;
     check_hresult(device_->CreateShaderResourceView(texture.get(), nullptr, labelView_.put()));
+    labelName_ = name;
 }
 
 void Renderer::draw(const View& view, const crt::Tube& tube, const crt::Settings& settings)

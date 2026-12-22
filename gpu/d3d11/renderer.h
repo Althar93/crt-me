@@ -6,6 +6,7 @@
 #include <winrt/base.h>
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "core/hdr_image.h"
@@ -59,7 +60,8 @@ public:
     // A picture of our own that View::card shows in place of the captured screen.
     void setCard(const std::vector<std::uint8_t>& bgra, UINT width, UINT height);
     // The name shown where View::label says, clear of the tube's own picture.
-    void setLabel(const std::vector<std::uint8_t>& bgra, UINT width, UINT height);
+    void setLabel(const std::wstring& name, const std::vector<std::uint8_t>& bgra, UINT width, UINT height);
+    const std::wstring& labelName() const { return labelName_; }
     // Lettering that View::caption lays over the picture, clear where its alpha is zero.
     void setCaption(const std::vector<std::uint8_t>& bgra, UINT width, UINT height);
     void draw(const View& view, const crt::Tube& tube, const crt::Settings& settings);
@@ -107,6 +109,7 @@ private:
     winrt::com_ptr<ID3D11ShaderResourceView> cardView_;
     winrt::com_ptr<ID3D11ShaderResourceView> captionView_;
     winrt::com_ptr<ID3D11ShaderResourceView> labelView_;
+    std::wstring labelName_;
     UINT cardWidth_ = 0, cardHeight_ = 0;
     D3D11_TEXTURE2D_DESC sourceDesc_{};
     Buffer signal_, wire_, decoded_, bled_, lines_, haloEmission_, halo_;

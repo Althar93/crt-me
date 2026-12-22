@@ -18,6 +18,7 @@ public:
     // frameEvent is signalled whenever a new frame is waiting.
     void start(HMONITOR monitor, ID3D11Device* device, HANDLE frameEvent);
     void stop();
+    bool running() const { return pool_ != nullptr; }
     // Hands the newest waiting frame to the renderer.
     bool poll(Renderer& renderer);
     // When Windows composed the frame last handed over, in seconds on the performance counter.

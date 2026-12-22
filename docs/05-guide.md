@@ -144,6 +144,10 @@ python tools/regress.py
 
 Tray choices and window positions are saved in `crt-me.settings.json` beside `crt-me.exe` and restored at the next start. Delete the file to go back to the defaults.
 
+## Locked pointer
+
+Locked, a pointer resting on the picture is hidden after two seconds and returns as soon as it moves. Clicks still pass through. If it ever stays hidden after CRT-me has stopped, start CRT-me again, which shows it.
+
 ## Benchmark
 
 *Benchmark: show FPS and latency* in the tray menu puts both at the bottom right of the picture, through the tube. FPS is the frames the overlay draws a second, which falls when nothing changes. Latency is from a change on the screen being captured to its being shown, without the display's own delay; a still screen has none to measure.

@@ -2,6 +2,12 @@
 
 CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork.
 
+## Unreleased
+
+- Nothing is captured while the overlay is hidden or minimised.
+- Locked, the pointer now disappears once it has rested on the picture for two seconds, and returns when moved.
+- Locking, or unlocking, in full screen now leaves the black surround as it was.
+
 ## 0.5.0 (22 December 2026)
 
 - The green source frame is drawn as the yellow one is: a thin outline with heavier corners and edge marks.
