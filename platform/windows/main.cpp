@@ -19,6 +19,9 @@
 
 #include "core/signal.h"
 #include "gpu/d3d11/renderer.h"
+#include "platform/windows/about.h"
+#include "platform/windows/profile.h"
+#include "platform/windows/shadow.h"
 #include "platform/windows/capture.h"
 #include "platform/windows/image_io.h"
 #include "platform/windows/source_frame.h"
@@ -30,11 +33,13 @@ namespace {
 constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kModalTimer = 1;
 constexpr UINT kHoverTimer = 2;
+constexpr UINT kExitTimer = 3; // closes the program once the set has switched off
 constexpr int kHotkeyEdit = 1;
 constexpr int kHotkeyShot = 2;
 constexpr UINT kOutputSnapped = WM_APP + 5;
 
 // Parts of the window that can be grabbed.
+enum Button { kNoButton, kPowerButton, kHelpButton, kSourceButton, kShotButton }; // at the output's top right
 enum Zone : int { kZoneLeft = 1, kZoneRight = 2, kZoneTop = 4, kZoneBottom = 8, kZoneMove = 16 };
 
 // Sizes at 100% scaling. The grip position must match the shader.
@@ -51,7 +56,10 @@ enum MenuId : UINT {
     kMenuPal, kMenuNtsc, kMenuC64,
     kMenuIdeal, kMenuTypical, kMenuWorn, kMenuOverscan, kMenuTrails, kMenuPower, kMenuDegauss,
     kMenuMatchPixels, kMenuShot, kMenuShotFolder, kMenuShotPng, kMenuShotJpg,
-    kMenuBleedOff, kMenuBleedTypical, kMenuBleedHeavy, kMenuRollingScan
+    kMenuBleedOff, kMenuBleedTypical, kMenuBleedHeavy, kMenuRollingScan,
+    kMenuUnitBuiltIn, kMenuUnitFolder, kMenuExactMask, kMenuSoftEdge, kMenuAbout,
+    kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrain, kMenuBurnIn,
+    kMenuUnitFirst = 1000, // one for each file in the units folder
 };
 
 // The times one captured frame passed each stage, in seconds on the performance counter.
@@ -61,6 +69,7 @@ struct Sample {
 };
 
 struct App {
+    Shadow shadow;
     HWND dim = nullptr;         // darkens everything behind a selected output (separate frames)
     bool dimmed = false;
     float outputFrame = 1;       // opacity of the yellow frame
@@ -99,6 +108,13 @@ struct App {
     bool ready = false;
     bool dirty = false; // a redraw is waiting for the screen
     long long drawnField = -1;
+    ULONGLONG aboutSince = 0;         // when the About card went up; 0 while it is down
+    bool aboutButton = false;
+    bool saveFailed = false;          // so that the failure is only reported once
+    Unit unit;                       // the set in use
+    std::wstring unitFile;           // its file in the units folder; empty for the built-in set
+    std::filesystem::file_time_type unitStamp{}; // when that file was last read
+    std::vector<std::wstring> unitList;          // the files offered by the open menu
     double drawnAt = 0;
     bool powered = true;
     double switchedAt = 0;  // when the power last changed
@@ -116,6 +132,16 @@ struct App {
     bool highlight = false;
     int zone = 0;
     ULONGLONG introUntil = 0;
+    Button pressed = kNoButton; // the corner button held down
+    bool ignorePointer = false; // for the unit test: the frame must not depend on the mouse
+    bool exiting = false;       // switching off before closing
+    bool helpWasUp = false;     // whether the card was up when help was pressed
+    RECT beforeFull{};          // where the output was before a double-click filled the screen
+    ULONGLONG pressedAt = 0;    // the last press on a separate output, to tell a double one
+    POINT pressedWhere{};
+    POINT cursorAt{};           // where the pointer last was, and when it got there
+    ULONGLONG cursorMoved = 0;
+    ULONGLONG frameWanted = 0;  // when the yellow frame was last asked for
 
     // Self-test statistics.
     int frames = 0;
@@ -180,6 +206,7 @@ bool animating()
     return app.settings.connection == crt::Connection::Composite
         || app.settings.connection == crt::Connection::Rf
         || app.settings.condition != crt::Condition::Ideal || app.settings.trails
+        || app.settings.faintTail || app.settings.doming || app.settings.burnIn
         || app.settings.rollingScan
         || now - app.degaussedAt < 2.2;
 }
@@ -207,6 +234,12 @@ View currentView()
     return view;
 }
 
+// The card is drawn dot for dot at the signal's width where its text fits that way.
+int aboutWidth()
+{
+    return app.settings.signalWidth <= 410 ? std::max(app.settings.signalWidth, 256) : 320;
+}
+
 void redraw()
 {
     if (!app.ready || !IsWindowVisible(app.hwnd))
@@ -221,8 +254,15 @@ void redraw()
     view.separateFrames = app.separateFrames;
     view.frameOpacity = app.outputFrame;
     view.borderWidth = app.editMode ? 6.0f : 0.0f;
+    view.shadow = true;
     view.testPattern = app.testPattern;
     view.showControls = app.highlight && !app.dimmed; // a selected output is just the picture
+    if (app.aboutSince) {
+        view.card = true;
+        view.cropOrigin[0] = view.cropOrigin[1] = 0;
+        view.cropSize[0] = float(aboutWidth());
+        view.cropSize[1] = float(app.settings.signalHeight);
+    }
     view.activeZone = app.zone;
     view.seconds = view.time - app.drawnAt;
     app.drawnAt = view.time;
@@ -255,15 +295,15 @@ void pumpCapture()
     if (app.ready && app.capture.poll(app.renderer)) {
         ++app.frames;
         app.arrivedAt = seconds();
-        // While the signal is animating, the next field picks the new picture up.
-        if (!animating())
-            redraw();
+        redraw(); // at once: waiting for the next field would add up to 20 ms
     }
 }
 
 void animate()
 {
-    if (app.dirty || (animating() && currentField() != app.drawnField))
+    // While new pictures are arriving they set the pace; fields fill the gaps.
+    const bool arriving = seconds() - app.arrivedAt < 0.022;
+    if (app.dirty || (!arriving && animating() && currentField() != app.drawnField))
         redraw();
 }
 
@@ -321,7 +361,7 @@ bool isApplication(HWND window)
     for (const wchar_t* other : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd", L"NotifyIconOverflowWindow",
              L"TopLevelWindowForOverflowXamlIsland", L"XamlExplorerHostIslandWindow", L"ForegroundStaging",
              L"Windows.UI.Core.CoreWindow", L"Progman", L"WorkerW", L"#32768", L"crt-me.overlay",
-             L"crt-me.source", L"crt-me.dim"})
+             L"crt-me.source", L"crt-me.dim", L"crt-me.shadow"})
         if (!wcscmp(name, other))
             return false;
     return true;
@@ -467,12 +507,37 @@ void updateDim()
     }
 }
 
-// While the output is selected both frames are gone. Otherwise they are half see-through, and
-// solid with the pointer at them.
+// The buttons in the output's top right corner, where tubeMain() draws them.
+Button buttonAt(POINT p)
+{
+    RECT r;
+    GetWindowRect(app.hwnd, &r);
+    auto on = [&](int fromRight) {
+        return std::hypot(p.x - (r.right - scaled(fromRight)), p.y - (r.top + scaled(28))) <= scaled(15);
+    };
+    if (!app.separateFrames)
+        return kNoButton;
+    return on(28) ? kPowerButton : on(62) ? kHelpButton : on(96) ? kSourceButton
+        : on(130) ? kShotButton : kNoButton;
+}
+
+void noteCursor()
+{
+    POINT at{};
+    if (GetCursorPos(&at) && (at.x != app.cursorAt.x || at.y != app.cursorAt.y)) {
+        app.cursorAt = at;
+        app.cursorMoved = GetTickCount64();
+    }
+}
+
+// The yellow frame and its buttons come up when the pointer moves over the output (anywhere, while
+// the output is selected) or rests at its edge, then fade away. The green one
+// is half see-through, solid with the pointer at it, and gone while the output is selected.
 void updateFrames()
 {
     if (!app.separateFrames)
         return;
+    noteCursor();
     POINT cursor{};
     GetCursorPos(&cursor);
     auto atEdge = [&cursor](HWND window) {
@@ -484,18 +549,128 @@ void updateFrames()
         InflateRect(&inner, -reach, -reach);
         return PtInRect(&outer, cursor) && !PtInRect(&inner, cursor);
     };
-    app.source.setOpacity(app.dimmed ? 0 : atEdge(app.source.hwnd()) ? 255 : 128);
-    const float output = app.dimmed ? 0.0f : app.editMode || atEdge(app.hwnd) ? 1.0f : 0.5f;
+    const bool aiming = app.pressed == kSourceButton;
+    app.source.setOpacity(aiming ? 255 : app.dimmed ? 0 : atEdge(app.source.hwnd()) ? 255 : 128);
+    const ULONGLONG now = GetTickCount64();
+    RECT outputRect;
+    GetWindowRect(app.hwnd, &outputRect);
+    const bool stirred = now - app.cursorMoved < 100 && (app.dimmed || PtInRect(&outputRect, cursor));
+    // The buttons lie further in than the edge band, so they count too.
+    const bool pointed = !app.ignorePointer && (stirred || atEdge(app.hwnd) || buttonAt(cursor));
+    if (app.editMode || pointed || app.pressed || now < app.introUntil)
+        app.frameWanted = now;
+    constexpr float kHoldMs = 1500, kFadeMs = 500;
+    const float wanted = std::clamp(1.0f - (float(now - app.frameWanted) - kHoldMs) / kFadeMs, 0.0f, 1.0f);
+    // Coming up takes about a sixth of a second; going is timed above.
+    const float output = std::min(wanted, app.outputFrame + 0.2f);
     if (output != app.outputFrame) {
         app.outputFrame = output;
         redraw();
     }
 }
 
+void showAbout(bool show)
+{
+    if (show) {
+        app.renderer.setCard(drawAboutCard(aboutWidth(), app.settings.signalHeight),
+            UINT(aboutWidth()), UINT(app.settings.signalHeight));
+        app.aboutSince = GetTickCount64();
+        app.aboutButton = true; // the click that chose it does not count
+        if (!app.powered) {
+            app.powered = true;
+            app.switchedAt = seconds();
+        }
+        ShowWindow(app.hwnd, SW_SHOWNA);
+        SetWindowPos(app.hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    } else {
+        app.aboutSince = 0;
+    }
+    redraw();
+}
+
+// Esc, any click, or a minute takes the card down.
+void updateAbout()
+{
+    if (!app.aboutSince)
+        return;
+    const bool down = GetAsyncKeyState(VK_LBUTTON) < 0 || GetAsyncKeyState(VK_RBUTTON) < 0;
+    const bool clicked = down && !app.aboutButton;
+    app.aboutButton = down;
+    const ULONGLONG up = GetTickCount64() - app.aboutSince;
+    if (GetAsyncKeyState(VK_ESCAPE) < 0 || (clicked && up > 500 && !app.menuOpen) || up > 60000)
+        showAbout(false);
+}
+
+// A selected output is being watched, so a pointer left lying on it is put away.
+bool cursorIdle()
+{
+    return app.selected && !app.editMode && !app.menuOpen && GetTickCount64() - app.cursorMoved > 2000;
+}
+
+// Windows lets a program hide the pointer only over its own windows. The darkened surround is one,
+// but lets clicks through, so while the pointer rests it is made to take it.
+void updateCursor()
+{
+    noteCursor();
+    const bool hide = cursorIdle();
+    if (app.dim) {
+        const LONG_PTR style = GetWindowLongPtrW(app.dim, GWL_EXSTYLE);
+        const LONG_PTR wanted = hide && app.dimmed ? style & ~LONG_PTR(WS_EX_TRANSPARENT) : style | WS_EX_TRANSPARENT;
+        if (wanted != style) {
+            SetWindowLongPtrW(app.dim, GWL_EXSTYLE, wanted);
+            // Where it is already: this only makes Windows ask again whose pointer it is.
+            SetCursorPos(app.cursorAt.x, app.cursorAt.y);
+        }
+    }
+    const HWND under = WindowFromPoint(app.cursorAt);
+    if (hide && (under == app.hwnd || under == app.dim))
+        SetCursor(nullptr);
+}
+
+LRESULT CALLBACK dimProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    // It is only ever hit while the pointer is resting, or in the moment it starts to move again.
+    if (message == WM_SETCURSOR) {
+        noteCursor();
+        SetCursor(cursorIdle() ? nullptr : LoadCursorW(nullptr, IDC_ARROW));
+        return TRUE;
+    }
+    if (message == WM_MOUSEACTIVATE)
+        return MA_NOACTIVATE;
+    return DefWindowProcW(hwnd, message, wparam, lparam);
+}
+
+void updateShadow()
+{
+    app.shadow.follow(app.hwnd, app.tube, app.settings.curved, app.settings.softEdge && app.settings.enabled);
+}
+
+// Closes the program, letting the set switch off first where that can be seen. Asking again
+// while it does closes at once.
+void beginExit()
+{
+    if (app.exiting || !app.ready || !app.powered || !app.settings.enabled || !IsWindowVisible(app.hwnd)) {
+        DestroyWindow(app.hwnd);
+        return;
+    }
+    app.exiting = true;
+    // Only the set is left on screen while it goes.
+    app.aboutSince = 0;
+    app.selected = false;
+    updateDim();
+    app.source.show(false);
+    app.highlight = false;
+    app.outputFrame = 0;
+    app.powered = false;
+    app.switchedAt = seconds();
+    redraw();
+    SetTimer(app.hwnd, kExitTimer, UINT(crt::kPowerOffSeconds * 1000) + 100, nullptr);
+}
+
 void createDim(HINSTANCE instance)
 {
     WNDCLASSEXW wc{sizeof(wc)};
-    wc.lpfnWndProc = DefWindowProcW;
+    wc.lpfnWndProc = dimProc;
     wc.hInstance = instance;
     wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     wc.lpszClassName = L"crt-me.dim";
@@ -529,6 +704,7 @@ void setSeparateFrames(bool separate)
         const bool beside = output.left - info.rcWork.left >= width + 2 * margin;
         app.source.place(beside ? output.left - width - margin : info.rcWork.left + margin,
             beside ? output.top : info.rcWork.top + margin, 2);
+        app.frameWanted = GetTickCount64(); // show where the output is
     }
     app.source.show(separate && IsWindowVisible(app.hwnd));
     updateDim();
@@ -566,6 +742,74 @@ std::filesystem::path settingsFile()
     return programFolder() / L"crt-me.settings.json";
 }
 
+std::filesystem::path unitsFolder()
+{
+    return programFolder() / L"units";
+}
+
+bool readUnit(const std::filesystem::path& file, Unit& unit, std::wstring& error)
+{
+    std::ifstream in(file, std::ios::binary);
+    std::string text(64 * 1024, '\0');
+    in.read(text.data(), std::streamsize(text.size()));
+    if (!in.eof()) {
+        error = in.gcount() ? L"the file is too large for a unit" : L"the file cannot be read";
+        return false;
+    }
+    text.resize(size_t(in.gcount()));
+    return parseUnit(text, unit, error);
+}
+
+// Puts a unit to work, moving to an input it has if it lacks the one in use.
+void applyUnit(const Unit& unit)
+{
+    app.unit = unit;
+    app.tube = unit.tube;
+    if (!(unit.inputs & (1u << int(app.settings.connection))))
+        for (const crt::Connection input : {crt::Connection::Composite, crt::Connection::SVideo,
+                 crt::Connection::Rgb, crt::Connection::Rf})
+            if (unit.inputs & (1u << int(input))) {
+                app.settings.connection = input;
+                break;
+            }
+}
+
+// An empty name is the built-in set. On failure the picture stays as it was.
+void chooseUnit(const std::wstring& file)
+{
+    Unit unit;
+    std::wstring error;
+    if (!file.empty() && !readUnit(unitsFolder() / file, unit, error)) {
+        notify(file + L": " + error);
+        return;
+    }
+    std::error_code ignored;
+    app.unitFile = file;
+    app.unitStamp = file.empty() ? std::filesystem::file_time_type{}
+                                 : std::filesystem::last_write_time(unitsFolder() / file, ignored);
+    applyUnit(unit);
+}
+
+// Takes up changes saved to the file of the set in use.
+void reloadUnit()
+{
+    if (app.unitFile.empty())
+        return;
+    std::error_code gone;
+    const auto stamp = std::filesystem::last_write_time(unitsFolder() / app.unitFile, gone);
+    if (gone || stamp == app.unitStamp)
+        return;
+    app.unitStamp = stamp;
+    Unit unit;
+    std::wstring error;
+    if (readUnit(unitsFolder() / app.unitFile, unit, error)) {
+        applyUnit(unit);
+        redraw();
+    } else {
+        notify(app.unitFile + L": " + error);
+    }
+}
+
 // Writes the settings file if anything has changed since it was last written.
 void saveState()
 {
@@ -582,16 +826,30 @@ void saveState()
         state.source = app.source.sourceRect();
     state.sourceScale = app.source.scale();
     state.sourceExact = app.source.exact();
+    state.unit = app.unitFile;
     const std::string text = toJson(state);
     if (text == app.savedState)
         return;
     // Written aside and then renamed, so that a crash cannot leave half a file.
     const std::filesystem::path file = settingsFile(), aside = file.wstring() + L".new";
-    std::ofstream out(aside, std::ios::binary | std::ios::trunc);
-    out << text;
-    out.close();
-    if (out && MoveFileExW(aside.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING))
+    auto write = [&text](const std::filesystem::path& to) {
+        std::ofstream out(to, std::ios::binary | std::ios::trunc);
+        out << text;
+        out.close();
+        return !out.fail();
+    };
+    bool saved = write(aside) && MoveFileExW(aside.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING);
+    // An editor with the file open can stop it being replaced but still let it be written to.
+    if (!saved && write(file)) {
+        saved = true;
+        DeleteFileW(aside.c_str());
+    }
+    if (saved) {
         app.savedState = text;
+    } else if (!app.saveFailed) {
+        notify(L"Settings could not be saved. Is " + file.filename().wstring() + L" open or read-only?");
+    }
+    app.saveFailed = !saved;
 }
 
 UserState loadState()
@@ -765,10 +1023,10 @@ void showTrayMenu()
         item(kMenuNtsc, L"NTSC (60 Hz)", ntsc);
         item(kMenuC64, L"Commodore 64, PAL (50.12 Hz)", s.standard == crt::Standard::C64Pal);
         line();
-        item(kMenuRgb, L"Input: RGB", rgb);
-        item(kMenuSVideo, L"Input: S-Video", s.connection == crt::Connection::SVideo);
-        item(kMenuComposite, L"Input: composite", s.connection == crt::Connection::Composite);
-        item(kMenuRf, L"Input: aerial / RF", s.connection == crt::Connection::Rf);
+        item(kMenuRgb, L"Input: RGB", rgb, (app.unit.inputs & 1) != 0);
+        item(kMenuSVideo, L"Input: S-Video", s.connection == crt::Connection::SVideo, (app.unit.inputs & 2) != 0);
+        item(kMenuComposite, L"Input: composite", s.connection == crt::Connection::Composite, (app.unit.inputs & 4) != 0);
+        item(kMenuRf, L"Input: aerial / RF", s.connection == crt::Connection::Rf, (app.unit.inputs & 8) != 0);
         line();
         item(kMenuLines240, L"240 lines", s.signalHeight == 240);
         item(kMenuLines288, L"288 lines (PAL)", s.signalHeight == 288, !ntsc);
@@ -786,8 +1044,19 @@ void showTrayMenu()
             item(kMenuBleedHeavy, L"Heavy", s.bleed == 2);
         }, !rgb);
         item(kMenuTrails, L"Phosphor trails (emulated)", s.trails);
+        group(L"Phosphor and tube", [&] {
+            item(kMenuSaturation, L"Phosphor saturation", s.saturation);
+            item(kMenuScatter, L"Electron scatter", s.scatter);
+            item(kMenuDoming, L"Mask doming", s.doming);
+            item(kMenuTail, L"Long faint tail", s.faintTail);
+            line();
+            item(kMenuGrain, L"Phosphor grain (emulated)", s.grain);
+            item(kMenuBurnIn, L"Burn-in (emulated, sped up)", s.burnIn);
+        });
         item(kMenuRollingScan, L"Rolling scan (emulated)", s.rollingScan);
         item(kMenuBoost, L"Brightness boost (emulated)", s.brightnessBoost);
+        item(kMenuExactMask, L"Pixel-exact mask (emulated)", s.exactMask);
+        item(kMenuSoftEdge, L"Shadow around the set (emulated)", s.softEdge);
     });
     group(L"TV set and room", [&] {
         item(kMenuIdeal, L"Set: faultless", s.condition == crt::Condition::Ideal);
@@ -805,6 +1074,28 @@ void showTrayMenu()
         item(kMenuRoomDim, L"Dim room", s.room == 1);
         item(kMenuRoomLit, L"Lit room", s.room == 2);
     });
+    // Read afresh each time, so that files added or removed show without a restart.
+    app.unitList.clear();
+    group(L"TV unit", [&] {
+        item(kMenuUnitBuiltIn, L"Built-in 14-inch slot mask", app.unitFile.empty());
+        std::error_code ignored;
+        for (const auto& entry : std::filesystem::directory_iterator(unitsFolder(), ignored))
+            if (entry.path().extension() == L".json" && app.unitList.size() < 200)
+                app.unitList.push_back(entry.path().filename().wstring());
+        std::sort(app.unitList.begin(), app.unitList.end());
+        for (size_t i = 0; i < app.unitList.size(); ++i) {
+            const std::wstring& file = app.unitList[i];
+            Unit unit;
+            std::wstring error, label;
+            const bool good = readUnit(unitsFolder() / file, unit, error);
+            label = good ? unit.name : file + L" (has a mistake: choose to see it)";
+            for (size_t at = label.find(L'&'); at != std::wstring::npos; at = label.find(L'&', at + 2))
+                label.insert(at, 1, L'&'); // a single & would underline the next letter
+            item(kMenuUnitFirst + UINT(i), label.c_str(), app.unitFile == file);
+        }
+        line();
+        item(kMenuUnitFolder, L"Open units folder", false);
+    });
     group(L"Screenshots", [&] {
         item(kMenuShot, L"Save screenshot\tCtrl+Alt+S", false);
         item(kMenuShotFolder, L"Open screenshots folder", false);
@@ -813,6 +1104,7 @@ void showTrayMenu()
         item(kMenuShotJpg, L"Save as JPG", app.shotJpeg);
     });
     line();
+    item(kMenuAbout, L"About CRT-me " CRTME_VERSION, app.aboutSince != 0);
     item(kMenuExit, L"Exit", false);
 
     POINT cursor;
@@ -857,9 +1149,54 @@ void keepAspect(WPARAM edge, RECT& r)
 }
 
 // The separate output does its own dragging and resizing. Windows' own would give it the keyboard.
+// Grows the output to fill its monitor in the same shape, as far as the shorter side allows,
+// and puts it back the next time.
+void toggleFullscreen()
+{
+    RECT now;
+    GetWindowRect(app.hwnd, &now);
+    MONITORINFO info{sizeof(info)};
+    GetMonitorInfoW(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST), &info);
+    const RECT screen = info.rcMonitor;
+    const int screenW = screen.right - screen.left, screenH = screen.bottom - screen.top;
+    const int width = now.right - now.left, height = now.bottom - now.top;
+    const double scale = std::min(double(screenW) / width, double(screenH) / height);
+    const int fullW = int(std::lround(width * scale)), fullH = int(std::lround(height * scale));
+    const int left = screen.left + (screenW - fullW) / 2, top = screen.top + (screenH - fullH) / 2;
+    RECT to{left, top, left + fullW, top + fullH};
+    // Within a pixel of full already: go back.
+    if (std::abs(width - fullW) <= 1 && std::abs(height - fullH) <= 1 && std::abs(now.left - left) <= 1
+        && std::abs(now.top - top) <= 1) {
+        to = app.beforeFull;
+        if (IsRectEmpty(&to)) { // it was already full when the program started
+            const int h = screenH * 3 / 5, w = h * width / height;
+            to = {screen.left + (screenW - w) / 2, screen.top + (screenH - h) / 2, 0, 0};
+            to.right = to.left + w;
+            to.bottom = to.top + h;
+        }
+    } else {
+        app.beforeFull = now;
+    }
+    SetWindowPos(app.hwnd, nullptr, to.left, to.top, to.right - to.left, to.bottom - to.top,
+        SWP_NOZORDER | SWP_NOACTIVATE);
+    app.buttonWasDown = true; // the press that did this is not also a click outside
+    redraw();
+}
+
 void holdOutput()
 {
     GetCursorPos(&app.heldFrom);
+    const ULONGLONG now = GetTickCount64();
+    const bool twice = now - app.pressedAt <= GetDoubleClickTime()
+        && std::abs(app.heldFrom.x - app.pressedWhere.x) <= GetSystemMetrics(SM_CXDOUBLECLK)
+        && std::abs(app.heldFrom.y - app.pressedWhere.y) <= GetSystemMetrics(SM_CYDOUBLECLK);
+    app.pressedAt = twice ? 0 : now;
+    app.pressedWhere = app.heldFrom;
+    if (twice) {
+        toggleFullscreen();
+        selectOutput();
+        return;
+    }
     GetWindowRect(app.hwnd, &app.heldRect);
     app.heldZone = zoneAt(app.heldFrom);
     app.held = app.sizing = true;
@@ -920,15 +1257,62 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             return MA_NOACTIVATE; // the running program keeps the keyboard
         break;
     case WM_LBUTTONDOWN:
-        if (app.separateFrames)
-            holdOutput();
+        if (app.separateFrames) {
+            POINT cursor{};
+            GetCursorPos(&cursor);
+            // Only a button that can be seen can be pressed.
+            if (app.outputFrame > 0.1f && buttonAt(cursor)) {
+                app.pressed = buttonAt(cursor);
+                app.helpWasUp = app.aboutSince != 0; // the press itself takes the card down
+                if (app.pressed == kSourceButton) {
+                    app.selected = false; // the screen has to be seen to be aimed at
+                    SetCursor(LoadCursorW(nullptr, IDC_CROSS));
+                }
+                SetCapture(hwnd);
+            } else {
+                holdOutput();
+            }
+        }
         return 0;
+    case WM_NCLBUTTONDBLCLK: // the single window: its grip, or anywhere in move / resize mode
+        if (wparam == HTCAPTION) {
+            toggleFullscreen();
+            return 0;
+        }
+        break;
     case WM_MOUSEMOVE:
+        if (app.pressed == kSourceButton) {
+            POINT cursor{};
+            RECT output;
+            GetCursorPos(&cursor);
+            GetWindowRect(hwnd, &output);
+            SetCursor(LoadCursorW(nullptr, IDC_CROSS));
+            // Not while still on the output: that would aim at whatever lies behind it.
+            if (!PtInRect(&output, cursor))
+                app.source.aim(cursor);
+        }
         if (app.held)
             moveHeldOutput();
         return 0;
     case WM_LBUTTONUP:
     case WM_CAPTURECHANGED:
+        if (app.pressed) {
+            const Button button = app.pressed;
+            app.pressed = kNoButton; // first: releasing the capture calls back here
+            POINT cursor{};
+            GetCursorPos(&cursor);
+            const bool chosen = message == WM_LBUTTONUP && buttonAt(cursor) == button;
+            ReleaseCapture();
+            if (button == kSourceButton)
+                app.source.drop();
+            if (chosen && button == kPowerButton)
+                PostMessageW(hwnd, WM_COMMAND, kMenuExit, 0);
+            if (chosen && button == kShotButton)
+                PostMessageW(hwnd, WM_COMMAND, kMenuShot, 0);
+            if (chosen && button == kHelpButton)
+                showAbout(!app.helpWasUp);
+            return 0;
+        }
         releaseOutput();
         return 0;
     case WM_NCHITTEST:
@@ -936,9 +1320,18 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             return HTCLIENT; // never a "title bar": see holdOutput
         return (app.editMode || app.interactive) ? hitTest(lparam) : HTTRANSPARENT;
     case WM_SETCURSOR:
+        noteCursor(); // this arrives before the timer has seen the pointer move
+        if (hwnd == app.hwnd && LOWORD(lparam) == HTCLIENT && cursorIdle()) {
+            SetCursor(nullptr);
+            return TRUE;
+        }
         if (app.separateFrames && LOWORD(lparam) == HTCLIENT) {
             POINT cursor{};
             GetCursorPos(&cursor);
+            if (buttonAt(cursor)) {
+                SetCursor(LoadCursorW(nullptr, IDC_HAND));
+                return TRUE;
+            }
             const int zone = zoneAt(cursor);
             const bool across = zone & (kZoneLeft | kZoneRight), down = zone & (kZoneTop | kZoneBottom);
             const bool falling = !(zone & kZoneLeft) == !(zone & kZoneTop); // top-left or bottom-right
@@ -961,6 +1354,8 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         reinterpret_cast<MINMAXINFO*>(lparam)->ptMinTrackSize = {320, 240};
         return 0;
     case WM_WINDOWPOSCHANGED:
+        if (app.ready)
+            updateShadow(); // at once while dragging, without waiting for the timer
         if (app.ready) {
             auto pos = reinterpret_cast<WINDOWPOS*>(lparam);
             if (!(pos->flags & SWP_NOSIZE))
@@ -991,14 +1386,24 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             returnFocus();
         return 0;
     case WM_TIMER:
+        if (wparam == kExitTimer) {
+            DestroyWindow(hwnd);
+            return 0;
+        }
+        if (wparam == kHoverTimer && app.exiting)
+            return 0; // nothing may bring the frames back
         if (wparam == kHoverTimer) {
             updateHover();
             updateSelection();
             updateDim();
             updateFrames();
+            updateAbout();
+            updateCursor();
+            updateShadow();
             if (GetTickCount64() - app.savedWhen > 1000) {
                 app.savedWhen = GetTickCount64();
                 saveState();
+                reloadUnit();
             }
         }
         else {
@@ -1036,7 +1441,13 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             || (LOWORD(wparam) >= kMenuLines240 && LOWORD(wparam) <= kMenuLines288)
             || (LOWORD(wparam) >= kMenuPal && LOWORD(wparam) <= kMenuC64))
             forgetDetection();
+        if (LOWORD(wparam) >= kMenuUnitFirst && LOWORD(wparam) - kMenuUnitFirst < app.unitList.size())
+            chooseUnit(app.unitList[LOWORD(wparam) - kMenuUnitFirst]);
         switch (LOWORD(wparam)) {
+        case kMenuUnitBuiltIn: chooseUnit(L""); break;
+        case kMenuUnitFolder:
+            ShellExecuteW(nullptr, L"open", unitsFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            break;
         case kMenuBleedOff: app.settings.bleed = 0; break;
         case kMenuBleedTypical: app.settings.bleed = 1; break;
         case kMenuBleedHeavy: app.settings.bleed = 2; break;
@@ -1057,9 +1468,18 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             redraw();
             break;
         case kMenuAspect: app.lockAspect = !app.lockAspect; break;
-        case kMenuExit: DestroyWindow(hwnd); break;
+        case kMenuExit: beginExit(); break;
         case kMenuCrt: app.settings.enabled = !app.settings.enabled; break;
         case kMenuBoost: app.settings.brightnessBoost = !app.settings.brightnessBoost; break;
+        case kMenuExactMask: app.settings.exactMask = !app.settings.exactMask; break;
+        case kMenuSoftEdge: app.settings.softEdge = !app.settings.softEdge; break;
+        case kMenuSaturation: app.settings.saturation = !app.settings.saturation; break;
+        case kMenuScatter: app.settings.scatter = !app.settings.scatter; break;
+        case kMenuDoming: app.settings.doming = !app.settings.doming; break;
+        case kMenuTail: app.settings.faintTail = !app.settings.faintTail; break;
+        case kMenuGrain: app.settings.grain = !app.settings.grain; break;
+        case kMenuBurnIn: app.settings.burnIn = !app.settings.burnIn; break;
+        case kMenuAbout: showAbout(!app.aboutSince); break;
         case kMenuWhite9300: app.settings.white9300K = true; break;
         case kMenuWhiteD65: app.settings.white9300K = false; break;
         case kMenuSignal256: app.settings.signalWidth = 256; break;
@@ -1124,6 +1544,9 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         else
             KillTimer(hwnd, kModalTimer);
         return 0;
+    case WM_CLOSE: // Alt+F4, or closing from the taskbar
+        beginExit();
+        return 0;
     case WM_DESTROY:
         saveState();
         trayIcon(NIM_DELETE);
@@ -1150,6 +1573,7 @@ void restoreState()
 {
     const UserState state = loadState();
     app.settings = state.settings;
+    chooseUnit(state.unit);
     app.lockAspect = state.lockAspect;
     app.matchPixels = state.matchPixels;
     app.shotJpeg = state.jpeg;
@@ -1409,6 +1833,80 @@ void snapDragTest(bool& outputSnapped, bool& sourceSnapped, bool& pixelsMatched)
     DestroyWindow(target);
 }
 
+// Checks that a saved unit file is taken up while the program runs, and that a broken one is
+// not. Touches neither mouse nor keyboard: crt-me --unittest report.txt
+int unitTest(const std::wstring& reportPath)
+{
+    FILE* report = nullptr;
+    if (_wfopen_s(&report, reportPath.c_str(), L"w") != 0 || !report)
+        return 2;
+    const std::wstring file = L"zz-unit-test.json";
+    const std::filesystem::path path = unitsFolder() / file;
+    auto write = [&path](const char* text) {
+        std::ofstream(path, std::ios::binary | std::ios::trunc) << text;
+    };
+    write(R"({"name": "test", "mask": {"type": "grille", "pitchMm": 0.8}, "inputs": ["rf"]})");
+    chooseUnit(file);
+    run(500);
+    const bool chosen = app.tube.mask == crt::Mask::Grille && app.settings.connection == crt::Connection::Rf;
+    run(1100);
+    write(R"({"name": "test", "mask": {"type": "dot", "pitchMm": 0.5}})");
+    run(2500);
+    const bool reloaded = app.tube.mask == crt::Mask::Dot && app.tube.triadPitchMm == 0.5f;
+    write(R"({"name": "test", "mask": {"type": )");
+    run(2500);
+    const bool kept = app.tube.mask == crt::Mask::Dot;
+    chooseUnit(L"");
+    const bool builtIn = app.tube.mask == crt::Mask::Slot;
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+    // The yellow frame shows when the frames are separated and is gone a few seconds later,
+    // wherever the pointer is.
+    app.ignorePointer = true;
+    setSeparateFrames(true);
+    run(300);
+    const float shown = app.outputFrame;
+    app.introUntil = 0;
+    run(2600);
+    const float later = app.outputFrame;
+    setSeparateFrames(false);
+    // The About card goes up and comes down (Esc or a click would take it down sooner).
+    showAbout(true);
+    run(300);
+    const bool aboutUp = app.aboutSince != 0;
+    showAbout(false);
+    run(100);
+    // A double-click fills the screen in the same shape; another puts it back.
+    RECT before, full, back;
+    GetWindowRect(app.hwnd, &before);
+    toggleFullscreen();
+    GetWindowRect(app.hwnd, &full);
+    toggleFullscreen();
+    GetWindowRect(app.hwnd, &back);
+    MONITORINFO info{sizeof(info)};
+    GetMonitorInfoW(MonitorFromRect(&full, MONITOR_DEFAULTTONEAREST), &info);
+    const bool filled = full.bottom - full.top == info.rcMonitor.bottom - info.rcMonitor.top
+        || full.right - full.left == info.rcMonitor.right - info.rcMonitor.left;
+    const bool restored = EqualRect(&before, &back) != FALSE;
+    fprintf(report, "fills_screen=%d\nrestored=%d\n", filled, restored);
+    bool pass = chosen && reloaded && kept && builtIn && shown == 1.0f && later == 0.0f && aboutUp
+        && filled && restored;
+    // Closing switches the set off first: the window is still there part way, and gone after.
+    beginExit();
+    run(700);
+    const bool switching = IsWindow(app.hwnd) && !app.powered;
+    run(DWORD(crt::kPowerOffSeconds * 1000));
+    const bool closed = !IsWindow(app.hwnd);
+    fprintf(report, "switches_off_before_closing=%d\nthen_closes=%d\n", switching, closed);
+    pass = pass && switching && closed;
+    fprintf(report, "about_card_shown=%d\n", aboutUp);
+    fprintf(report, "yellow_frame_at_first=%.2f\nyellow_frame_later=%.2f\n", shown, later);
+    fprintf(report, "unit_chosen=%d\nreloaded_on_save=%d\nbroken_file_keeps_picture=%d\nbuilt_in_again=%d\nresult=%s\n",
+        chosen, reloaded, kept, builtIn, pass ? "PASS" : "FAIL");
+    fclose(report);
+    return pass ? 0 : 1;
+}
+
 // Times what dragging the frames costs, without touching the mouse.
 int perfTest(const std::wstring& reportPath)
 {
@@ -1450,9 +1948,10 @@ int perfTest(const std::wstring& reportPath)
     return 0;
 }
 
-// A small window behind the overlay that changes on every screen refresh, so that there is
-// always a new frame to capture. The two greys are close: it is not seen to flash.
-void changeSource(RECT at, const std::atomic<bool>& stop)
+// A small window behind the overlay that changes every so many screen refreshes, so that there
+// is a new frame to capture, as with a game (1) or a video at half the rate (2). The two greys
+// are close: it is not seen to flash.
+void changeSource(RECT at, int every, const std::atomic<bool>& stop)
 {
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = DefWindowProcW;
@@ -1475,7 +1974,8 @@ void changeSource(RECT at, const std::atomic<bool>& stop)
         GetClientRect(window, &client);
         FillRect(dc, &client, brushes[i & 1]);
         ReleaseDC(window, dc);
-        DwmFlush();
+        for (int refresh = 0; refresh < every; ++refresh)
+            DwmFlush();
     }
     for (HBRUSH brush : brushes)
         DeleteObject(brush);
@@ -1501,8 +2001,12 @@ std::string spread(const std::vector<Sample>& samples, Stage stage)
     if (ms.empty())
         return "no data";
     std::sort(ms.begin(), ms.end());
-    char text[80];
-    sprintf_s(text, "%6.2f / %6.2f  (%zu frames)", ms[ms.size() / 2], ms[ms.size() * 95 / 100], ms.size());
+    double total = 0;
+    for (double value : ms)
+        total += value;
+    char text[96];
+    sprintf_s(text, "%6.2f / %6.2f  mean %6.2f  (%zu frames)", ms[ms.size() / 2], ms[ms.size() * 95 / 100],
+        total / double(ms.size()), ms.size());
     return text;
 }
 
@@ -1538,7 +2042,8 @@ int benchTest(const std::wstring& reportPath)
     fprintf(report, "Live. Times are median / 95th percentile in ms. Windows stamps a captured frame with the\n"
         "time it is due on screen, so the app can get it early: a negative first stage.\n");
     for (const Mode& mode : modes) {
-        for (const bool moving : {true, false}) {
+        for (const int every : {1, 2, 0}) { // 0: nothing on the screen changes
+            const bool moving = every != 0;
             app.settings = defaults;
             app.settings.connection = mode.connection;
             app.settings.condition = mode.condition;
@@ -1547,7 +2052,7 @@ int benchTest(const std::wstring& reportPath)
             InflateRect(&patch, -(overlay.right - overlay.left) / 4, -(overlay.bottom - overlay.top) / 4);
             std::thread source;
             if (moving)
-                source = std::thread(changeSource, patch, std::cref(stop));
+                source = std::thread(changeSource, patch, every, std::cref(stop));
             redraw();
             run(1500);
             app.samples.clear();
@@ -1555,14 +2060,15 @@ int benchTest(const std::wstring& reportPath)
             const int framesBefore = app.frames;
             const double start = seconds(), cpu = processCpuSeconds();
             app.measuring = true;
-            run(6000);
+            run(12000);
             app.measuring = false;
             const double length = seconds() - start, busy = processCpuSeconds() - cpu;
             stop = true;
             if (source.joinable())
                 source.join();
 
-            fprintf(report, "\n%s, screen %s\n", mode.name, moving ? "changing" : "left alone");
+            fprintf(report, "\n%s, screen %s\n", mode.name,
+                every == 1 ? "changing every refresh" : every == 2 ? "changing every other refresh" : "left alone");
             fprintf(report, "  captured %.1f/s, drawn %.1f/s, CPU %.1f%% of one core\n",
                 (app.frames - framesBefore) / length, app.draws / length, 100.0 * busy / length);
             if (!moving)
@@ -1835,10 +2341,22 @@ int renderStill(int argc, wchar_t** argv)
     crt::PowerState power;
     std::wstring previous;
     int lines = 0, across = 0;
+    bool about = false, framed = false; // framed: with the yellow frame and close button
+    Unit unit; // the built-in set unless --unit names a file
     for (int i = 6; i < argc; ++i) {
         const std::wstring option = argv[i];
         if (option == L"--boost") settings.brightnessBoost = true;
         else if (option == L"--no-boost") settings.brightnessBoost = false;
+        else if (option == L"--exact-mask") settings.exactMask = true;
+        else if (option == L"--about") about = true;
+        else if (option == L"--no-soft-edge") settings.softEdge = false;
+        else if (option == L"--no-saturation") settings.saturation = false;
+        else if (option == L"--no-scatter") settings.scatter = false;
+        else if (option == L"--no-doming") settings.doming = false;
+        else if (option == L"--no-tail") settings.faintTail = false;
+        else if (option == L"--grain") settings.grain = true;
+        else if (option == L"--burn-in") settings.burnIn = true;
+        else if (option == L"--frame") framed = true;
         else if (option == L"--d65") settings.white9300K = false;
         else if (option == L"--off") settings.enabled = false;
         else if (option == L"--input" && i + 1 < argc) {
@@ -1877,6 +2395,13 @@ int renderStill(int argc, wchar_t** argv)
         else if (option == L"--no-halation") settings.halation = false;
         else if (option == L"--room" && i + 1 < argc) settings.room = _wtoi(argv[++i]);
         else if (option == L"--signal" && i + 1 < argc) across = _wtoi(argv[++i]);
+        else if (option == L"--unit" && i + 1 < argc) {
+            std::wstring error;
+            if (!readUnit(argv[++i], unit, error)) {
+                fwprintf(stderr, L"%ls: %ls\n", argv[i], error.c_str());
+                return 2;
+            }
+        }
         else return 2;
     }
     const bool ntsc = settings.standard == crt::Standard::Ntsc;
@@ -1896,8 +2421,16 @@ int renderStill(int argc, wchar_t** argv)
     View view;
     view.cropSize[0] = float(input.width);
     view.cropSize[1] = float(input.height);
+    if (about) {
+        const int cardAcross = settings.signalWidth <= 410 ? std::max(settings.signalWidth, 256) : 320;
+        renderer.setCard(drawAboutCard(cardAcross, settings.signalHeight), UINT(cardAcross), UINT(settings.signalHeight));
+        view.card = true;
+        view.cropSize[0] = float(cardAcross);
+        view.cropSize[1] = float(settings.signalHeight);
+    }
     view.field = field;
     view.power = power;
+    view.separateFrames = framed;
     view.time = double(field) / crt::signalFor(settings.standard).fieldsPerSecond;
     double gpuMs = 0;
     // --after: one field of another picture first, then this one a field later.
@@ -1907,12 +2440,12 @@ int renderStill(int argc, wchar_t** argv)
         View earlier = view;
         earlier.cropSize[0] = float(before.width);
         earlier.cropSize[1] = float(before.height);
-        renderer.drawImage(UINT(width), UINT(height), earlier, crt::Tube{}, settings, gpuMs, true);
+        renderer.drawImage(UINT(width), UINT(height), earlier, unit.tube, settings, gpuMs, true);
         renderer.setSourcePixels(input.bgra, input.width, input.height);
         view.seconds = 1.0 / crt::signalFor(settings.standard).fieldsPerSecond;
     }
     Image output{UINT(width), UINT(height), {}};
-    output.bgra = renderer.drawImage(output.width, output.height, view, crt::Tube{}, settings, gpuMs,
+    output.bgra = renderer.drawImage(output.width, output.height, view, unit.tube, settings, gpuMs,
         !previous.empty());
     saveImage(argv[3], output);
 
@@ -2020,12 +2553,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
     const std::wstring perfPath = (argc == 3 && std::wstring(argv[1]) == L"--perftest") ? argv[2] : L"";
     const std::wstring benchPath = (argc == 3 && std::wstring(argv[1]) == L"--bench") ? argv[2] : L"";
     const std::wstring dimPath = (argc == 3 && std::wstring(argv[1]) == L"--dimtest") ? argv[2] : L"";
+    const std::wstring unitPath = (argc == 3 && std::wstring(argv[1]) == L"--unittest") ? argv[2] : L"";
     LocalFree(argv);
     const bool testing = !reportPath.empty();
 
     HANDLE single = CreateMutexW(nullptr, FALSE, L"crt-me.single-instance");
-    // The timing test may run beside a copy in use.
-    if (GetLastError() == ERROR_ALREADY_EXISTS && perfPath.empty())
+    // The timing and unit tests may run beside a copy in use.
+    if (GetLastError() == ERROR_ALREADY_EXISTS && perfPath.empty() && unitPath.empty())
         return 3;
 
     try {
@@ -2058,13 +2592,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         app.renderer.attachWindow(app.hwnd);
         app.source.create(instance, app.hwnd);
         createDim(instance);
+        app.shadow.create(instance);
         app.ready = true;
         app.switchedAt = seconds(); // the set warms up as the program starts
         followMonitor();
         ShowWindow(app.hwnd, SW_SHOWNA);
 
         // Test runs start from the defaults and leave the file alone.
-        if (reportPath.empty() && perfPath.empty() && benchPath.empty() && dimPath.empty())
+        if (reportPath.empty() && perfPath.empty() && benchPath.empty() && dimPath.empty()
+            && unitPath.empty())
             restoreState();
 
         app.taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
@@ -2080,6 +2616,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
             DestroyWindow(app.hwnd);
         } else if (!benchPath.empty()) {
             code = benchTest(benchPath);
+            DestroyWindow(app.hwnd);
+        } else if (!unitPath.empty()) {
+            code = unitTest(unitPath);
             DestroyWindow(app.hwnd);
         } else if (!perfPath.empty()) {
             code = perfTest(perfPath);

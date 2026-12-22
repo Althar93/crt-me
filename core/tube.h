@@ -8,8 +8,21 @@
 
 namespace crt {
 
+struct Chromaticity {
+    double x, y;
+};
+
+inline constexpr Chromaticity kWhiteD65 = {0.3127, 0.3290};
+inline constexpr Chromaticity kWhite9300K = {0.2831, 0.2971};
+
+inline constexpr Chromaticity kSmpteC[3] = {{0.630, 0.340}, {0.310, 0.595}, {0.155, 0.070}};
+enum class Mask { Slot, Grille, Dot };
+enum class Faceplate { Spherical, Cylindrical, Flat }; // cylindrical: curved across, straight down
+
 struct Tube {
     float widthMm = 270.0f, heightMm = 203.0f;
+    Mask mask = Mask::Slot;
+    int damperWires = 0;       // the fine wires whose shadows cross an aperture grille
     float triadPitchMm = 0.6f;
     float slotPitchMm = 0.7f;
     float stripeFill = 0.70f; // lit part of each colour stripe's third of a triad
@@ -23,22 +36,29 @@ struct Tube {
     float spotHorizontal = 0.35f / 320.0f;
     float videoAmp = 0.30f / 320.0f; // RGB input bandwidth
 
-    // Faceplate: concentric spherical surfaces.
+    // Faceplate: two concentric surfaces.
+    Faceplate faceplate = Faceplate::Spherical;
     float faceRadiusMm = 600.0f;
     float thicknessMm = 11.0f;
     float index = 1.53f;
     float transmission = 0.60f;   // tint, straight through
     float phosphorAlbedo = 0.35f; // light the screen scatters back (stripes and black matrix)
     float viewingDistanceMm = 700.0f;
+
+    Chromaticity phosphor[3] = {kSmpteC[0], kSmpteC[1], kSmpteC[2]};
+    // Emulated trails: light left over from one field to the next, red, green, blue.
+    float persistence[3] = {kTrail[0], kTrail[1], kTrail[2]};
 };
 
-struct Chromaticity {
-    double x, y;
-};
-
-inline constexpr Chromaticity kSmpteC[3] = {{0.630, 0.340}, {0.310, 0.595}, {0.155, 0.070}};
-inline constexpr Chromaticity kWhiteD65 = {0.3127, 0.3290};
-inline constexpr Chromaticity kWhite9300K = {0.2831, 0.2971};
+// The share of the screen that glows, for one colour.
+inline float maskOpen(const Tube& t)
+{
+    if (t.mask == Mask::Grille)
+        return t.stripeFill / 3.0f;
+    if (t.mask == Mask::Dot)
+        return 0.3023f * t.stripeFill * t.stripeFill; // round dots, touching at a fill of 1
+    return t.stripeFill / 3.0f * t.slotFill;
+}
 
 using Matrix3 = std::array<std::array<double, 3>, 3>;
 
@@ -97,6 +117,14 @@ struct Settings {
     Standard standard = Standard::Pal;
     int signalWidth = 320, signalHeight = 288; // NTSC has 240 lines
     bool white9300K = true;
+    bool exactMask = false;       // emulated: the mask repeats in whole screen pixels
+    bool softEdge = true;         // emulated: the black around the picture fades out onto the desktop
+    bool saturation = true;       // green and blue give a little less at high beam current
+    bool scatter = true;          // stray electrons lift the whole screen
+    bool doming = true;           // the mask warms and bulges under bright areas, shifting colour
+    bool faintTail = true;        // a dim glow that lingers after the light has gone
+    bool grain = false;           // emulated: uneven phosphor coating
+    bool burnIn = false;          // emulated and sped up: what stays on screen wears the phosphor
     bool brightnessBoost = true;  // emulated: not something the tube does
     bool curved = true;
     bool halation = true;

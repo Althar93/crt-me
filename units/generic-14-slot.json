@@ -1,0 +1,56 @@
+{
+  "name": "Generic 14-inch slot mask (copy me)",
+  "notes": "The built-in set written out in full, as a starting point. Every figure is assumed.",
+  "sources": {},
+  "screen": {
+    "widthMm": 270,
+    "heightMm": 203
+  },
+  "mask": {
+    "type": "slot",
+    "pitchMm": 0.6,
+    "slotPitchMm": 0.7,
+    "stripeFill": 0.7,
+    "slotFill": 0.85
+  },
+  "beam": {
+    "spotDark": 0.2,
+    "spotBright": 0.3,
+    "horizontalSpot": 0.35,
+    "videoAmp": 0.3
+  },
+  "glass": {
+    "shape": "spherical",
+    "radiusMm": 600,
+    "thicknessMm": 11,
+    "index": 1.53,
+    "transmission": 0.6,
+    "viewingDistanceMm": 700
+  },
+  "phosphor": {
+    "red": [
+      0.63,
+      0.34
+    ],
+    "green": [
+      0.31,
+      0.595
+    ],
+    "blue": [
+      0.155,
+      0.07
+    ],
+    "reflectance": 0.35,
+    "persistence": [
+      0.05,
+      0.02,
+      0.012
+    ]
+  },
+  "inputs": [
+    "rgb",
+    "svideo",
+    "composite",
+    "rf"
+  ]
+}

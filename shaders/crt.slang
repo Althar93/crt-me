@@ -8,7 +8,7 @@
 //   encodeMain, decodeMain      02_encode, 03_decode   (not on RGB input)
 //   bleedMain                   03b_bleed              (when colour bleed is on)
 //   linesMain                   04_beam
-//   trailMain, supplyMain       06_supply
+//   trailMain, supplyMain, domeMain, burnMain       06_supply
 //   haloEmissionMain, haloMain  08_halation
 //   tubeMain                    13_output, which calls 05, 07, 09, 10, 11 and 12
 // A part may only use what is included above it.

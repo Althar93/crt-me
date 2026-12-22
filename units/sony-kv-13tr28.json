@@ -1,0 +1,29 @@
+{
+  "name": "Sony Trinitron KV-13TR28",
+  "notes": "Aperture grille, pitch, size and inputs are sourced. That the face is curved across and straight down comes from the Trinitron design in general; its radius is assumed, as are the beam and phosphor figures and the damper wire's position. An NTSC set.",
+  "sources": {
+    "mask": "https://crtdatabase.com/crts/sony/sony-kv-13tr28",
+    "screen": "https://crtdatabase.com/crts/sony/sony-kv-13tr28 (13 inch viewable)",
+    "inputs": "https://crtdatabase.com/crts/sony/sony-kv-13tr28",
+    "glass.shape": "https://en.wikipedia.org/wiki/Aperture_grille",
+    "mask.damperWires": "https://en.wikipedia.org/wiki/Trinitron (one wire at 15 inches and below)"
+  },
+  "screen": {
+    "widthMm": 264,
+    "heightMm": 198
+  },
+  "mask": {
+    "type": "grille",
+    "pitchMm": 0.6,
+    "stripeFill": 0.7,
+    "damperWires": 1
+  },
+  "glass": {
+    "shape": "cylindrical",
+    "radiusMm": 500
+  },
+  "inputs": [
+    "composite",
+    "rf"
+  ]
+}

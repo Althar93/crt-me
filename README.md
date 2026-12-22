@@ -6,6 +6,10 @@ Rather than laying a filter of scanlines over the picture, it follows the signal
 
 > **Made with AI.** CRT-me was built with Claude, Anthropic's AI, under the direction of its author. That includes the code, the design, the testing, the documents and the artwork made for it (the icon and test card). The demo screenshot and the room panorama are other people's work, credited where they appear.
 
+## Why
+
+I wanted to replicate the look and feel of old CRTs, warts and all. Plenty of emulators have CRT filters, and there are tools such as ShaderGlass, but to me they all give a pristine, artificial look rather than something that feels authentic. By simulating the signal and the tube, and emulating where that is not possible, the artefacts happen more organically, which I find particularly convincing.
+
 ## A demo, three connections
 
 The intro screen of *Camel Park*'s "Bobby Border" part, a Commodore 64 demo by Camelot.
@@ -35,11 +39,12 @@ These are stills from the program's own renderer. On screen the noise and dot pa
 - A movable, resizable overlay, or a separate source frame and output window.
 - PAL, NTSC and Commodore 64 PAL over RGB, S-Video, composite or aerial.
 - Scanlines, slot mask, curvature, halation, reflections, colour bleed, phosphor trails, and the faults of a typical or worn set.
+- Profiles of particular sets, as [JSON files you can write](units/README.md).
 - Snaps to a window or video, screenshots, and remembered settings.
 
 ## Get it
 
-Download the Windows build from [Releases](https://github.com/Althar93/crt-me/releases), unzip it and run `crt-me.exe`. It needs Windows 10 (2004 or later) or Windows 11, and the Microsoft Visual C++ runtime. Settings are on its tray icon.
+Download the Windows build from [Releases](https://github.com/Althar93/crt-me/releases), unzip it and run `crt-me.exe`. It needs Windows 10 (2004 or later) or Windows 11. Settings are on its tray icon.
 
 To build it yourself, and for every control, see the [guide](docs/05-guide.md).
 

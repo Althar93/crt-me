@@ -1,0 +1,26 @@
+{
+  "name": "Commodore 1702 monitor",
+  "notes": "Pitch, mask, size and inputs are sourced; the tube is listed as a Hitachi 370KNB22. The glass, beam and phosphor figures are assumed. The source lists the NTSC model; a PAL one was sold in Europe.",
+  "sources": {
+    "mask": "https://crtdatabase.com/crts/commodore/commodore-1702a",
+    "screen": "https://crtdatabase.com/crts/commodore/commodore-1702a (13 inch viewable)",
+    "inputs": "https://crtdatabase.com/crts/commodore/commodore-1702a"
+  },
+  "screen": {
+    "widthMm": 264,
+    "heightMm": 198
+  },
+  "mask": {
+    "type": "slot",
+    "pitchMm": 0.64,
+    "slotPitchMm": 0.75
+  },
+  "glass": {
+    "shape": "spherical",
+    "radiusMm": 550
+  },
+  "inputs": [
+    "svideo",
+    "composite"
+  ]
+}

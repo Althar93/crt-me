@@ -40,6 +40,23 @@ GPU ms per frame, off screen:
   RGB                         1152 x 864:  1.77  1920 x 1440:  2.63
 ```
 
-## Not yet explained
+## Lower delay, 22 December 2026
 
-The capture delivered about 35 frames a second although the benchmark changes its patch on every refresh of a 60 Hz screen. Live figures should be read with that in mind until it is understood.
+Delay behind the screen in ms, averaged over two alternating runs of each build, over the default and RGB settings with the screen changing 60 and 30 times a second:
+
+| | mean | 95th percentile |
+|---|---|---|
+| Before | 25 | 40 |
+| After | 17 | 23 |
+
+Three changes, which only work together:
+
+- **Capture rate.** Windows handed over about 36 frames a second of a 60 Hz screen until asked for no minimum interval between them (`MinUpdateInterval`). This explains the low rate in the baseline.
+- **Draw on arrival.** A new picture is drawn at once. It used to wait up to 20 ms for the next field.
+- **Present without queueing.** A frame still waiting for the screen is replaced by the newer one. Drawing on arrival without this made the delay worse.
+
+Tried and left out: waking on the swap chain's frame slot instead of polling, and marking the overlay opaque. Neither made a difference that could be told from noise.
+
+Cost: the overlay now draws 60 times a second instead of 50. CPU stays at about 1-4% of one core. With the screen left alone it still draws 60 times a second, because its own frames make Windows deliver new captures. That is the next thing to reduce.
+
+The remaining delay is mostly between presenting and the screen showing the frame (about 30 ms from present, having had the capture about 14 ms early).

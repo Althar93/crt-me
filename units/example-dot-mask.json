@@ -1,0 +1,22 @@
+{
+  "name": "Example dot-mask monitor",
+  "notes": "Not a real model: it shows the dot mask. Every figure is invented.",
+  "sources": {},
+  "screen": {
+    "widthMm": 264,
+    "heightMm": 198
+  },
+  "mask": {
+    "type": "dot",
+    "pitchMm": 0.5,
+    "stripeFill": 0.85
+  },
+  "glass": {
+    "shape": "spherical",
+    "radiusMm": 700
+  },
+  "inputs": [
+    "rgb",
+    "composite"
+  ]
+}

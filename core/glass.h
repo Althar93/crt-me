@@ -85,7 +85,7 @@ inline HalationKernel halationKernel(const Tube& tube, double texelMmX, double t
 
 // Where the ray from the eye through (x, 0) or (0, y) on the plane touching the front of the
 // glass lands on the phosphor. The same construction as phosphorPoint() in the shader.
-inline double phosphorOffset(const Tube& tube, double planeOffset)
+inline double phosphorOffset(const Tube& tube, double planeOffset, bool flat = false)
 {
     const double radius = tube.faceRadiusMm, eye = tube.viewingDistanceMm;
     // 2D: z toward the viewer, sphere centre at (0, -radius).
@@ -93,6 +93,12 @@ inline double phosphorOffset(const Tube& tube, double planeOffset)
     const double length = std::hypot(dx, dz);
     dx /= length;
     dz /= length;
+
+    if (flat) {
+        // Straight through a slab: the angle inside follows Snell's law.
+        const double inside = dx / tube.index;
+        return planeOffset + tube.thicknessMm * inside / std::sqrt(1.0 - inside * inside);
+    }
 
     const double ocz = eye + radius;
     const double b = ocz * dz;
@@ -115,12 +121,12 @@ inline double phosphorOffset(const Tube& tube, double planeOffset)
 }
 
 // The offset on the front plane at which the picture edge (halfMm on the phosphor) appears.
-inline double apparentHalfSize(const Tube& tube, double halfMm)
+inline double apparentHalfSize(const Tube& tube, double halfMm, bool flat = false)
 {
     double lo = 0.0, hi = 2.0 * halfMm;
     for (int i = 0; i < 60; ++i) {
         const double mid = 0.5 * (lo + hi);
-        (phosphorOffset(tube, mid) < halfMm ? lo : hi) = mid;
+        (phosphorOffset(tube, mid, flat) < halfMm ? lo : hi) = mid;
     }
     return 0.5 * (lo + hi);
 }

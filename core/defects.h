@@ -30,7 +30,7 @@ inline Defects defectsFor(Condition condition)
 
 inline constexpr float kOverscan = 0.05f; // hidden at each edge
 // Emulated phosphor trails: light left over from one field to the next, red lingering most.
-inline constexpr float kTrail[3] = {0.45f, 0.30f, 0.22f};
+inline constexpr float kTrail[3] = {0.05f, 0.02f, 0.012f};
 
 // What the supply and deflection are doing at a moment after the power switch.
 struct PowerState {

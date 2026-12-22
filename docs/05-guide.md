@@ -22,7 +22,7 @@ The source is reduced to 288 lines (PAL) or 240, so ordinary text is hard to rea
 
 ## Separate source and output
 
-Tray: *Frame and snapping*, then *Separate source (green) and output (yellow)*. The output then has a taskbar button and other windows can cover it. Click it to select it: everything around it is darkened by 75%, while the program you were using keeps the keyboard. Esc, a click outside both frames, or switching program ends the selection. If the green frame was Shift-snapped to an application, clicking the output, its taskbar button or the tray hands the keyboard to that application (this is not remembered after a restart). The two frames are half see-through, solid with the pointer at them, and hidden while the output is selected.
+Tray: *Frame and snapping*, then *Separate source (green) and output (yellow)*. The output then has a taskbar button and other windows can cover it. Click it to select it: everything around it is darkened by 75%, while the program you were using keeps the keyboard. Esc, a click outside both frames, or switching program ends the selection. If the green frame was Shift-snapped to an application, clicking the output, its taskbar button or the tray hands the keyboard to that application (this is not remembered after a restart). The green frame is half see-through, solid with the pointer at it, and hidden while the output is selected. The yellow frame and its buttons fade in when the pointer moves over the output (anywhere, while it is selected), stay while the pointer is at its edge, and otherwise fade away shortly after. Over a selected output and the darkened screen around it, the mouse cursor hides once it has been still for two seconds.
 
 - The **green frame** marks what is fed to the tube. Drag its border to move it and a corner to resize it. It snaps to whole multiples of the signal size (320x288, 640x576, ...). Clicks inside it pass through.
 - The **yellow window** shows the result, and can be any size, anywhere.
@@ -37,7 +37,11 @@ For pixel art, set the line count to match the game (usually 240), then line the
 |---|---|
 | Move | Drag the grip at the top centre |
 | Resize | Drag an edge or corner (the outer 12 px) |
-| Save a screenshot | `Ctrl+Alt+S` or the tray menu; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
+| Save a screenshot | `Ctrl+Alt+S`, the tray menu or the camera button at the output's top right; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
+| Fill the screen, and back | Double-click the output. In the single window, double-click its top grip, or anywhere in move / resize mode |
+| Close the program | With separate frames, the power button at the output's top right, shown with the yellow frame; or *Exit* in the tray menu. The set switches off before the window goes; asking twice closes at once |
+| Version and shortcuts | Tray: *About CRT-me*, or the **?** button at the output's top right; shown on the tube, `Esc` or a click closes it |
+| Pick the source | With separate frames, drag the source button (arrow into a box, top right of the output) onto a window or video and let go |
 | Snap to a window | Hold `Shift` while moving either frame: over a title bar or border it takes the whole window, over the inside its content |
 | Keep controls up and drag from anywhere | `Ctrl+Alt+C` or the tray icon; `Esc` to leave |
 | CRT effect on/off, input, lines, width, white point, separate frames, hide, unlock 4:3, exit | Tray icon |
@@ -52,6 +56,19 @@ A **typical** set (the default) has slight convergence error and corner blur, sw
 With the curved faceplate on, what you see is bent inward toward the edges, but clicks are not: near the edges the pointer can miss what it appears to be over. Turn curvature off when you need to click accurately.
 
 **Brightness:** a real mask blocks most of the light, so the physical picture comes out at about 16% of your display's peak (linear). *Brightness boost (emulated)*, on by default, brings it close to the source's brightness: it drives the picture harder and lets the mask fade toward white, which is not what a tube does. Turn it off in *Effects* for the physical picture.
+
+**Phosphor and tube** (tray: *Effects*). The strengths are assumed, not measured from any set.
+
+- *Phosphor saturation:* green and blue fall behind at high beam current, so mid tones shift slightly.
+- *Electron scatter:* stray electrons lift blacks, more when the screen is bright.
+- *Mask doming:* a bright patch heats the mask, and over a few seconds colours there drift.
+- *Long faint tail:* a dim glow that lingers, best seen on black.
+- *Phosphor grain (emulated, off):* a fine fixed mottle.
+- *Burn-in (emulated, off):* what stays on screen leaves a ghost. It builds over a minute or two, not months, and is forgotten when the program closes.
+
+**Shadow:** *Shadow around the set (emulated)*, on by default, lets the black around the picture fade out onto the desktop, following the curve of the glass. It reaches a little beyond the window. Saved screenshots stay black to their edges.
+
+**Even mask:** the set's mask rarely lands on whole screen pixels, so some triads look unlike their neighbours. *Pixel-exact mask (emulated)*, off by default, gives every repeat the same whole number of pixels, the nearest to the set's own pitch (never under 3 across), and lays it flat on the screen. In a small window this is coarser than the real mask.
 
 ## Still images
 

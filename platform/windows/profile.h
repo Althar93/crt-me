@@ -1,0 +1,15 @@
+// TV units: JSON files in the units folder beside the program, each describing one set.
+// The format is in units/README.md.
+#pragma once
+#include <string>
+
+#include "core/tube.h"
+
+struct Unit {
+    std::wstring name;
+    crt::Tube tube;       // anything the file leaves out keeps the built-in set's value
+    unsigned inputs = 15; // a bit for each crt::Connection the set has
+};
+
+// False if the text is not a valid unit; error then says what is wrong and where.
+bool parseUnit(const std::string& text, Unit& unit, std::wstring& error);

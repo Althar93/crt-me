@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(crt-me VERSION 0.1.0 LANGUAGES CXX)
+project(crt-me VERSION 0.2.0 LANGUAGES CXX)
 
 if(NOT WIN32)
   message(FATAL_ERROR "Only the Windows backend exists so far.")
@@ -16,8 +16,11 @@ find_program(SLANGC slangc HINTS "$ENV{VULKAN_SDK}/Bin" REQUIRED)
 
 add_executable(crt-me WIN32
   platform/windows/main.cpp
+  platform/windows/about.cpp
   platform/windows/capture.cpp
   platform/windows/image_io.cpp
+  platform/windows/profile.cpp
+  platform/windows/shadow.cpp
   platform/windows/source_frame.cpp
   platform/windows/user_settings.cpp
   platform/windows/window_snap.cpp
@@ -25,7 +28,7 @@ add_executable(crt-me WIN32
   gpu/d3d11/renderer.cpp)
 
 target_include_directories(crt-me PRIVATE .)
-target_compile_definitions(crt-me PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_compile_definitions(crt-me PRIVATE CRTME_VERSION=L"${PROJECT_VERSION}" UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(crt-me PRIVATE /W4 /permissive- /utf-8 "/d1trimfile:${SOURCE_ROOT}")
 target_link_libraries(crt-me PRIVATE d3d11 dxgi dcomp windowsapp windowscodecs ole32 oleaut32 dwmapi user32 shell32)
 
@@ -36,7 +39,7 @@ set(SHADER_OUT "")
 foreach(pair "vsMain:vs_5_0" "signalMain:ps_5_0" "linesMain:ps_5_0" "tubeMain:ps_5_0"
     "haloEmissionMain:ps_5_0" "haloMain:ps_5_0"
     "encodeMain:ps_5_0" "decodeMain:ps_5_0" "bleedMain:ps_5_0"
-    "supplyMain:ps_5_0" "trailMain:ps_5_0")
+    "supplyMain:ps_5_0" "trailMain:ps_5_0" "domeMain:ps_5_0" "burnMain:ps_5_0")
   string(REPLACE ":" ";" parts ${pair})
   list(GET parts 0 entry)
   list(GET parts 1 profile)
@@ -55,4 +58,5 @@ add_dependencies(crt-me shaders)
 add_custom_command(TARGET crt-me POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_BINARY_DIR}/shaders" "$<TARGET_FILE_DIR:crt-me>/shaders"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/assets/room" "$<TARGET_FILE_DIR:crt-me>/room"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/units" "$<TARGET_FILE_DIR:crt-me>/units"
   VERBATIM)

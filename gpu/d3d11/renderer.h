@@ -10,6 +10,8 @@
 
 #include "core/hdr_image.h"
 #include "core/pixel_grid.h"
+#include <array>
+
 #include "core/tube.h"
 
 // What to draw, in the window's terms. The renderer adds the tube's parameters.
@@ -22,6 +24,8 @@ struct View {
     int activeZone = 0;
     float uiScale = 1;
     bool separateFrames = false; // draws the yellow output frame
+    bool card = false;           // shows the card instead of the captured screen
+    bool shadow = false;         // lets the black around the picture clear with distance
     float frameOpacity = 1;      // of that frame
     double seconds = 1.0; // since the previous draw, for the supply and trails
     double time = 0;      // running clock, for hum and degauss
@@ -46,6 +50,8 @@ public:
     double videoMemoryBytes();
     // Looks for enlarged pixels in a region of the latest source picture.
     crt::PixelGrid pixelGrid(RECT region);
+    // A picture of our own that View::card shows in place of the captured screen.
+    void setCard(const std::vector<std::uint8_t>& bgra, UINT width, UINT height);
     void draw(const View& view, const crt::Tube& tube, const crt::Settings& settings);
     // Draws off screen and returns BGRA pixels. gpuMs receives the mean GPU time of a frame.
     std::vector<std::uint8_t> drawImage(UINT width, UINT height, const View& view,
@@ -88,14 +94,21 @@ private:
     winrt::com_ptr<ID3D11Buffer> constants_;
     winrt::com_ptr<ID3D11Texture2D> source_;
     winrt::com_ptr<ID3D11ShaderResourceView> sourceView_;
+    winrt::com_ptr<ID3D11ShaderResourceView> cardView_;
+    UINT cardWidth_ = 0, cardHeight_ = 0;
     D3D11_TEXTURE2D_DESC sourceDesc_{};
     Buffer signal_, wire_, decoded_, bled_, lines_, haloEmission_, halo_;
     winrt::com_ptr<ID3D11PixelShader> encodeShader_, decodeShader_, bleedShader_, supplyShader_, trailShader_;
-    Buffer load_[2], trail_[2];
+    Buffer load_[2], trail_[2], dome_[2], burn_[2];
+    winrt::com_ptr<ID3D11PixelShader> domeShader_, burnShader_;
+    int domeIndex_ = 0, burnIndex_ = 0;
+    bool domeFresh_ = true;
+    double burnWaited_ = 0; // seconds of light not yet counted
     int loadIndex_ = 0, trailIndex_ = 0;
     winrt::com_ptr<ID3D11PixelShader> haloEmissionShader_, haloShader_;
     winrt::com_ptr<ID3D11SamplerState> sampler_;
     winrt::com_ptr<ID3D11ShaderResourceView> kernelView_;
+    std::array<float, 6> kernelShape_{}; // what the kernel was worked out for
     winrt::com_ptr<ID3D11ShaderResourceView> panorama_;
     float roomMean_ = 1;
     double halationTotal_ = 0, halationTruncated_ = 0;

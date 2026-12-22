@@ -22,6 +22,10 @@ public:
     // Puts the source area at (x, y) at the given multiple of the signal resolution.
     void place(int x, int y, int scale);
     void setArea(const RECT& source); // an exact source area, in screen pixels
+    // Aiming from elsewhere: puts the frame round whatever is under the point, then drop() takes
+    // it up as a Shift-snap would.
+    void aim(POINT at);
+    void drop();
 
     HWND hwnd() const { return hwnd_; }
     int scale() const { return scale_; }
@@ -58,6 +62,8 @@ private:
     SIZE shaped_{}; // the size the window's cut-out was last made for
     DragSnap drag_;
     HWND attached_ = nullptr;
+    HWND aimed_ = nullptr;
+    ULONGLONG aimedWhen_ = 0;
     int held_ = 0; // the HT code being dragged, or 0
     POINT heldFrom_{};
     RECT heldRect_{};

@@ -4,7 +4,7 @@
 
 float3 maskMean()
 {
-    return float3(mask.z / 3.0 * mask.w * light.x);
+    return float3(maskOpen() * light.x);
 }
 
 // Target: 160 x 120 over the picture. Input: beam current per scanline.

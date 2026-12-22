@@ -2,6 +2,22 @@
 
 CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork.
 
+## 0.2.0 (22 December 2026)
+
+- Phosphor trails are much weaker by default: 5%, 2% and 1.2% of red, green and blue carry into the next field, down from 45%, 30% and 22%.
+- Closing the program switches the set off first.
+- Close, help, source and screenshot buttons at the output's top right (separate frames), shown with the yellow frame. Drag the source button onto a window or video to use it.
+- Phosphor and tube effects, each with a switch: phosphor saturation, electron scatter, mask doming and a long faint tail (on by default); phosphor grain and sped-up burn-in (emulated, off). Their strengths are assumed.
+- Double-click the output to fill the screen, and again to put it back.
+- The mouse cursor hides after two seconds without moving, over a selected output and the darkened screen around it.
+- About in the tray menu: the version, and the shortcuts shown on the tube itself.
+- The black around the picture fades out onto the desktop, following the curve of the tube (emulated, on by default).
+- The yellow output frame and its buttons fade in when the mouse moves over the output, and fade away after, including while the output is selected.
+- Pixel-exact mask option (emulated): the mask repeats in whole screen pixels, so every triad looks alike.
+- Fixed: position and settings were silently not saved while another program had the settings file open.
+- TV units: JSON profiles in a `units` folder, picked from the tray and reloaded when saved. Aperture grille and dot masks, and cylindrical and flat glass.
+- Less delay: about 17 ms behind a 60 Hz screen, down from about 25. The overlay now draws 60 times a second rather than 50.
+
 ## 0.1.0 (22 December 2026)
 
 First release. Windows 10 (2004 or later) and Windows 11.

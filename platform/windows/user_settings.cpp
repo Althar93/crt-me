@@ -33,6 +33,14 @@ void visit(UserState& s, Flag flag, Number number, Rect rect)
     flag(L"overscan", t.overscan);
     flag(L"phosphorTrails", t.trails);
     flag(L"rollingScan", t.rollingScan);
+    flag(L"pixelExactMask", t.exactMask);
+    flag(L"softPictureEdge", t.softEdge);
+    flag(L"phosphorSaturation", t.saturation);
+    flag(L"electronScatter", t.scatter);
+    flag(L"maskDoming", t.doming);
+    flag(L"faintTail", t.faintTail);
+    flag(L"phosphorGrain", t.grain);
+    flag(L"burnIn", t.burnIn);
     flag(L"lockAspect", s.lockAspect);
     flag(L"separateFrames", s.separateFrames);
     flag(L"matchEnlargedPixels", s.matchPixels);
@@ -59,6 +67,8 @@ std::string toJson(const UserState& state)
             add(name, L"[" + std::to_wstring(r.left) + L", " + std::to_wstring(r.top) + L", "
                 + std::to_wstring(r.right) + L", " + std::to_wstring(r.bottom) + L"]");
         });
+    // A file name can hold neither a quote nor a backslash, so it needs no escaping.
+    add(L"unit", L"\"" + s.unit + L"\"");
     return winrt::to_string(text + L"\n}\n");
 }
 
@@ -71,6 +81,12 @@ bool fromJson(const std::string& text, UserState& state)
         const bool there = json.HasKey(name) && json.GetNamedValue(name).ValueType() == type;
         return there ? json.GetNamedValue(name) : nullptr;
     };
+    if (auto found = find(L"unit", JsonValueType::String)) {
+        const std::wstring name{found.GetString()};
+        // Only a plain file name: the setting must not reach outside the units folder.
+        if (name.find_first_of(L"\\/:") == std::wstring::npos)
+            state.unit = name;
+    }
     visit(state,
         [&](const wchar_t* name, bool& value) {
             if (auto found = find(name, JsonValueType::Boolean))

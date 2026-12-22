@@ -81,6 +81,28 @@ void SourceFrame::setSignal(int width, int height)
         place(r.left, r.top, scale_);
 }
 
+void SourceFrame::aim(POINT at)
+{
+    // Asking another program what is under the cursor takes a while.
+    if (GetTickCount64() - aimedWhen_ < 60)
+        return;
+    aimedWhen_ = GetTickCount64();
+    HWND window = nullptr;
+    if (const auto target = snapTargetAt(at, &window)) {
+        aimed_ = window;
+        setArea(*target);
+    }
+}
+
+void SourceFrame::drop()
+{
+    if (!aimed_)
+        return;
+    attached_ = aimed_;
+    aimed_ = nullptr;
+    PostMessageW(listener_, kSnapped, 0, 0);
+}
+
 // Resizing moves in whole multiples of the signal, anchored at the opposite side.
 void SourceFrame::snap(WPARAM edge, RECT& r)
 {

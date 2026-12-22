@@ -1,0 +1,33 @@
+{
+  "name": "Commodore 1084S monitor",
+  "notes": "Pitch, mask and size are sourced. The glass, beam and phosphor figures are assumed. Sources disagree on the mask of the 1084S-P variant (one says shadow mask).",
+  "sources": {
+    "mask.type": "https://bigbookofamigahardware.com/bboah/Product.aspx?id=850",
+    "mask.pitchMm": "https://bigbookofamigahardware.com/bboah/Product.aspx?id=850",
+    "screen": "13 inch viewable, same page",
+    "inputs": "same page: RGB, composite, separated luma/chroma"
+  },
+  "screen": {
+    "widthMm": 264,
+    "heightMm": 198
+  },
+  "mask": {
+    "type": "slot",
+    "pitchMm": 0.42,
+    "slotPitchMm": 0.6
+  },
+  "beam": {
+    "spotDark": 0.18,
+    "spotBright": 0.27,
+    "horizontalSpot": 0.3
+  },
+  "glass": {
+    "shape": "spherical",
+    "radiusMm": 600
+  },
+  "inputs": [
+    "rgb",
+    "svideo",
+    "composite"
+  ]
+}

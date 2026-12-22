@@ -1,0 +1,38 @@
+# TV units
+
+Each `.json` file here is one set. They appear under *TV unit* in the tray menu. Put your own file in the `units` folder beside `crt-me.exe` and it shows the next time you open the menu.
+
+Saving the file of the set in use updates the picture within about a second. If the file has a mistake, a notification says what is wrong and the picture stays as it was.
+
+The easiest start is to copy `generic-14-slot.json`. Only `name` is required; anything left out keeps the built-in set's value. A misspelt setting is reported, not ignored.
+
+| Setting | Meaning | Range |
+|---|---|---|
+| `name` | shown in the menu | text |
+| `notes`, `sources` | for readers; the program ignores them | anything |
+| `screen.widthMm`, `screen.heightMm` | visible picture | 50-1000, 40-800 |
+| `mask.type` | `slot`, `grille` (aperture grille) or `dot` | |
+| `mask.pitchMm` | from one colour to the next of the same colour; for `dot`, between nearest dots of one colour | 0.15-2 |
+| `mask.slotPitchMm` | slot mask: from slot to slot downwards | 0.15-3 |
+| `mask.stripeFill` | lit part of each stripe's third; for `dot`, dot size, 1 being touching | 0.2-1 |
+| `mask.slotFill` | slot mask: lit part of each slot | 0.2-1 |
+| `mask.damperWires` | grille: wires whose shadows cross the picture | 0-3 |
+| `beam.spotDark`, `beam.spotBright` | spot height at low and full drive (Gaussian sigma, in lines of a 240-line picture) | 0.05-1, 0.05-1.5 |
+| `beam.horizontalSpot`, `beam.videoAmp` | spot width and amplifier softness (sigma, in pixels of a 320-wide picture) | 0.05-3 |
+| `glass.shape` | `spherical`, `cylindrical` (curved across, straight down) or `flat` | |
+| `glass.radiusMm` | radius of the front surface | 250-10000 |
+| `glass.thicknessMm`, `glass.index` | thickness and refractive index | 1-40, 1.3-1.8 |
+| `glass.transmission` | how much light the tinted glass passes | 0.1-1 |
+| `glass.viewingDistanceMm` | how far the viewer sits | 200-5000 |
+| `phosphor.red`, `.green`, `.blue` | CIE x, y of each phosphor | two numbers |
+| `phosphor.reflectance` | how much light the screen scatters back | 0-0.9 |
+| `phosphor.persistence` | light left over to the next field, red, green, blue (emulated; needs *Phosphor trails*) | three numbers, 0-0.95 |
+| `inputs` | any of `rgb`, `svideo`, `composite`, `rf` | |
+
+The size of the overlay window is yours to choose: a unit sets the proportions of mask and picture, not how big it is on your screen. A fine mask on a large tube can be finer than your display can show, and then fades to a plain colour.
+
+## How far to trust the supplied files
+
+They are not measurements. Makers rarely published mask pitch, and no curvature, spot size or phosphor data was found for any of these sets. Each file's `sources` lists what has a source; **treat everything else as assumed**. Corrections from a real set or a service manual are welcome.
+
+Not modelled for any set: its own decoder, comb filter, or faults peculiar to the model.

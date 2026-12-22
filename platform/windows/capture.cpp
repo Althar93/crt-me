@@ -41,6 +41,12 @@ void MonitorCapture::start(HMONITOR monitor, ID3D11Device* device, HANDLE frameE
     } catch (const winrt::hresult_error&) {
         // Older Windows keeps the yellow border.
     }
+    // Without this Windows hands over only about 36 frames a second of a 60 Hz screen.
+    try {
+        session_.MinUpdateInterval(std::chrono::milliseconds(1));
+    } catch (const winrt::hresult_error&) {
+        // Older Windows has no such setting.
+    }
     session_.StartCapture();
 }
 

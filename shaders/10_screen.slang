@@ -1,8 +1,42 @@
 // The phosphor screen: scanlines from the three beams, convergence errors, focus and the mask.
 
+// Green and blue sulphides fall behind the beam at high current; red keeps up. Full drive is
+// left at white, as a set is adjusted, so the mid tones gain a touch of green and blue.
+float3 saturated(float3 drive)
+{
+    float3 k = float3(0.0, phosphor.x, phosphor.y);
+    return drive * (1.0 + k) / (1.0 + k * drive);
+}
+
+// A bulging mask lets the beams land on their neighbours' phosphors. It is worst part of the way
+// out from the middle: at the centre the beam meets the mask head on, and the frame holds the edges.
+float3 domed(float3 e, float2 uv)
+{
+    if (wear.x <= 0.0)
+        return e;
+    float2 heat = dome.SampleLevel(linearClamp, uv, 0).rg;
+    float side = uv.x - 0.5;
+    float amount = saturate(wear.x * max(heat.r - heat.g, 0.0) * sin(3.14159265 * saturate(2.0 * abs(side))));
+    return lerp(e, side > 0.0 ? e.brg : e.gbr, amount);
+}
+
+// The coating is not even: a fixed mottle about 0.7 mm across, fading out if too fine to show.
+float grain(float2 uv, float2 footprint)
+{
+    if (phosphor.w <= 0.0)
+        return 1.0;
+    float2 at = uv * picture.xy / 0.7;
+    float2 cell = floor(at), f = smoothstep(0.0, 1.0, at - cell);
+    float a = hash(float3(cell, 11.0)), b = hash(float3(cell + float2(1, 0), 11.0));
+    float c = hash(float3(cell + float2(0, 1), 11.0)), d = hash(float3(cell + 1.0, 11.0));
+    float value = lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+    float shown = saturate(0.7 / max(footprint.x * picture.x, 0.01) - 0.5);
+    return 1.0 + phosphor.w * shown * (2.0 * value - 1.0);
+}
+
 // uv and footprint are positions on the glass, in picture units. The mask is fixed there;
 // the raster moves over it.
-float3 tube(float2 uv, float2 footprint)
+float3 tube(float2 uv, float2 footprint, float2 pixel)
 {
     float2 c = uv - 0.5;
     float corner = 2.0 * dot(c, c); // 0 in the centre, 1 in the corners
@@ -33,14 +67,16 @@ float3 tube(float2 uv, float2 footprint)
         // Nothing is drawn outside the signal.
         beam *= saturate(u / size.x + 0.5) * saturate((1.0 - u) / size.x + 0.5);
         float3 sigma = lerp(float3(spot.x), float3(spot.y), sqrt(saturate(beam))) * widen;
+        beam = saturated(beam);
         float3 d = y - (n + 0.5);
         float3 share = phi((d + 0.5 * height) / sigma) - phi((d - 0.5 * height) / sigma);
         emission += beam * share / height;
     }
 
-    float mean = mask.z / 3.0 * mask.w;
+    emission = domed(emission, uv);
+    float mean = maskOpen();
     float2 covered = saturate(uv / footprint + 0.5) * saturate((1.0 - uv) / footprint + 0.5);
-    float3 slots = slotMask(uv, footprint);
+    float3 slots = slotMask(uv, footprint, pixel);
     float3 lit = emission * slots * light.x;
     if (light.y > 0.5)
     {
@@ -54,5 +90,11 @@ float3 tube(float2 uv, float2 footprint)
         float3 swing = min(level, max(room, 0.12 * level));
         lit = level + swing * (pattern - 1.0);
     }
-    return lit * covered.x * covered.y;
+    // Worn phosphor gives less, and the coating's unevenness is in the light it gives.
+    if (wear.y > 0.0)
+        lit *= 1.0 - wear.y * saturate(burn.SampleLevel(linearClamp, uv, 0).rgb);
+    lit *= grain(uv, footprint);
+    // Electrons bounced off the mask and the inside of the tube land anywhere, mask or no mask.
+    lit += phosphor.z * current * mean * light.x;
+    return lit * covered.x * covered.y * damperShadow(uv, footprint);
 }

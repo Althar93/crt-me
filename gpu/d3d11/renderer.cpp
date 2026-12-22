@@ -1,4 +1,6 @@
 #include "gpu/d3d11/renderer.h"
+
+#include "platform/windows/shadow.h"
 #include "core/glass.h"
 #include "core/signal.h"
 
@@ -61,6 +63,10 @@ struct FrameParams {
     float trail[4];
     float standard[4];
     float bleed[4];
+    float unit[4];
+    float edge[4];
+    float phosphor[4];
+    float wear[4];
 };
 
 // Halation is computed on a coarse grid over the picture: it is wide and soft.
@@ -87,7 +93,9 @@ void Renderer::initDevice()
         {L"decodeMain.cso", decodeShader_.put()},
         {L"bleedMain.cso", bleedShader_.put()},
         {L"supplyMain.cso", supplyShader_.put()},
-        {L"trailMain.cso", trailShader_.put()}};
+        {L"trailMain.cso", trailShader_.put()},
+        {L"domeMain.cso", domeShader_.put()},
+        {L"burnMain.cso", burnShader_.put()}};
     for (auto [name, shader] : pixelShaders) {
         auto code = loadShader(name);
         check_hresult(device_->CreatePixelShader(code.data(), code.size(), nullptr, shader));
@@ -114,8 +122,12 @@ void Renderer::initDevice()
 
 void Renderer::prepareGlass(const crt::Tube& tube)
 {
-    if (kernelView_)
+    const std::array<float, 6> shape{tube.widthMm, tube.heightMm, tube.thicknessMm, tube.index,
+        tube.transmission, tube.phosphorAlbedo};
+    if (kernelView_ && shape == kernelShape_)
         return;
+    kernelShape_ = shape;
+    kernelView_ = nullptr;
     const auto kernel = crt::halationKernel(tube,
         tube.widthMm / kHaloWidth, tube.heightMm / kHaloHeight, kHaloRadius);
     halationTotal_ = kernel.total;
@@ -257,22 +269,28 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
     const float smoothing = float(1.0 - std::exp(-view.seconds / 0.06));
     const float fields = float(view.seconds * signal.fieldsPerSecond);
     const double lumaHz = settings.connection == crt::Connection::Rf ? signal.rfLumaHz : signal.lumaHz;
+    const bool card = view.card && cardView_;
+    ID3D11ShaderResourceView* const picture = card ? cardView_.get() : sourceView_.get();
     FrameParams p{{view.cropOrigin[0], view.cropOrigin[1], view.cropSize[0], view.cropSize[1]},
-        {sourceWidth(), sourceHeight(), signalWidth, float(settings.signalHeight)},
+        {card ? float(cardWidth_) : sourceWidth(), card ? float(cardHeight_) : sourceHeight(), signalWidth, float(settings.signalHeight)},
         {float(width), float(height), view.borderWidth, view.testPattern ? 1.0f : 0.0f},
         {view.showControls ? 1.0f : 0.0f, float(view.activeZone), view.uiScale, settings.enabled ? 1.0f : 0.0f},
-        {tube.widthMm / tube.triadPitchMm, tube.heightMm / tube.slotPitchMm, tube.stripeFill, tube.slotFill},
+        // Dots are on a triangular lattice, so both directions are counted in the same pitch.
+        {tube.widthMm / tube.triadPitchMm,
+            tube.heightMm / (tube.mask == crt::Mask::Dot ? tube.triadPitchMm : tube.slotPitchMm),
+            tube.stripeFill, tube.slotFill},
         {tube.spotDark * lineScale, tube.spotBright * lineScale,
             tube.spotHorizontal * lineSamples, tube.videoAmp * lineSamples},
         // Boost (emulated): drive enough for white to come out as bright as the source's, which
         // the mask then gives way to (see 10_screen). The gain was measured.
-        {settings.brightnessBoost ? 6.5f : 1.0f, settings.brightnessBoost ? 1.0f : 0.0f,
+        // Masks that pass more or less light than the one measured need less or more drive.
+        {settings.brightnessBoost ? 6.5f * (crt::maskOpen(crt::Tube{}) / crt::maskOpen(tube)) : 1.0f, settings.brightnessBoost ? 1.0f : 0.0f,
             // Rolling scan (emulated): depth, and one sweep every two seconds. Kept far below the
             // 3 flashes a second that can trouble people with photosensitive epilepsy.
             settings.rollingScan ? 0.35f : 0.0f, float(std::fmod(view.time * 0.5, 1.0))},
         {},
-        {float(2.0 * crt::apparentHalfSize(tube, tube.widthMm / 2)),
-            float(2.0 * crt::apparentHalfSize(tube, tube.heightMm / 2)),
+        {float(2.0 * crt::apparentHalfSize(tube, tube.widthMm / 2, tube.faceplate == crt::Faceplate::Flat)),
+            float(2.0 * crt::apparentHalfSize(tube, tube.heightMm / 2, tube.faceplate != crt::Faceplate::Spherical)),
             tube.viewingDistanceMm, tube.faceRadiusMm},
         {tube.thicknessMm, tube.index, settings.curved ? 1.0f : 0.0f, settings.halation ? 1.0f : 0.0f},
         // Radiance relative to the tube's white.
@@ -291,9 +309,22 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {power.line, power.lineHalfWidth, power.dot, float(std::fmod(view.time, 1000.0) * signal.mainsHz / 50.0)},
         {smoothing, settings.overscan ? crt::kOverscan : 0.0f,
             float(signal.soundBeatHz / signal.subcarrierHz), 0},
-        {std::pow(crt::kTrail[0], fields), std::pow(crt::kTrail[1], fields), std::pow(crt::kTrail[2], fields), 0},
+        {settings.trails ? std::pow(tube.persistence[0], fields) : 0.0f,
+            settings.trails ? std::pow(tube.persistence[1], fields) : 0.0f,
+            settings.trails ? std::pow(tube.persistence[2], fields) : 0.0f, 0},
         {float(signal.linePhase), signal.pal ? 1.0f : 0.0f,
-            float(signal.encodeFirstHz / signal.sampleHz()), float(signal.encodeSecondHz / signal.sampleHz())}};
+            float(signal.encodeFirstHz / signal.sampleHz()), float(signal.encodeSecondHz / signal.sampleHz())},
+        {},
+        {float(tube.mask), float(tube.faceplate), float(tube.damperWires), settings.exactMask ? 1.0f : 0.0f},
+        // Only a window can be seen through; a saved picture is black to its edges.
+        {view.shadow && settings.softEdge ? shadowWidthMm(tube) : 0.0f, 0, 0, 0},
+        // Strengths are assumed: none of these has a measured figure for a particular set.
+        {settings.saturation ? 0.06f : 0.0f, settings.saturation ? 0.12f : 0.0f,
+            settings.scatter ? 0.02f : 0.0f, settings.grain ? 0.07f : 0.0f},
+        // Doming: how far the colour strays. Burn-in: light lost after long use. The tail: the
+        // level it starts from, and what is left of it after this frame.
+        {settings.doming ? 0.3f : 0.0f, settings.burnIn ? 0.3f : 0.0f,
+            settings.faintTail ? 0.008f : 0.0f, float(std::exp(-view.seconds / 0.4))}};
     const crt::Bleed& bleed = crt::kBleed[settings.bleed];
     if (settings.bleed) {
         // A Gaussian is 3 dB down at a sigma of 0.1325 / bandwidth.
@@ -301,7 +332,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         p.bleed[1] = float(bleed.delaySeconds * signal.sampleHz());
         p.bleed[2] = float(bleed.tailSeconds * signal.sampleHz());
     }
-    const auto matrix = crt::phosphorToSrgb(crt::kSmpteC,
+    const auto matrix = crt::phosphorToSrgb(tube.phosphor,
         settings.white9300K ? crt::kWhite9300K : crt::kWhiteD65);
     for (int row = 0; row < 3; ++row)
         for (int column = 0; column < 3; ++column)
@@ -315,13 +346,13 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
     ID3D11SamplerState* samplers[]{sampler_.get()};
     context_->PSSetSamplers(0, 1, samplers);
 
-    ID3D11ShaderResourceView* last = sourceView_.get();
+    ID3D11ShaderResourceView* last = picture;
     ID3D11ShaderResourceView* halo = nullptr;
     ID3D11ShaderResourceView* current = nullptr;
     if (settings.enabled && !view.testPattern) {
         ensure(signal_, settings.signalWidth, settings.signalHeight);
         ensure(lines_, width, settings.signalHeight);
-        pass(signalShader_.get(), sourceView_.get(), signal_.target.get(), signal_.width, signal_.height);
+        pass(signalShader_.get(), picture, signal_.target.get(), signal_.width, signal_.height);
         ID3D11ShaderResourceView* video = signal_.view.get();
         if (encoded) {
             ensure(wire_, lineSamples, settings.signalHeight);
@@ -345,7 +376,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         pass(linesShader_.get(), video, lines_.target.get(), lines_.width, lines_.height);
         last = lines_.view.get();
 
-        if (settings.trails) {
+        if (settings.trails || settings.faintTail) {
             ensure(trail_[0], lines_.width, lines_.height);
             ensure(trail_[1], lines_.width, lines_.height);
             trailIndex_ ^= 1;
@@ -358,6 +389,41 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         loadIndex_ ^= 1;
         pass(supplyShader_.get(), last, load_[loadIndex_].target.get(), 1, 1, load_[loadIndex_ ^ 1].view.get());
         current = load_[loadIndex_].view.get();
+        if (settings.doming) {
+            // Heat in the mask over a coarse grid; it takes a few seconds to come and go.
+            ensure(dome_[0], 32, 24);
+            ensure(dome_[1], 32, 24);
+            domeIndex_ ^= 1;
+            FrameParams stage = p;
+            // The first frame starts warmed to what it shows, so that a still picture is settled.
+            stage.wear[0] = domeFresh_ ? 1.0f : float(1.0 - std::exp(-view.seconds / 3.0));
+            domeFresh_ = false;
+            context_->UpdateSubresource(constants_.get(), 0, nullptr, &stage, 0, 0);
+            pass(domeShader_.get(), last, dome_[domeIndex_].target.get(), 32, 24,
+                dome_[domeIndex_ ^ 1].view.get(), current);
+            context_->UpdateSubresource(constants_.get(), 0, nullptr, &p, 0, 0);
+        } else {
+            domeFresh_ = true;
+        }
+        if (settings.burnIn) {
+            // Worn in steps of a second: each frame's share is too small for the buffer to hold.
+            const bool made = !burn_[0].texture || burn_[0].width != UINT(settings.signalWidth)
+                || burn_[0].height != UINT(settings.signalHeight);
+            ensure(burn_[0], settings.signalWidth, settings.signalHeight);
+            ensure(burn_[1], settings.signalWidth, settings.signalHeight);
+            burnWaited_ = made ? 0.0 : burnWaited_ + view.seconds;
+            if (burnWaited_ >= 1.0) {
+                burnIndex_ ^= 1;
+                FrameParams stage = p;
+                // Minutes, where a real tube takes months.
+                stage.wear[1] = float(1.0 - std::exp(-burnWaited_ / 90.0));
+                burnWaited_ = 0;
+                context_->UpdateSubresource(constants_.get(), 0, nullptr, &stage, 0, 0);
+                pass(burnShader_.get(), last, burn_[burnIndex_].target.get(), burn_[0].width, burn_[0].height,
+                    burn_[burnIndex_ ^ 1].view.get());
+                context_->UpdateSubresource(constants_.get(), 0, nullptr, &p, 0, 0);
+            }
+        }
         if (settings.halation) {
             prepareGlass(tube);
             ensure(haloEmission_, kHaloWidth, kHaloHeight);
@@ -371,7 +437,12 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
     }
     ID3D11ShaderResourceView* room[]{panorama_.get()};
     context_->PSSetShaderResources(3, 1, room);
+    ID3D11ShaderResourceView* wear[]{settings.doming ? dome_[domeIndex_].view.get() : nullptr,
+        settings.burnIn ? burn_[burnIndex_].view.get() : nullptr};
+    context_->PSSetShaderResources(4, 2, wear);
     pass(tubeShader_.get(), last, output, width, height, halo, current);
+    ID3D11ShaderResourceView* none[]{nullptr, nullptr};
+    context_->PSSetShaderResources(4, 2, none); // the next frame draws into them
 }
 
 UINT Renderer::lastPresentId()
@@ -406,6 +477,19 @@ bool Renderer::readyForFrame()
     return sourceView_ && WaitForSingleObjectEx(frameSlot_, 0, FALSE) == WAIT_OBJECT_0;
 }
 
+void Renderer::setCard(const std::vector<std::uint8_t>& bgra, UINT width, UINT height)
+{
+    D3D11_TEXTURE2D_DESC desc{width, height, 1, 1, DXGI_FORMAT_B8G8R8A8_UNORM, {1, 0},
+        D3D11_USAGE_IMMUTABLE, D3D11_BIND_SHADER_RESOURCE, 0, 0};
+    D3D11_SUBRESOURCE_DATA data{bgra.data(), width * 4, 0};
+    winrt::com_ptr<ID3D11Texture2D> texture;
+    check_hresult(device_->CreateTexture2D(&desc, &data, texture.put()));
+    cardView_ = nullptr;
+    check_hresult(device_->CreateShaderResourceView(texture.get(), nullptr, cardView_.put()));
+    cardWidth_ = width;
+    cardHeight_ = height;
+}
+
 void Renderer::draw(const View& view, const crt::Tube& tube, const crt::Settings& settings)
 {
     if (!sourceView_)
@@ -416,7 +500,9 @@ void Renderer::draw(const View& view, const crt::Tube& tube, const crt::Settings
         check_hresult(device_->CreateRenderTargetView(back.get(), nullptr, renderTarget_.put()));
     }
     render(renderTarget_.get(), width_, height_, view, tube, settings);
-    check_hresult(swapChain_->Present(1, 0));
+    // Interval 0: a frame still waiting for the screen is replaced by this newer one rather than
+    // shown first. The compositor shows whole frames either way, so nothing tears.
+    check_hresult(swapChain_->Present(0, 0));
 }
 
 std::vector<std::uint8_t> Renderer::drawImage(UINT width, UINT height, const View& view,

@@ -1,0 +1,34 @@
+{
+  "name": "Sony FD Trinitron KV-27FS100",
+  "notes": "Aperture grille and flat glass are sourced. The pitch, visible size, thickness, inputs, beam and phosphor figures are all assumed: no published values were found. An NTSC set.",
+  "sources": {
+    "mask.type": "https://en.wikipedia.org/wiki/FD_Trinitron/WEGA",
+    "glass.shape": "https://en.wikipedia.org/wiki/FD_Trinitron/WEGA",
+    "mask.damperWires": "https://en.wikipedia.org/wiki/Trinitron (two wires above 15 inches)"
+  },
+  "screen": {
+    "widthMm": 528,
+    "heightMm": 396
+  },
+  "mask": {
+    "type": "grille",
+    "pitchMm": 0.7,
+    "stripeFill": 0.7,
+    "damperWires": 2
+  },
+  "beam": {
+    "spotDark": 0.18,
+    "spotBright": 0.28
+  },
+  "glass": {
+    "shape": "flat",
+    "thicknessMm": 16,
+    "transmission": 0.5,
+    "viewingDistanceMm": 1600
+  },
+  "inputs": [
+    "svideo",
+    "composite",
+    "rf"
+  ]
+}
