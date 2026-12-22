@@ -129,6 +129,17 @@ int aboutWidth()
     return app.settings.signalWidth <= 410 ? std::max(app.settings.signalWidth, 256) : 320;
 }
 
+// Draws the card for the standard and signal size in use, unless the renderer already has it.
+void holdTestCard(int width, int height)
+{
+    const bool ntsc = app.settings.standard == crt::Standard::Ntsc;
+    const std::array<int, 3> wanted{width, height, ntsc};
+    if (app.testCardHeld == wanted)
+        return;
+    app.renderer.setCard(crt::testCard(width, height, ntsc), UINT(width), UINT(height));
+    app.testCardHeld = wanted;
+}
+
 void redraw()
 {
     if (!app.ready || !IsWindowVisible(app.hwnd))
@@ -153,7 +164,10 @@ void redraw()
     view.shadow = true;
     view.testPattern = app.testPattern;
     view.showControls = app.highlight && !app.dimmed; // a selected output is just the picture
-    if (app.aboutSince) {
+    if (app.testCard && !app.aboutSince)
+        holdTestCard(aboutWidth(), app.settings.signalHeight);
+    // Both cards go through the set in place of the source.
+    if (app.aboutSince || app.testCard) {
         view.card = true;
         view.cropOrigin[0] = view.cropOrigin[1] = 0;
         view.cropSize[0] = float(aboutWidth());
@@ -162,7 +176,7 @@ void redraw()
         drawn.fit = crt::Fit::Keep; // the card is drawn for a 4:3 screen, whatever the set
         keepProportions(view, 4.0 / 3.0, drawn);
     }
-    view.caption = app.captionUntil != 0 || app.readout;
+    view.caption = !app.aboutSince && (app.captionUntil != 0 || app.readout);
     const int tuned = int(app.settings.connection) * 8 + int(app.settings.standard);
     if (app.tunedTo >= 0 && tuned != app.tunedTo)
         app.retunedAt = seconds();
@@ -238,6 +252,7 @@ void showAbout(bool show)
     if (show) {
         app.renderer.setCard(drawAboutCard(aboutWidth(), app.settings.signalHeight, app.lockHotkey),
             UINT(aboutWidth()), UINT(app.settings.signalHeight));
+        app.testCardHeld = {}; // the two share the renderer's card
         app.aboutSince = GetTickCount64();
         app.aboutButton = true; // the click that chose it does not count
         if (!app.powered) {

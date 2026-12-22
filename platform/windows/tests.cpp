@@ -580,6 +580,17 @@ int unitTest(const std::wstring& reportPath)
     fprintf(report, "readout=%d (%ls)\n", figures, app.readoutText.substr(0, app.readoutText.find(L'\n')).c_str());
     pass = pass && figures;
     setReadout(false);
+    // The test card stands in for the source, and follows the signal.
+    menuCommand(kMenuTestCard);
+    menuCommand(kMenuPal);
+    run(100);
+    const bool palCard = app.testCardHeld[0] > 0 && app.testCardHeld[2] == 0;
+    menuCommand(kMenuNtsc);
+    run(100);
+    const bool ntscCard = app.testCardHeld[2] == 1;
+    menuCommand(kMenuTestCard);
+    fprintf(report, "test_card_follows_signal=%d\n", palCard && ntscCard);
+    pass = pass && palCard && ntscCard;
     // Picking the default set switches to RGB and Native, and leaving it puts both back.
     pickUnit(L"");
     app.settings.standard = crt::Standard::C64Pal;
@@ -626,7 +637,7 @@ int unitTest(const std::wstring& reportPath)
     chooseUnit(L"");
     // Closing switches the set off first: the window is still there part way, and gone after.
     beginExit();
-    run(700);
+    run(DWORD(crt::kPowerOffSeconds * 500)); // half way
     const bool switching = IsWindow(app.hwnd) && !app.powered;
     run(DWORD(crt::kPowerOffSeconds * 1000));
     const bool closed = !IsWindow(app.hwnd);

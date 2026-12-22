@@ -11,6 +11,7 @@
 #include <winrt/base.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -22,6 +23,7 @@
 #include <utility>
 
 #include "core/signal.h"
+#include "core/testcard.h"
 #include "gpu/d3d11/renderer.h"
 #include "platform/windows/about.h"
 #include "platform/windows/profile.h"
@@ -74,7 +76,7 @@ enum MenuId : UINT {
     kMenuIdeal, kMenuTypical, kMenuWorn, kMenuOverscan, kMenuTrails, kMenuPower, kMenuDegauss,
     kMenuMatchPixels, kMenuShot, kMenuShotFolder, kMenuShotPng, kMenuShotJpg,
     kMenuBleedOff, kMenuBleedTypical, kMenuBleedHeavy, kMenuRollingScan,
-    kMenuUnitBuiltIn, kMenuUnitFolder, kMenuExactMask, kMenuSoftEdge, kMenuAbout, kMenuReadout, kMenuWarmUp, kMenuShutDown,
+    kMenuUnitBuiltIn, kMenuUnitFolder, kMenuExactMask, kMenuSoftEdge, kMenuAbout, kMenuReadout, kMenuTestCard, kMenuWarmUp, kMenuShutDown,
     kMenuReset, kMenuLock, kMenuRepair, kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrain, kMenuBurnIn,
     kMenuUnitFirst = 1000, // one for each file in the units folder
 };
@@ -124,6 +126,8 @@ struct App {
     bool editMode = false;
     bool lockAspect = true;
     bool testPattern = false;
+    bool testCard = false;             // shown in place of the source
+    std::array<int, 3> testCardHeld{}; // width, height and NTSC of the card the renderer holds
     bool ready = false;
     bool dirty = false; // a redraw is waiting for the screen
     long long drawnField = -1;

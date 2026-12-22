@@ -21,7 +21,7 @@ cbuffer Params : register(b0)
     float4 faults;  // convergence (picture widths), defocus, breathing, limiter
     float4 faults2; // pincushion, tilt, hum, line jitter (picture widths)
     float4 power;   // raster width, height, brightness, degauss
-    float4 collapse; // line intensity, line half width, dot intensity, time (s)
+    float4 collapse; // switching off: glow, spread (mm), beams apart (mm); time (s)
     float4 supply;  // supply smoothing, overscan, sound beat / subcarrier, static
     float4 trail;   // light carried over to the next field, per colour; fills the screen
     float4 standard; // line phase (cycles), PAL, encoder first and second colour cut-off

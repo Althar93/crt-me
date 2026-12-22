@@ -95,9 +95,9 @@ struct PowerState {
     float width = 1, height = 1; // raster size
     float brightness = 1;
     float degauss = 0;           // strength of the degaussing coil's field
-    float line = 0;              // collapsed raster: intensity of the line
-    float lineHalfWidth = 0.5f;  // in picture widths
-    float dot = 0;               // intensity of the last spot
+    float glow = 0;              // switching off: light from the current no signal asks for
+    float radius = 0;            // how far the unfocused beam spreads it, mm
+    float split = 0;             // how far the outer beams have strayed from the middle one, mm
 };
 
 inline float ramp(double from, double to, double t)
@@ -139,29 +139,59 @@ inline double warmthLeft(double onFor, double offFor)
     return -kHeatingSeconds * std::log(1.0 - warmed);
 }
 
-// Deflection dies before the tube discharges: the picture folds to a line, then a dot.
-// Played faster than the 1.6 s it was first drawn at: a matter of taste, not of the tube.
-inline constexpr double kPowerOffHurry = 1.5;
+// Switching off, from the set's voltages and currents as each lets go:
+//  - the signal stops driving the gun almost at once;
+//  - the bias that holds the gun off drains away, so it passes current with nothing to show;
+//  - the scans run on briefly and then die, leaving the beam to land in one place;
+//  - that current drains the high voltage, and with it the focus: the spot swells and, the lens
+//    that brought the three beams together having lost its voltage too, they come apart;
+//  - the gun's own supply gives out, the current dies and the spot closes to a dot.
+// The behaviour follows from these; the constants are chosen to match a video of one set, none
+// being measured, and other sets would have their own. The video is in slow motion, so the
+// times are half what it shows.
+inline constexpr double kVideoSeconds = 0.02;       // decay of the signal's drive
+inline constexpr double kBiasSeconds = 0.075;        // and of the grid bias
+inline constexpr double kScanHoldSeconds = 0.045;    // the scans carry on this long, then decay:
+inline constexpr double kLineSeconds = 0.006;       // across
+inline constexpr double kFieldSeconds = 0.011;      // and down
+inline constexpr double kGunHoldSeconds = 0.18;     // the gun's accelerating supply holds this long
+inline constexpr double kGunSeconds = 0.03;         // then decays
+inline constexpr double kDrainSeconds = 0.08;       // high voltage, run down by the full current
+inline constexpr double kBleedSeconds = 1.0;        // and by its bleed resistor
+inline constexpr double kPowerOffSeconds = 0.55;     // by then nothing is left to see
 inline PowerState poweringOff(double t)
 {
-    t *= kPowerOffHurry;
     PowerState s;
     s.brightness = 0;
-    if (t < 0.08) {
-        s.height = float(std::max(1.0 - t / 0.08, 0.0));
-        s.brightness = s.height > 0.15f ? 1.0f : 0.0f;
-        s.line = s.brightness > 0 ? 0.0f : 1.0f;
-    } else if (t < 0.22) {
-        s.line = 1;
-        s.lineHalfWidth = 0.5f * (1.0f - ramp(0.08, 0.22, t));
-        s.dot = ramp(0.14, 0.22, t);
-    } else if (t < 1.6) {
-        s.dot = float(std::exp(-(t - 0.22) / 0.3));
-    }
+    s.width = s.height = 0;
+    t = std::max(t, 0.0);
+    if (t >= kPowerOffSeconds)
+        return s;
+    // The gun's current, 1 being all it can pass: space-charge limited, so it rises faster than
+    // the bias falls.
+    auto current = [](double at) {
+        return std::pow(1.0 - std::exp(-at / kBiasSeconds), 2.4)
+            * std::exp(-std::max(at - kGunHoldSeconds, 0.0) / kGunSeconds);
+    };
+    // The high voltage is the charge left on the tube, so it has to be followed step by step.
+    double anode = 1.0;
+    constexpr double step = 0.001;
+    for (double at = 0; at < t; at += step)
+        anode -= step * anode * (current(at) / kDrainSeconds + 1.0 / kBleedSeconds);
+    const double voltage = std::max(anode, 0.1), beam = current(t);
+    // A scan coil's deflection is its current, over the root of the voltage the beam was given.
+    auto scan = [&](double seconds) {
+        return float(std::exp(-std::max(t - kScanHoldSeconds, 0.0) / seconds) / std::sqrt(voltage));
+    };
+    s.width = scan(kLineSeconds);
+    s.height = scan(kFieldSeconds);
+    s.brightness = float(std::exp(-t / kVideoSeconds));
+    s.glow = float(2.0 * beam * anode);
+    s.radius = float(0.8 + 45.0 * beam * (1.0 / voltage - 1.0));
+    s.split = 0.35f * (s.radius - 0.8f);
     return s;
 }
 
 inline constexpr double kPowerOnSeconds = 10.0;
-inline constexpr double kPowerOffSeconds = 1.6 / kPowerOffHurry;
 
 } // namespace crt

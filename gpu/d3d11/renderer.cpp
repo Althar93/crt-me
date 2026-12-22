@@ -307,7 +307,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {faults.convergenceMm / tube.widthMm, faults.defocus, faults.breathing, faults.limiter},
         {faults.pincushion, faults.tilt, faults.hum, faults.jitterPixels / signalWidth},
         {power.width, power.height, power.brightness, power.degauss},
-        {power.line, power.lineHalfWidth, power.dot, float(std::fmod(view.time, 1000.0) * signal.mainsHz / 50.0)},
+        {power.glow, power.radius, power.split, float(std::fmod(view.time, 1000.0) * signal.mainsHz / 50.0)},
         {smoothing, settings.overscan ? crt::kOverscan : 0.0f,
             float(signal.soundBeatHz / signal.subcarrierHz), view.snow},
         {settings.trails ? std::pow(tube.persistence[0], fields) : 0.0f,
@@ -348,7 +348,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
     ID3D11SamplerState* samplers[]{sampler_.get()};
     context_->PSSetSamplers(0, 1, samplers);
 
-    ID3D11ShaderResourceView* lettering[]{view.caption && !card ? captionView_.get() : nullptr};
+    ID3D11ShaderResourceView* lettering[]{view.caption ? captionView_.get() : nullptr};
     context_->PSSetShaderResources(6, 1, lettering);
     ID3D11ShaderResourceView* named[]{view.label[2] > 0 ? labelView_.get() : nullptr};
     context_->PSSetShaderResources(7, 1, named);

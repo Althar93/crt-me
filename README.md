@@ -87,9 +87,11 @@ Move the mouse over the picture and buttons fade in at its top corners, in the s
 
 Press `Ctrl+Alt+L` to lock: CRT-me stops reacting to the mouse, so nothing pops up and your game keeps the focus. Press it again to unlock. The key can be changed in the settings file.
 
-## Benchmark mode
+## Test card and benchmark
 
-Choose *Benchmark: show FPS and latency* on the tray icon to see both at the bottom right of the picture, updated twice a second.
+Both are under *Debug* on the tray icon. *Test card* puts SMPTE colour bars (NTSC) or a PAL card through the set in place of the source.
+
+*Benchmark: show FPS and latency* to see both at the bottom right of the picture, updated twice a second.
 
 - **FPS:** frames the overlay draws each second. It can fall when nothing changes.
 - **Latency:** from a change on the screen being captured to it showing in the overlay. Your display's own delay is not included, and a still screen shows `--`.

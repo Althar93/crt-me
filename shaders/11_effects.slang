@@ -1,4 +1,4 @@
-// Effects over the whole screen: mains hum, degaussing and the switch-off glow.
+// Effects over the whole screen: mains hum, degaussing and switching off.
 
 // Brightness changes that apply to everything the screen emits.
 float screenGain(float2 uv)
@@ -25,12 +25,34 @@ float3 impurity(float3 e, float2 uv)
     return lerp(e, e.brg, amount * 0.8);
 }
 
-// The folded raster at switch-off: a bright line, then a dot.
+// Switching off: the current no signal asks for, landing wherever the dying scans still put it. That
+// is the raster, spread by how far the beam is out of focus: a rounded rectangle, which is the whole
+// picture to begin with and a disc once the scans have stopped. The same current over less screen is
+// brighter. White over a full raster is 1.
 float3 afterglow(float2 uv)
 {
-    float2 p = (uv - 0.5) * picture.xy; // mm on the screen
-    float outside = max(abs(p.x) - collapse.y * picture.x, 0.0);
-    float line = collapse.x * exp(-(p.y * p.y + outside * outside) / (2.0 * 0.6 * 0.6));
-    float spotLight = collapse.z * exp(-dot(p, p) / (2.0 * 1.4 * 1.4));
-    return float3(line + spotLight);
+    float2 p = (uv - 0.5) * picture.xy; // mm
+    float2 half_ = 0.5 * power.xy * picture.xy;
+    float radius = collapse.y, soft = 0.4 + 0.6 * radius;
+
+    // Red to one side, blue to the other.
+    float3 inside;
+    for (int beam = 0; beam < 3; ++beam)
+    {
+        float2 q = abs(p + float2((1 - beam) * collapse.z, 0)) - half_;
+        float outside = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+        inside[beam] = 1.0 - smoothstep(-soft, soft, outside);
+    }
+    float area = 4.0 * half_.x * half_.y + 4.0 * radius * (half_.x + half_.y) + 3.14159265 * radius * radius;
+    float share = picture.x * picture.y / area;
+    float3 light_ = collapse.x * share * inside;
+
+    // With the blanking gone too, the lines the beam flies back up show across the raster.
+    float retrace = 0.85 + 1.2 * pow(max(cos(6.2831853 * 20.0 * (uv.y - 0.5 + 0.04 * (uv.x - 0.5))), 0.0), 12.0);
+    light_ *= lerp(1.0, retrace, smoothstep(0.5, 0.9, power.y));
+
+    // Some of it is carried through the glass, a bluish glow round a small patch.
+    float2 wide = half_ + radius + 8.0;
+    light_ += min(collapse.x * share, 16.0) * 0.004 * exp(-dot(p / wide, p / wide)) * float3(0.55, 0.7, 1.0);
+    return min(light_, 16.0); // a phosphor gives only so much
 }

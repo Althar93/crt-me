@@ -11,7 +11,7 @@ int renderStill(int argc, wchar_t** argv)
     crt::PowerState power;
     std::wstring previous;
     int lines = 0, across = 0;
-    bool about = false, framed = false; // framed: with the yellow frame and close button
+    bool about = false, testCard = false, framed = false; // framed: with the yellow frame and close button
     std::wstring caption;
     Unit unit; // the built-in set unless --unit names a file
     bool snow = false;
@@ -23,6 +23,7 @@ int renderStill(int argc, wchar_t** argv)
         else if (option == L"--no-boost") settings.brightnessBoost = false;
         else if (option == L"--exact-mask") settings.exactMask = true;
         else if (option == L"--about") about = true;
+        else if (option == L"--test-card") testCard = true;
         else if (option == L"--no-soft-edge") settings.softEdge = false;
         else if (option == L"--no-saturation") settings.saturation = false;
         else if (option == L"--no-scatter") settings.scatter = false;
@@ -107,14 +108,16 @@ int renderStill(int argc, wchar_t** argv)
     view.snow = snow ? 1.0f : 0.0f;
     view.cropSize[0] = float(input.width);
     view.cropSize[1] = float(input.height);
-    if (about) {
+    if (about || testCard) {
         const int cardAcross = settings.signalWidth <= 410 ? std::max(settings.signalWidth, 256) : 320;
-        renderer.setCard(drawAboutCard(cardAcross, settings.signalHeight, L"Ctrl+Alt+L"), UINT(cardAcross), UINT(settings.signalHeight));
+        renderer.setCard(about ? drawAboutCard(cardAcross, settings.signalHeight, L"Ctrl+Alt+L")
+                             : crt::testCard(cardAcross, settings.signalHeight, ntsc),
+            UINT(cardAcross), UINT(settings.signalHeight));
         view.card = true;
         view.cropSize[0] = float(cardAcross);
         view.cropSize[1] = float(settings.signalHeight);
     }
-    if (unit.tube.fit == crt::Fit::Match && !about)
+    if (unit.tube.fit == crt::Fit::Match && !view.card)
         unit.tube.widthMm = unit.tube.heightMm * view.cropSize[0] / view.cropSize[1];
     keepProportions(view, view.cropSize[0] / view.cropSize[1], unit.tube);
     view.field = field;

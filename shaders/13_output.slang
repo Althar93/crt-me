@@ -41,7 +41,8 @@ float4 screenPixel(float4 position)
                 e += second.SampleLevel(linearClamp, uv, 0).rgb;
             e = impurity(e * screenGain(uv) * rollingScanGain(uv), uv);
         }
-        e += afterglow(uv);
+        if (collapse.x > 0.0)
+            e += afterglow(uv) * slotMask(uv, footprint, position.xy) * light.x;
         float3 colour = float3(dot(toRed.rgb, e), dot(toGreen.rgb, e), dot(toBlue.rgb, e));
 
         // Room light: diffusely off the screen (in and out through the tint) ...

@@ -156,7 +156,10 @@ void showTrayMenu()
     if (app.settings.wearPercent)
         item(kMenuRepair, (L"Wear from shaking: " + std::to_wstring(app.settings.wearPercent) + L"% (repair)").c_str(), false);
     item(kMenuReset, L"Reset settings to default...", false);
-    item(kMenuReadout, L"Benchmark: show FPS and latency", app.readout);
+    group(L"Debug", [&] {
+        item(kMenuReadout, L"Benchmark: show FPS and latency", app.readout);
+        item(kMenuTestCard, L"Test card", app.testCard);
+    });
     item(kMenuAbout, L"About CRT-me " CRTME_VERSION, app.aboutSince != 0);
     item(kMenuExit, L"Exit", false);
 
@@ -219,6 +222,7 @@ void menuCommand(UINT id)
     case kMenuGrain: app.settings.grain = !app.settings.grain; break;
     case kMenuBurnIn: app.settings.burnIn = !app.settings.burnIn; break;
     case kMenuReadout: setReadout(!app.readout); break;
+    case kMenuTestCard: app.testCard = !app.testCard; break;
     case kMenuAbout: showAbout(!app.aboutSince); break;
     case kMenuReset:
         // Asked first: there is no undoing it.

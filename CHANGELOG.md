@@ -4,6 +4,9 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- *Debug > Test card* in the tray menu puts a card through the set in place of the source: SMPTE bars on NTSC, otherwise a PAL card of CRT-me's own.
+- The benchmark figures moved into the same *Debug* menu.
+- Switching off is now worked out from the set's voltages and currents: the raster gathers into a spot that swells, splits into colours and closes to a dot. The constants are chosen to match a video of one set.
 - Nothing is captured while the overlay is hidden or minimised.
 - Locked, the pointer now disappears once it has rested on the picture for two seconds, and returns when moved.
 - Locking, or unlocking, in full screen now leaves the black surround as it was.
