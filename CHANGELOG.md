@@ -1,5 +1,7 @@
 # Changelog
 
+CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork.
+
 ## 0.1.0 (22 December 2026)
 
 First release. Windows 10 (2004 or later) and Windows 11.

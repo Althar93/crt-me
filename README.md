@@ -4,6 +4,8 @@ CRT-me is a Windows overlay that redraws whatever is behind it as it would look 
 
 Rather than laying a filter of scanlines over the picture, it follows the signal through the set: encoding (PAL or NTSC), the connection into the TV, the electron beam, the slot mask and phosphors, and the curved glass in front of them. A few effects are emulated instead, and are labelled as such.
 
+> **Made with AI.** CRT-me was built with Claude, Anthropic's AI, under the direction of its author. That includes the code, the design, the testing, the documents and the artwork made for it (the icon and test card). The demo screenshot and the room panorama are other people's work, credited where they appear.
+
 ## A demo, three connections
 
 The intro screen of *Camel Park*'s "Bobby Border" part, a Commodore 64 demo by Camelot.

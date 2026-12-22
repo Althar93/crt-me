@@ -7,6 +7,10 @@ endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# Build the C++ runtime into the program, so another PC needs nothing installed.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+# Keep the folder it was built in out of the program's file names.
+file(TO_NATIVE_PATH "${CMAKE_SOURCE_DIR}/" SOURCE_ROOT)
 
 find_program(SLANGC slangc HINTS "$ENV{VULKAN_SDK}/Bin" REQUIRED)
 
@@ -22,7 +26,7 @@ add_executable(crt-me WIN32
 
 target_include_directories(crt-me PRIVATE .)
 target_compile_definitions(crt-me PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
-target_compile_options(crt-me PRIVATE /W4 /permissive- /utf-8)
+target_compile_options(crt-me PRIVATE /W4 /permissive- /utf-8 "/d1trimfile:${SOURCE_ROOT}")
 target_link_libraries(crt-me PRIVATE d3d11 dxgi dcomp windowsapp windowscodecs ole32 oleaut32 dwmapi user32 shell32)
 
 set(SHADER_SRC "${CMAKE_SOURCE_DIR}/shaders/crt.slang")
