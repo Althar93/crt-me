@@ -141,16 +141,36 @@ std::wstring placeAmong(unsigned offered, int chosen)
         + std::to_wstring(std::popcount(offered & 15u));
 }
 
+// What is chosen now, as the lettering on the picture puts it, for the button that changes it.
+// Empty for any other button.
+std::wstring choiceCaption(Button button)
+{
+    constexpr const wchar_t* signals[]{L"PAL", L"NTSC", L"C64 PAL", L"Native"};          // as crt::Standard
+    constexpr const wchar_t* inputs[]{L"RGB", L"S-Video", L"Composite", L"Aerial (RF)"}; // as crt::Connection
+    const int standard = int(app.settings.standard), input = int(app.settings.connection);
+    if (button == kSignalButton)
+        return L"Signal " + placeAmong(app.unit.signals, standard) + L"\n" + signals[standard];
+    if (button == kInputButton)
+        return L"Input " + placeAmong(app.unit.inputs, input) + L"\n" + inputs[input];
+    if (button != kUnitButton)
+        return {};
+    // Counted among the files offered, one that will not read keeping its number.
+    const std::vector<std::wstring> choices = unitChoices();
+    const size_t at = size_t(std::find(choices.begin(), choices.end(), app.unitFile) - choices.begin());
+    return L"Unit " + std::to_wstring(at + 1) + L"/" + std::to_wstring(choices.size()) + L"\n"
+        + (app.unitFile.empty() ? std::wstring(L"Built-in 14-inch slot mask") : app.unit.name) + L"\n"
+        + signals[standard];
+}
+
 // The signal button: on to the next standard the set in use takes, saying which.
 void nextSignal()
 {
-    constexpr const wchar_t* names[]{L"PAL", L"NTSC", L"C64 PAL", L"Native"}; // as crt::Standard
     for (int step = 1; step <= 4; ++step) {
         const int standard = (int(app.settings.standard) + step) % 4;
         if (app.unit.signals & (1u << standard)) {
             if (standard != int(app.settings.standard))
                 setStandard(crt::Standard(standard));
-            showCaption(L"Signal " + placeAmong(app.unit.signals, standard) + L"\n" + names[standard]);
+            showCaption(choiceCaption(kSignalButton));
             redraw();
             return;
         }
@@ -197,12 +217,11 @@ void pickUnit(const std::wstring& file)
 // The cable button: on to the next input the set in use has, saying which.
 void nextInput()
 {
-    constexpr const wchar_t* names[]{L"RGB", L"S-Video", L"Composite", L"Aerial (RF)"}; // as crt::Connection
     for (int step = 1; step <= 4; ++step) {
         const int input = (int(app.settings.connection) + step) % 4;
         if (app.unit.inputs & (1u << input)) {
             app.settings.connection = crt::Connection(input);
-            showCaption(L"Input " + placeAmong(app.unit.inputs, input) + L"\n" + names[input]);
+            showCaption(choiceCaption(kInputButton));
             redraw();
             return;
         }
@@ -237,12 +256,7 @@ void nextUnit()
         std::wstring error;
         if (file.empty() || readUnit(unitsFolder() / file, unit, error)) {
             pickUnit(file);
-            constexpr const wchar_t* signals[]{L"PAL", L"NTSC", L"C64 PAL", L"Native"}; // as crt::Standard
-            // Counted among the files offered, one that will not read keeping its number.
-            showCaption(L"Unit " + std::to_wstring((at + step) % choices.size() + 1) + L"/"
-                + std::to_wstring(choices.size()) + L"\n"
-                + (file.empty() ? std::wstring(L"Built-in 14-inch slot mask") : unit.name) + L"\n"
-                + signals[int(app.settings.standard)]);
+            showCaption(choiceCaption(kUnitButton));
             redraw();
             return;
         }

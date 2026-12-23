@@ -144,6 +144,7 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         }
         break;
     case WM_SIZING:
+        dropTrueSize();
         if (app.lockAspect && !freeShape()) {
             keepAspect(wparam, *reinterpret_cast<RECT*>(lparam));
             return TRUE;
@@ -184,8 +185,11 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         app.drag.press(hwnd, {GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)});
         break; // Windows runs the drag from here
     case WM_MOVING:
+        app.trueFull = false; // dragged away
         // Shift gives the window exactly its target's size, whatever the 4:3 lock says.
         app.drag.moving(hwnd, *reinterpret_cast<RECT*>(lparam), [](const RECT& target) { return target; });
+        if (app.drag.snapped())
+            dropTrueSize();
         return TRUE;
     case WM_EXITSIZEMOVE:
         if (app.drag.snapped() && !app.separateFrames)
@@ -212,6 +216,7 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             updateRaise();
             if (matchSource())
                 redraw();
+            keepTrueSize();
             updateFrames();
             updateAbout();
             if (app.captionUntil && GetTickCount64() >= app.captionUntil) {

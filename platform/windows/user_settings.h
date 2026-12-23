@@ -19,6 +19,9 @@ struct UserState {
     }();
     bool lockAspect = true;
     bool separateFrames = false;
+    bool trueSize = false; // the output as large as the set was in life
+    bool trueFull = false; // full screen at true size
+    int monitorWidthMm = 0; // of the main monitor, where it says it wrongly; 0 to believe it
     bool matchPixels = true;
     bool jpeg = false;    // screenshots
     bool realWarmUp = true; // off: the picture is there as soon as the set is switched on

@@ -384,6 +384,8 @@ void keepAspect(WPARAM edge, RECT& r)
 // Where the output goes to fill the screen it is on, from where it is now.
 RECT fullScreenRect(const RECT& now)
 {
+    if (RECT centred{}; trueSizeFullRect(centred))
+        return centred;
     MONITORINFO info{sizeof(info)};
     GetMonitorInfoW(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST), &info);
     const RECT screen = info.rcMonitor;
@@ -397,9 +399,12 @@ RECT fullScreenRect(const RECT& now)
     return {left, top, left + fullW, top + fullH};
 }
 
-// Within a pixel of it already.
+// Within a pixel of it already. At true size a window in the middle of the screen is not thereby
+// full screen, so there it is what was asked for that counts.
 bool isFullScreen()
 {
+    if (RECT centred{}; trueSizeFullRect(centred))
+        return app.trueFull;
     RECT now;
     GetWindowRect(app.hwnd, &now);
     const RECT full = fullScreenRect(now);
@@ -419,7 +424,9 @@ void toggleFullscreen()
     const int screenW = screen.right - screen.left, screenH = screen.bottom - screen.top;
     const int width = now.right - now.left, height = now.bottom - now.top;
     RECT to = fullScreenRect(now);
-    if (isFullScreen()) { // go back
+    const bool wasFull = isFullScreen();
+    app.trueFull = app.trueSize && !wasFull;
+    if (wasFull) { // go back
         to = app.beforeFull;
         if (IsRectEmpty(&to)) { // it was already full when the program started
             const int h = screenH * 3 / 5, w = h * width / height;

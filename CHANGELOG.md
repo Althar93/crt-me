@@ -2,6 +2,11 @@
 
 CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork.
 
+## Unreleased
+
+- Pointing at the TV unit, input or signal button letters the choice in use on the picture, as pressing it does.
+- *Frame and snapping*, then *True size* draws the output as large on your monitor as the set's picture was in life, going by the size the monitor reports. A set bigger than the screen is shrunk to fit, and the menu says by how much. Sizing the window by hand turns it off. Full screen keeps the true size, centred, with black around it.
+
 ## 0.6.0 (23 December 2026)
 
 - Five more TV units, all NTSC: Sony KV-13M51, KV-14AF1, KV-20FS100 and KV-27S42, and Sanyo DS13320. Some of their figures are assumed; each file says which.

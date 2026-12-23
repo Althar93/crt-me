@@ -650,6 +650,42 @@ int unitTest(const std::wstring& reportPath)
         app.settings.wearPercent == 0);
     pass = pass && steady && worn > 0 && app.settings.wearPercent == 0;
     chooseUnit(L"");
+    // True size sizes the window from the set and the monitor, and can be dropped.
+    chooseUnit(L"sony-kv-13tr28.json");
+    app.monitorWidthMm = 800; // so that the result does not hang on the monitor here
+    app.trueSize = true;
+    keepTrueSize();
+    MONITORINFO desk{sizeof(desk)};
+    GetMonitorInfoW(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST), &desk);
+    RECT sized;
+    GetWindowRect(app.hwnd, &sized);
+    const long across = std::max(desk.rcMonitor.right - desk.rcMonitor.left,
+        desk.rcMonitor.bottom - desk.rcMonitor.top);
+    const bool trueSized = !(desk.dwFlags & MONITORINFOF_PRIMARY)
+        || std::abs(sized.right - sized.left - std::lround(app.tube.widthMm * across / 800.0)) <= 1;
+    // Full screen keeps that size and centres it; leaving puts it back where it was.
+    SetWindowPos(app.hwnd, nullptr, desk.rcMonitor.left, desk.rcMonitor.top, 0, 0,
+        SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    RECT windowed, centred, returned;
+    GetWindowRect(app.hwnd, &windowed);
+    toggleFullscreen();
+    keepTrueSize();
+    GetWindowRect(app.hwnd, &centred);
+    const bool fullCentred = isFullScreen() && centred.right - centred.left == windowed.right - windowed.left
+        && std::abs((centred.left + centred.right) - (desk.rcMonitor.left + desk.rcMonitor.right)) <= 2
+        && std::abs((centred.top + centred.bottom) - (desk.rcMonitor.top + desk.rcMonitor.bottom)) <= 2;
+    toggleFullscreen();
+    keepTrueSize();
+    GetWindowRect(app.hwnd, &returned);
+    const bool fullLeft = !isFullScreen() && EqualRect(&windowed, &returned);
+    fprintf(report, "true_size_full_screen=%d\ntrue_size_windowed_again=%d\n", fullCentred, fullLeft);
+    pass = pass && fullCentred && fullLeft;
+    dropTrueSize();
+    const bool dropped = !app.trueSize;
+    app.monitorWidthMm = 0;
+    fprintf(report, "true_size=%d\ntrue_size_dropped=%d\n", trueSized, dropped);
+    pass = pass && trueSized && dropped;
+    chooseUnit(L"");
     // Closing switches the set off first: the window is still there part way, and gone after.
     beginExit();
     run(DWORD(crt::kPowerOffSeconds * 500)); // half way

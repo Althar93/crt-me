@@ -21,7 +21,7 @@ std::filesystem::path settingsFile()
     return programFolder() / L"crt-me.settings.json";
 }
 
-// The dimming has no menu entry, so a change saved to the file by hand is taken up.
+// The dimming and the monitor's width have no menu entry, so a change saved to the file by hand is taken up.
 void rereadDim()
 {
     std::error_code gone;
@@ -37,6 +37,7 @@ void rereadDim()
     state.dimPercent = app.dimPercent;
     state.fullscreenDimPercent = app.fullDimPercent;
     state.lockHotkey = app.lockHotkey;
+    state.monitorWidthMm = app.monitorWidthMm;
     if (fromJson(text, state)) {
         if (state.lockHotkey != app.lockHotkey) {
             app.lockHotkey = state.lockHotkey;
@@ -44,6 +45,7 @@ void rereadDim()
         }
         app.dimPercent = state.dimPercent;
         app.fullDimPercent = state.fullscreenDimPercent;
+        app.monitorWidthMm = state.monitorWidthMm;
     }
 }
 
@@ -57,6 +59,9 @@ void saveState()
     state.settings = app.settings;
     state.lockAspect = app.lockAspect;
     state.separateFrames = app.separateFrames;
+    state.trueSize = app.trueSize;
+    state.trueFull = app.trueFull;
+    state.monitorWidthMm = app.monitorWidthMm;
     state.matchPixels = app.matchPixels;
     state.jpeg = app.shotJpeg;
     state.realWarmUp = app.realWarmUp;
@@ -170,6 +175,9 @@ void resetSettings()
     const UserState fresh;
     app.settings = fresh.settings;
     app.lockAspect = fresh.lockAspect;
+    app.trueSize = fresh.trueSize;
+    app.trueFull = fresh.trueFull;
+    app.monitorWidthMm = fresh.monitorWidthMm;
     app.matchPixels = fresh.matchPixels;
     app.shotJpeg = fresh.jpeg;
     app.realWarmUp = fresh.realWarmUp;
@@ -199,6 +207,9 @@ void restoreState()
     app.settings = state.settings;
     chooseUnit(state.unit);
     app.lockAspect = state.lockAspect;
+    app.trueSize = state.trueSize;
+    app.trueFull = state.trueFull;
+    app.monitorWidthMm = state.monitorWidthMm;
     app.matchPixels = state.matchPixels;
     app.shotJpeg = state.jpeg;
     app.realWarmUp = state.realWarmUp;

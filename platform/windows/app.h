@@ -78,6 +78,7 @@ enum MenuId : UINT {
     kMenuBleedOff, kMenuBleedTypical, kMenuBleedHeavy, kMenuRollingScan,
     kMenuUnitBuiltIn, kMenuUnitFolder, kMenuExactMask, kMenuSoftEdge, kMenuAbout, kMenuReadout, kMenuTestCard, kMenuWarmUp, kMenuShutDown,
     kMenuReset, kMenuLock, kMenuRepair, kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrain, kMenuBurnIn,
+    kMenuTrueSize,
     kMenuUnitFirst = 1000, // one for each file in the units folder
 };
 
@@ -125,6 +126,9 @@ struct App {
     UINT taskbarCreated = 0;
     bool editMode = false;
     bool lockAspect = true;
+    bool trueSize = false;      // the output as large as the set was in life
+    bool trueFull = false;      // full screen at true size: centred, black around
+    int monitorWidthMm = 0;     // from the settings file; 0 to go by what the monitor says
     bool testPattern = false;
     bool testCard = false;             // shown in place of the source
     std::array<int, 3> testCardHeld{}; // width, height and NTSC of the card the renderer holds
@@ -295,6 +299,7 @@ void applyUnit(const Unit& unit);
 void chooseUnit(const std::wstring& file);
 std::wstring placeAmong(unsigned offered, int chosen);
 void nextSignal();
+std::wstring choiceCaption(Button button);
 void pickUnit(const std::wstring& file);
 void nextInput();
 std::vector<std::wstring> unitChoices();
@@ -302,6 +307,12 @@ void nextUnit();
 void reloadUnit();
 void forgetDetection();
 void matchSourcePixels(bool fromFrame);
+
+// truesize.cpp
+bool trueSizeFullRect(RECT& full);
+std::wstring trueSizeLabel();
+void keepTrueSize();
+void dropTrueSize();
 
 // state.cpp
 std::filesystem::path programFolder();

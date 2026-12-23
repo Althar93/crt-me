@@ -20,6 +20,7 @@ add_executable(crt-me WIN32
   platform/windows/controls.cpp
   platform/windows/window.cpp
   platform/windows/units.cpp
+  platform/windows/truesize.cpp
   platform/windows/state.cpp
   platform/windows/tray.cpp
   platform/windows/tests.cpp

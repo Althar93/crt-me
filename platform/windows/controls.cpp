@@ -40,9 +40,18 @@ void updateNaming()
     const bool may = app.ready && !app.locked && !app.pressed && !app.sizing && app.outputFrame > 0.1f
         && !app.ignorePointer && GetCursorPos(&cursor);
     const Button on = may ? buttonAt(cursor) : kNoButton;
+    // On a button that steps through choices, the one in use is lettered on the picture.
+    const bool chooses = on == kUnitButton || on == kInputButton || on == kSignalButton;
     if (on != app.hovered) {
+        const bool chose = app.hovered == kUnitButton || app.hovered == kInputButton || app.hovered == kSignalButton;
         app.hovered = on;
+        if (chooses)
+            showCaption(choiceCaption(on));
+        else if (chose && app.captionUntil)
+            app.captionUntil = GetTickCount64() + 500; // and soon gone once it is left
         redraw();
+    } else if (chooses) {
+        app.captionUntil = GetTickCount64() + 2000; // up for as long as the pointer stays
     }
 }
 
@@ -309,7 +318,13 @@ void moveHeldOutput()
     if (!zone || (zone & kZoneMove)) {
         OffsetRect(&r, dx, dy);
         app.drag.moving(app.hwnd, r, [](const RECT& target) { return target; });
+        if (std::abs(dx) > GetSystemMetrics(SM_CXDRAG) || std::abs(dy) > GetSystemMetrics(SM_CYDRAG))
+            app.trueFull = false; // dragged away
+        if (app.drag.snapped())
+            dropTrueSize();
     } else {
+        if (dx || dy)
+            dropTrueSize();
         if (zone & kZoneLeft) r.left = std::min(r.left + dx, r.right - kSmallestWidth);
         if (zone & kZoneRight) r.right = std::max(r.right + dx, r.left + kSmallestWidth);
         if (zone & kZoneTop) r.top = std::min(r.top + dy, r.bottom - 240);

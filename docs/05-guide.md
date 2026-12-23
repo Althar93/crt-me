@@ -36,6 +36,8 @@ Move the pointer over the picture to show them, and rest it on one to see its na
 | Top right | Full screen | Fills the screen; the same button then goes back |
 | Top right | Close (power) | Switches the set off and quits |
 
+Pointing at the TV unit, input or signal button also letters the choice in use at the bottom of the picture, as pressing it does.
+
 ## Separate source and output
 
 Tray: *Frame and snapping*, then *Separate source (green) and output (yellow)*. The output then has a taskbar button and other windows can cover it. Click it to select it (when it fills the screen, everything around it is darkened), while the program you were using keeps the keyboard. Esc, a click outside both frames, or switching program ends the selection. If the green frame was Shift-snapped to an application, clicking the output, its taskbar button or the tray hands the keyboard to that application (this is not remembered after a restart). The green frame is half see-through, solid with the pointer at it, and hidden while the output is selected. The yellow frame and its buttons fade in when the pointer moves over the output (anywhere, while it is selected), stay while the pointer is at its edge, and otherwise fade away shortly after. Over a selected output, and the darkened screen around it, the mouse cursor hides once it has been still for two seconds.
@@ -138,6 +140,8 @@ python tools/regress.py
 `lockHotkey`, `Ctrl+Alt+L` by default, locks and unlocks. Use any of `Ctrl`, `Alt`, `Shift` and `Win` with a letter, digit or `F1`-`F24`.
 
 `fullscreenDimPercent`, 100 by default, is how dark the surround goes in full screen once the cursor and frames have gone; 0 leaves it as it was. A separate output has to be selected for this.
+
+*Frame and snapping*, then *True size*, sizes the output so that the picture is as large on your monitor as it was on the set, and keeps it so when you change TV unit or monitor. A set bigger than the screen is shrunk to 95% of it, and the menu says what share of true size that is. Sizing the window by hand turns it off. Full screen (the button or a double-click) keeps the true size and centres it on the monitor, the rest going black as usual. The *Default* unit has no size of its own. Seen at true size the mask is fine, often under three screen pixels to a repeat, so it shows faintly. The monitor's size is what the monitor reports; if a ruler disagrees, put the width of your main monitor's picture in millimetres as `monitorWidthMm` in `crt-me.settings.json`.
 
 `backgroundDimPercent` in `crt-me.settings.json` sets how dark the screen goes around a selected full-screen output: 0 to 100, 75 by default. It has no menu entry; save the file and it applies within a second or so.
 

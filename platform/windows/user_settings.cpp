@@ -43,6 +43,9 @@ void visit(UserState& s, Flag flag, Number number, Rect rect)
     flag(L"burnIn", t.burnIn);
     flag(L"lockAspect", s.lockAspect);
     flag(L"separateFrames", s.separateFrames);
+    flag(L"trueSize", s.trueSize);
+    flag(L"trueSizeFullScreen", s.trueFull);
+    number(L"monitorWidthMm", s.monitorWidthMm, 0, 5000);
     flag(L"matchEnlargedPixels", s.matchPixels);
     flag(L"screenshotsAsJpg", s.jpeg);
     flag(L"realisticWarmUp", s.realWarmUp);

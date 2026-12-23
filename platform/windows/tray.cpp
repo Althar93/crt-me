@@ -56,6 +56,7 @@ void showTrayMenu()
     line();
     group(L"Frame and snapping", [&] {
         item(kMenuAspect, L"Lock picture shape", app.lockAspect);
+        item(kMenuTrueSize, trueSizeLabel().c_str(), app.trueSize, app.unit.tube.fit != crt::Fit::Match);
         item(kMenuFrames, L"Separate source (green) and output (yellow)", app.separateFrames);
         item(kMenuMatchPixels, L"Match enlarged pixels when snapping", app.matchPixels);
         if (app.detectedScale) {
@@ -211,6 +212,20 @@ void menuCommand(UINT id)
         break;
     case kMenuAspect: app.lockAspect = !app.lockAspect; shapeToSet(); break;
     case kMenuExit: beginExit(); break;
+    case kMenuTrueSize:
+        app.trueSize = !app.trueSize;
+        if (app.trueSize) {
+            keepTrueSize();
+            showCaption(trueSizeLabel());
+        } else if (app.trueFull) { // still full screen, now filling it
+            app.trueFull = false;
+            RECT now;
+            GetWindowRect(app.hwnd, &now);
+            const RECT full = fullScreenRect(now);
+            SetWindowPos(app.hwnd, nullptr, full.left, full.top, full.right - full.left, full.bottom - full.top,
+                SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        break;
     case kMenuCrt: app.settings.enabled = !app.settings.enabled; break;
     case kMenuBoost: app.settings.brightnessBoost = !app.settings.brightnessBoost; break;
     case kMenuExactMask: app.settings.exactMask = !app.settings.exactMask; break;

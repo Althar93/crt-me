@@ -48,6 +48,8 @@ The same moment of [*Sunrush*](https://github.com/wagiminator/C64-Games/tree/mai
 
 ![Sunrush on the Default unit, the Commodore 1702 and 1084S monitors and a Sony Trinitron](docs/images/units-detail.jpg)
 
+See [the masks of every unit, close up and at true size](docs/07-masks.md), and how to give your own unit one.
+
 ## Changing channel, and wear
 
 Changing channel on the aerial input, or changing TV unit, brings a moment of static; the other inputs blank briefly. A set can also be worn: pick *Worn* in the tray, or shake the window hard to build up wear until you close the program. The static is simulated from tuner noise; the shaking is emulated.
@@ -111,6 +113,7 @@ It has not been compared with a real CRT: the figures for the reference set are 
 ## Read more
 
 - [Guide: using and building](docs/05-guide.md)
+- [Masks: every pattern, and how to set one](docs/07-masks.md)
 - [How a CRT works](docs/01-crt-physics.md)
 - [Overlay architecture](docs/02-architecture.md)
 - [Reference tube](docs/03-reference-tube.md)
