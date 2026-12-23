@@ -4,6 +4,7 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- The tray menu calls the *Room* setting *Glare*.
 - A bug button beside the magnifying glass shows or hides the frame rate and latency. The window can now be no narrower than 480 pixels.
 - A magnifying glass button beside the screenshot folder: a lens follows the pointer and shows the CRT picture three times as large.
 - The orange move and resize outline fades in and out as the frame and buttons do.

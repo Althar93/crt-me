@@ -117,7 +117,7 @@ void showTrayMenu()
             item(kMenuWhite9300, L"9300 K", s.white9300K);
             item(kMenuWhiteD65, L"D65", !s.white9300K);
         });
-        group(L"Room", [&] {
+        group(L"Glare", [&] {
             item(kMenuRoomDark, L"Dark", s.room == 0);
             item(kMenuRoomDim, L"Dim", s.room == 1);
             item(kMenuRoomLit, L"Lit", s.room == 2);

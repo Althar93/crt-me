@@ -76,7 +76,7 @@ For pixel art, set the line count to match the game (usually 240), then line the
 | PAL (50 Hz, 288 or 240 lines), NTSC (60 Hz, 240 lines), Commodore 64 PAL or Native | Tray icon |
 | Colour bleed: off, typical (default), heavy. S-Video, composite and aerial only | Tray: *Effects* |
 | Rolling scan (**emulated, not simulated**), off by default | Tray: *Effects* |
-| Curved faceplate, halation, white point, dark / dim / lit room | Tray: *Effects* |
+| Curved faceplate, halation, white point, glare (dark, dim or lit room) | Tray: *Effects* |
 | Faultless / typical / worn set, overscan, degauss | Tray: *Effects* |
 | Phosphor trails | Tray: *Effects* |
 
