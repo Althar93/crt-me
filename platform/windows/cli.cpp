@@ -3,7 +3,74 @@
 
 namespace overlay {
 
+namespace {
+
+// An OpenEXR file, the plain kind: red, green and blue as 32-bit floats, a line at a time, not
+// compressed. Written here rather than with the library, which is large for so little.
+void saveLinear(const wchar_t* path, const Image& image)
+{
+    std::string head;
+    auto number = [](std::string& to, auto value) { to.append(reinterpret_cast<const char*>(&value), sizeof(value)); };
+    auto attribute = [&](const char* name, const char* type, const std::string& value) {
+        head.append(name).push_back('\0');
+        head.append(type).push_back('\0');
+        number(head, std::int32_t(value.size()));
+        head += value;
+    };
+    number(head, std::int32_t(20000630)); // says it is an EXR
+    number(head, std::int32_t(2));        // of version 2, in scanlines
+    std::string channels, window, centre, one, zero(1, '\0');
+    for (const char name : {'B', 'G', 'R'}) { // in the order of their names, as the format asks
+        channels += {name, '\0'};
+        number(channels, std::int32_t(2)); // float
+        number(channels, std::int32_t(0));
+        number(channels, std::int32_t(1)); // a value for every pixel, across and down
+        number(channels, std::int32_t(1));
+    }
+    channels.push_back('\0');
+    for (const std::int32_t corner : {0, 0, std::int32_t(image.width) - 1, std::int32_t(image.height) - 1})
+        number(window, corner);
+    number(centre, 0.0f);
+    number(centre, 0.0f);
+    number(one, 1.0f);
+    attribute("channels", "chlist", channels);
+    attribute("compression", "compression", zero);
+    attribute("dataWindow", "box2i", window);
+    attribute("displayWindow", "box2i", window);
+    attribute("lineOrder", "lineOrder", zero); // top first
+    attribute("pixelAspectRatio", "float", one);
+    attribute("screenWindowCenter", "v2f", centre);
+    attribute("screenWindowWidth", "float", one);
+    head.push_back('\0');
+
+    // Then where each line starts, and the lines: its number, its size, its channels in turn.
+    const std::int32_t bytes = std::int32_t(image.width * 3 * sizeof(float));
+    const std::uint64_t first = head.size() + std::uint64_t(image.height) * 8;
+    for (UINT y = 0; y < image.height; ++y)
+        number(head, first + std::uint64_t(y) * (8 + bytes));
+
+    FILE* file = nullptr;
+    if (_wfopen_s(&file, path, L"wb") != 0 || !file)
+        throw winrt::hresult_error(E_FAIL);
+    bool whole = fwrite(head.data(), 1, head.size(), file) == head.size();
+    const auto pixels = reinterpret_cast<const float*>(image.bgra.data()); // here RGBA, in floats
+    std::vector<float> line(size_t(image.width) * 3);
+    for (UINT y = 0; y < image.height; ++y) {
+        for (UINT x = 0; x < image.width; ++x)
+            for (int channel = 0; channel < 3; ++channel) // blue, green, red
+                line[size_t(channel) * image.width + x] = pixels[(size_t(y) * image.width + x) * 4 + 2 - channel];
+        const std::int32_t at[]{std::int32_t(y), bytes};
+        whole = fwrite(at, sizeof(at), 1, file) == 1
+            && fwrite(line.data(), sizeof(float), line.size(), file) == line.size() && whole;
+    }
+    if (fclose(file) != 0 || !whole)
+        throw winrt::hresult_error(E_FAIL);
+}
+
+} // namespace
+
 // Runs the tube on a still image: crt-me --render in.png out.png width height [options]
+// An out.exr instead gets the reference render, in linear light.
 int renderStill(int argc, wchar_t** argv)
 {
     crt::Settings settings;
@@ -123,7 +190,7 @@ int renderStill(int argc, wchar_t** argv)
     view.cropSize[1] = float(input.height);
     if (about || testCard) {
         const int cardAcross = settings.signalWidth <= 410 ? std::max(settings.signalWidth, 256) : 320;
-        renderer.setCard(about ? drawAboutCard(cardAcross, settings.signalHeight, L"Ctrl+Alt+L")
+        renderer.setCard(about ? drawAboutCard(cardAcross, settings.signalHeight, L"Ctrl+Alt+L", L"Ctrl+Alt+P")
                              : crt::testCard(cardAcross, settings.signalHeight, ntsc),
             UINT(cardAcross), UINT(settings.signalHeight));
         view.card = true;
@@ -147,6 +214,17 @@ int renderStill(int argc, wchar_t** argv)
         renderer.setCaption(drawCaption(wide, settings.signalHeight, caption, corner), UINT(wide), UINT(settings.signalHeight));
         view.caption = true;
     }
+    // An .exr is a reference render: the set's light as it is, to measure and to compare with
+    // photographs. So nothing that is only there to suit a monitor goes into it.
+    const std::wstring out = argv[3];
+    if (out.size() > 4 && _wcsicmp(out.c_str() + out.size() - 4, L".exr") == 0) {
+        view.linear = true;
+        settings.enabled = true;
+        settings.brightnessBoost = false;
+        settings.softEdge = false;
+        view.separateFrames = false;
+        view.buttons = 0;
+    }
     view.time = double(field) / crt::signalFor(settings.standard).fieldsPerSecond;
     double gpuMs = 0;
     // --after: one field of another picture first, then this one a field later.
@@ -167,7 +245,10 @@ int renderStill(int argc, wchar_t** argv)
     const Signalled as = signalled(view, unit.tube, settings);
     output.bgra = renderer.drawImage(output.width, output.height, view, as.tube, as.settings, gpuMs,
         !previous.empty());
-    saveImage(argv[3], output);
+    if (view.linear)
+        saveLinear(argv[3], output);
+    else
+        saveImage(argv[3], output);
 
     FILE* report = nullptr;
     if (_wfopen_s(&report, (std::wstring(argv[3]) + L".txt").c_str(), L"w") == 0 && report) {

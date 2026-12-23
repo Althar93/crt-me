@@ -111,6 +111,8 @@ Runs the same tube on a picture file, without any capture, and writes the GPU ti
 
 Options: `--standard pal|ntsc|c64|native`, `--unit file.json`, `--snow`, `--frame`, `--buttons`, `--full`, `--lens X Y RADIUS`, `--hover N`, `--caption text`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--boost`, `--no-boost`, `--grain 0|1|2|3`, `--exposure 2.5` (scales the light, to match a photograph), `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
 
+**Reference render:** name the output `.exr` (OpenEXR, uncompressed) and it holds the set's light as it is, to measure or to set against photographs: linear, red green and blue as floats, nothing clipped, encoded or boosted. `--exposure` scales it; at 1, a fully lit phosphor is about the monitor's white. Buttons, frame and shadow are left out.
+
 The overlay does not appear in screenshots or screen recordings.
 
 `crt-me.exe --selftest report.txt` checks capture, self-exclusion, click-through, moving and resizing, the source frame and Shift-snapping. It flashes magenta, takes over the mouse for a few seconds (leave it and the keyboard alone) and saves no screen content.

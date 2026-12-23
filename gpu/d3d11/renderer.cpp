@@ -76,6 +76,7 @@ struct FrameParams {
     float colourError[4];
     float slotEnds[4]; // rounding, triad pitch over slot pitch
     float lens[4]; // centre.xy, radius, button lit
+    float raw[4]; // linear light out
     float chromaTaps[crt::ChromaTaps::kMost];
 };
 
@@ -343,7 +344,8 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
             float(view.trueSize)},
         {faults.phaseError, 1.0f - faults.delayLoss, faults.delayPhase, view.readout ? 1.0f : 0.0f},
         {tube.slotRound, tube.triadPitchMm / tube.slotPitchMm, 0.0f, 0.0f},
-        {view.lens[0], view.lens[1], view.lens[2], view.magnify ? 1.0f : 0.0f}};
+        {view.lens[0], view.lens[1], view.lens[2], view.magnify ? 1.0f : 0.0f},
+        {view.linear ? 1.0f : 0.0f}};
     if (settings.bleed) {
         const crt::ChromaTaps taps = crt::chromaTaps(crt::kColourCircuits[settings.bleed - 1], signal.sampleHz());
         p.colourFilter[0] = float(taps.first);
@@ -548,7 +550,10 @@ void Renderer::draw(const View& view, const crt::Tube& tube, const crt::Settings
 std::vector<std::uint8_t> Renderer::drawImage(UINT width, UINT height, const View& view,
     const crt::Tube& tube, const crt::Settings& settings, double& gpuMs, bool once)
 {
-    D3D11_TEXTURE2D_DESC desc{width, height, 1, 1, DXGI_FORMAT_B8G8R8A8_UNORM, {1, 0},
+    // A reference render keeps each channel as a float, so that nothing is rounded or clipped.
+    const size_t bytes = view.linear ? 16 : 4;
+    D3D11_TEXTURE2D_DESC desc{width, height, 1, 1,
+        view.linear ? DXGI_FORMAT_R32G32B32A32_FLOAT : DXGI_FORMAT_B8G8R8A8_UNORM, {1, 0},
         D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET, 0, 0};
     winrt::com_ptr<ID3D11Texture2D> image, staging;
     check_hresult(device_->CreateTexture2D(&desc, nullptr, image.put()));
@@ -590,10 +595,10 @@ std::vector<std::uint8_t> Renderer::drawImage(UINT width, UINT height, const Vie
     context_->CopyResource(staging.get(), image.get());
     D3D11_MAPPED_SUBRESOURCE mapped;
     check_hresult(context_->Map(staging.get(), 0, D3D11_MAP_READ, 0, &mapped));
-    std::vector<std::uint8_t> pixels(size_t(width) * height * 4);
+    std::vector<std::uint8_t> pixels(size_t(width) * height * bytes);
     for (UINT y = 0; y < height; ++y)
-        std::memcpy(pixels.data() + size_t(y) * width * 4,
-            static_cast<const std::uint8_t*>(mapped.pData) + size_t(y) * mapped.RowPitch, size_t(width) * 4);
+        std::memcpy(pixels.data() + size_t(y) * width * bytes,
+            static_cast<const std::uint8_t*>(mapped.pData) + size_t(y) * mapped.RowPitch, size_t(width) * bytes);
     context_->Unmap(staging.get(), 0);
     return pixels;
 }

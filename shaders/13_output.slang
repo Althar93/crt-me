@@ -50,6 +50,8 @@ float4 screenPixel(float4 position)
         float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosIn, 5.0);
         float3 mirrored = curved ? reflect(incoming, normal) : reflect(incoming, float3(0, 0, 1));
         colour += fresnel * roomRadiance(mirrored);
+        if (raw.x > 0.5)
+            return float4(colour, 1.0);
         float alpha = shadowAlpha(uv);
         return float4(linearToSrgb(colour) * alpha, alpha); // premultiplied
     }

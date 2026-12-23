@@ -30,6 +30,7 @@ struct View {
     bool caption = false;        // lays the caption over it
     int trueSize = 1;              // its button: 0 not to be had (grey), 1 off, 2 on
     bool full = false;             // fills the screen, so its button offers the way back
+    bool linear = false;           // a reference render: drawImage() gives linear light as four floats a pixel
     bool magnify = false;          // the magnifying glass is out, so its button is lit
     float lens[3]{};               // where it is: centre and radius (0: not on the picture)
     bool readout = false;          // the benchmark figures are up, so the bug is lit
