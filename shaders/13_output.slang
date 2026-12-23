@@ -23,10 +23,6 @@ float4 screenPixel(float4 position)
     if (target.w > 0.5)
         return float4(1, 0, 1, 1);
 
-    float3 control = float3(0, 0, 0);
-    if (ui.x > 0.5 && controls(position.xy, control))
-        return float4(control, 1);
-
     float2 inset = min(position.xy, target.xy - position.xy);
     if (min(inset.x, inset.y) < target.z)
         return float4(1.0, 0.6, 0.0, 1);
@@ -121,24 +117,31 @@ float monitorSymbol(float2 p, float scale)
     return max(frame, max(neck, foot));
 }
 
-// A phono plug on its lead: pin, body and cable.
+// A filled box, its edges a screen pixel soft.
 float plugBox(float2 p, float2 centre, float2 halves, float scale)
 {
     float2 d = abs(p - centre) - halves;
     return saturate(-max(d.x, d.y) * scale + 0.5);
 }
 
-float cableSymbol(float2 p, float scale)
+// An S-Video socket, for the input: the shell, its key, the four pins and the guide block.
+float socketSymbol(float2 p, float scale)
 {
-    float pin = plugBox(p, float2(0.0, -7.0), float2(1.3, 2.5), scale);
-    float body = plugBox(p, float2(0.0, -1.0), float2(4.5, 3.6), scale);
-    float grip = plugBox(p, float2(0.0, 3.8), float2(2.6, 1.4), scale);
-    // The lead leaves downwards and turns away to the left.
-    float down = plugBox(p, float2(0.0, 6.0), float2(1.0, 1.6), scale);
-    float bend = saturate((1.0 - abs(length(p - float2(-3.0, 7.0)) - 3.0)) * scale + 0.5);
-    if (p.y < 7.0 || p.x > 0.5)
-        bend = 0.0;
-    return max(max(pin, body), max(grip, max(down, bend)));
+    float shell = saturate((1.1 - abs(length(p) - 9.2)) * scale + 0.5);
+    float key = plugBox(p, float2(0.0, -6.6), float2(1.3, 2.0), scale);
+    float block = plugBox(p, float2(0.0, 5.3), float2(2.6, 1.0), scale);
+    float2 q = float2(abs(p.x), p.y); // the pins match left and right
+    float pins = saturate((1.6 - min(length(q - float2(2.6, -2.6)), length(q - float2(4.6, 1.0)))) * scale + 0.5);
+    return max(max(shell, key), max(block, pins));
+}
+
+// A magnifying glass: the lens and its handle.
+float lensSymbol(float2 p, float scale)
+{
+    float rim = abs(length(p - float2(-2.0, -2.0)) - 6.0);
+    float along = clamp((p.x + p.y - 5.0) / 10.0, 0.0, 1.0);
+    float handle = length(p - 2.5 - along * 5.0);
+    return saturate((1.2 - min(rim, handle)) * scale + 0.5);
 }
 
 // A square wave, for the signal.
@@ -189,9 +192,9 @@ float trueSymbol(float2 p, float scale)
 float4 cornerButtons(float2 position, float4 pixel)
 {
     float scale = ui.z;
-    for (int i = 0; i < 10; ++i)
+    for (int i = 0; i < 11; ++i)
     {
-        // Eight count in from the right; the camera and its folder count in from the left.
+        // Eight count in from the right; camera, folder and magnifying glass count in from the left.
         // The groups on the right stand a little apart.
         float gap = i == 7 ? 24.0 : i >= 4 ? 12.0 : 0.0;
         float across = i < 8 ? target.x - (28.0 + 34.0 * i + gap) * scale : (28.0 + 34.0 * (i - 8)) * scale;
@@ -201,14 +204,16 @@ float4 cornerButtons(float2 position, float4 pixel)
             continue;
         float mark = i == 0 ? powerSymbol(p, scale) : i == 1 ? fullSymbol(p, scale)
             : i == 2 ? trueSymbol(p, scale) : i == 3 ? helpSymbol(p, scale)
-            : i == 4 ? cableSymbol(p, scale) : i == 5 ? waveSymbol(p, scale)
+            : i == 4 ? socketSymbol(p, scale) : i == 5 ? waveSymbol(p, scale)
             : i == 6 ? sourceSymbol(p, scale) : i == 7 ? monitorSymbol(p, scale)
-            : i == 8 ? cameraSymbol(p, scale) : folderSymbol(p, scale);
+            : i == 8 ? cameraSymbol(p, scale) : i == 9 ? folderSymbol(p, scale)
+            : lensSymbol(p, scale);
         float3 ink = float3(1.0, 0.9, 0.0);
         float3 back = float3(0.06, 0.06, 0.06);
         if (i == 2 && tuning.w < 0.5) // true size: grey when there is none to be had,
             ink = float3(0.3, 0.3, 0.3);
-        if (i == 2 && tuning.w > 1.5) // and lit while on
+        // True size, full screen and the magnifying glass are lit while on.
+        if ((i == 2 && tuning.w > 1.5) || (i == 1 && trail.w > 0.5) || (i == 10 && lens.w > 0.5))
         {
             ink = float3(1.0, 1.0, 0.6);
             back = float3(0.42, 0.36, 0.0);
@@ -232,7 +237,18 @@ float4 cornerButtons(float2 position, float4 pixel)
 [shader("fragment")]
 float4 tubeMain(float4 position : SV_Position) : SV_Target
 {
-    float4 pixel = screenPixel(position);
+    // Under the magnifying glass each pixel shows what is a third as far from its middle. The
+    // picture is worked out there afresh, so mask and lines come out sharp.
+    float fromLens = length(position.xy - lens.xy);
+    float4 shown = position;
+    if (fromLens < lens.z)
+        shown.xy = lens.xy + (position.xy - lens.xy) / 3.0;
+    float4 pixel = screenPixel(shown);
+    if (lens.z > 0.0 && target.w < 0.5) // its rim
+        pixel = lerp(pixel, float4(1.0, 0.9, 0.0, 1.0), saturate(1.5 * ui.z - abs(fromLens - lens.z) + 0.5));
+    float3 control = float3(0, 0, 0);
+    if (ui.x > 0.0 && target.w < 0.5 && controls(position.xy, control))
+        pixel = lerp(pixel, float4(control, 1.0), ui.x);
     float2 inset = min(position.xy, target.xy - position.xy);
     if (bands.z > 0.5 && min(inset.x, inset.y) < 2.0 * ui.z && target.w < 0.5)
         pixel = lerp(pixel, float4(1.0, 0.9, 0.0, 1.0), bands.w);

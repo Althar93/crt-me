@@ -113,20 +113,25 @@ Changing channel on the aerial input, or changing TV unit, brings a moment of st
 
 Move the mouse over the picture and buttons fade in at its top corners, in the single window and with separate frames alike. Rest the pointer on one to see its name. Right-click the TV unit, signal or input button to step backwards.
 
-<img src="docs/images/buttons-corner.png" alt="The buttons at the top corners of the picture: screenshot and its folder on the left; TV unit; source, signal and input; help, true size, full screen and close on the right">
+<img src="docs/images/buttons-corner.png" alt="The buttons at the top corners of the picture: screenshot, its folder and the magnifying glass on the left; TV unit; source, signal and input; help, true size, full screen and close on the right">
 
 | | Button | What it does |
 |---|---|---|
 | <img src="docs/images/button-screenshot.png" width="32" alt="Camera"> | Screenshot | Saves the picture beside `crt-me.exe`, as PNG or JPG. |
 | <img src="docs/images/button-folder.png" width="32" alt="Folder"> | Screenshot folder | Opens the folder screenshots are saved in. |
+| <img src="docs/images/button-magnifier.png" width="32" alt="Magnifying glass"> | Magnifying glass | On or off: a lens, 2 cm in radius on the monitor, follows the pointer and shows the CRT picture three times as large. |
 | <img src="docs/images/button-unit.png" width="32" alt="Monitor"> | TV unit | Steps through the built-in set and those in the `units` folder, showing each name on the screen for a moment. |
 | <img src="docs/images/button-source.png" width="32" alt="Arrow into a box"> | Source | Drag it onto a window or video to show that in the picture. A plain click goes back to showing what is behind the window. |
 | <img src="docs/images/button-signal.png" width="32" alt="Square wave"> | Signal | Steps through the signal standards the set takes (PAL, NTSC, C64, Native), showing each on the screen for a moment. |
-| <img src="docs/images/button-input.png" width="32" alt="Plug"> | Input | Steps through the inputs the set has (RGB, S-Video, composite, aerial), showing each on the screen for a moment. |
+| <img src="docs/images/button-input.png" width="32" alt="S-Video socket"> | Input | Steps through the inputs the set has (RGB, S-Video, composite, aerial), showing each on the screen for a moment. |
 | <img src="docs/images/button-help.png" width="32" alt="Question mark"> | Help | Shows the version and controls on the screen itself; Esc or a click closes it. |
 | <img src="docs/images/button-true.png" width="32" alt="1:1 in brackets"> | True size | Shows the picture as large on your monitor as it was on the set. Lit a brighter yellow while on, grey for a unit with no size of its own. |
 | <img src="docs/images/button-full.png" width="32" alt="Corner brackets"> | Full screen | Fills the screen, keeping the shape; the same button then leaves full screen. |
 | <img src="docs/images/button-close.png" width="32" alt="Power symbol"> | Close | Switches the set off and quits. |
+
+The magnifying glass shows what the picture is made of, here the Commodore 1702's slots and scanlines under the lettering:
+
+<img src="docs/images/magnifier.jpg" width="640" alt="The C64 test card with a round lens over some lettering, showing it three times as large with its phosphor slots and scanlines">
 
 ## Playing with the mouse
 

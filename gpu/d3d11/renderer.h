@@ -22,7 +22,7 @@ struct View {
     float kept[2]{1, 1}; // share of that region, about its centre, that is source; the rest is black
     float borderWidth = 0;
     bool testPattern = false; // solid magenta, for the self-test
-    bool showControls = false;
+    float outline = 0;             // opacity of the move and resize outline
     int activeZone = 0;
     float uiScale = 1;
     bool separateFrames = false; // draws the yellow output frame
@@ -30,6 +30,8 @@ struct View {
     bool caption = false;        // lays the caption over it
     int trueSize = 1;              // its button: 0 not to be had (grey), 1 off, 2 on
     bool full = false;             // fills the screen, so its button offers the way back
+    bool magnify = false;          // the magnifying glass is out, so its button is lit
+    float lens[3]{};               // where it is: centre and radius (0: not on the picture)
     float label[4]{};            // where the hovered button's name goes: left, top, width, height
     float snow = 0;              // how much of the picture is tuner static, which only the aerial input has
     float muted = 0;             // how far the set blanks the picture while it changes over

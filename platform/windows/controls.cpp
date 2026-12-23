@@ -85,7 +85,10 @@ void updateHover()
             zone = 0;
     }
 
-    const bool highlight = app.editMode || nearEdge || GetTickCount64() < app.introUntil;
+    // Full screen, the edge is where a pointer pushed out of the way ends up: lying still there, it
+    // holds nothing up.
+    const bool moving = GetTickCount64() - app.cursorMoved < 100;
+    const bool highlight = app.editMode || (nearEdge && (moving || !isFullScreen())) || GetTickCount64() < app.introUntil;
     if (highlight != app.highlight || zone != app.zone) {
         app.highlight = highlight;
         app.zone = zone;
@@ -95,7 +98,8 @@ void updateHover()
 
 // The buttons in the output's top right corner, where tubeMain() draws them.
 // Where each button's middle is, across a window so wide. From the right, in groups set apart:
-// close, full screen, true size and help; signal, input and source; TV unit. From the left, screenshot and its folder.
+// close, full screen, true size and help; signal, input and source; TV unit. From the left, screenshot, its folder and
+// the magnifying glass.
 int buttonAcross(Button button, int width, float scale)
 {
     auto left = [&](int in) { return int(std::lround(in * scale)); };
@@ -110,6 +114,7 @@ int buttonAcross(Button button, int width, float scale)
     case kSourceButton: return right(244);
     case kUnitButton: return right(290);
     case kShotButton: return left(28);
+    case kLensButton: return left(96);
     default: return left(62);
     }
 }
@@ -119,7 +124,7 @@ Button buttonAt(POINT p)
     RECT r;
     GetWindowRect(app.hwnd, &r);
     const float scale = scaled(1000) / 1000.0f;
-    for (int i = kPowerButton; i <= kTrueButton; ++i)
+    for (int i = kPowerButton; i <= kLensButton; ++i)
         if (std::hypot(p.x - (r.left + buttonAcross(Button(i), r.right - r.left, scale)),
                 p.y - (r.top + scaled(28))) <= scaled(15))
             return Button(i);
@@ -130,7 +135,8 @@ Button buttonAt(POINT p)
 void nameButton(Renderer& renderer, View& view, Button button, int width, float scale)
 {
     constexpr const wchar_t* names[]{L"", L"Close", L"Help", L"Source: drag onto a window", L"Screenshot",
-        L"TV unit", L"Input", L"Signal", L"Screenshot folder", L"Full screen", L"True size"}; // as Button
+        L"TV unit", L"Input", L"Signal", L"Screenshot folder", L"Full screen", L"True size",
+        L"Magnifying glass"}; // as Button
     if (button == kNoButton)
         return;
     const std::wstring name = button == kFullButton && view.full ? L"Exit full screen" : names[button];
@@ -154,6 +160,27 @@ void noteCursor()
     }
 }
 
+// The magnifying glass lies under the pointer wherever that is over the picture, but not over a
+// button, which has to be seen to be pressed, and not while locked, when nothing could put it away.
+bool moveLens()
+{
+    float lens[3]{};
+    POINT cursor{};
+    RECT r;
+    GetWindowRect(app.hwnd, &r);
+    if (app.magnify && !app.locked && !app.pressed && IsWindowVisible(app.hwnd) && GetCursorPos(&cursor)
+        && PtInRect(&r, cursor) && !(app.outputFrame > 0.1f && buttonAt(cursor))) {
+        const double perMm = pixelsPerMm(app.monitor);
+        lens[0] = float(cursor.x - r.left);
+        lens[1] = float(cursor.y - r.top);
+        lens[2] = float(perMm > 0 ? kLensRadiusMm * perMm : scaled(76)); // 2 cm at Windows' 96 dpi
+    }
+    if (std::equal(lens, lens + 3, app.lens))
+        return false;
+    std::copy(lens, lens + 3, app.lens);
+    return true;
+}
+
 // The yellow frame and its buttons come up when the pointer moves over the output (anywhere, while
 // the output is selected) or rests at its edge, then fade away. The green one
 // is half see-through, solid with the pointer at it, and gone while the output is selected.
@@ -161,8 +188,8 @@ void updateFrames()
 {
     noteCursor();
     if (app.locked) {
-        if (app.outputFrame != 0) {
-            app.outputFrame = 0;
+        if (app.outputFrame != 0 || app.outline != 0) {
+            app.outputFrame = app.outline = 0;
             redraw();
         }
         return;
@@ -186,15 +213,23 @@ void updateFrames()
     GetWindowRect(app.hwnd, &outputRect);
     const bool stirred = now - app.cursorMoved < 100 && (app.dimmed || PtInRect(&outputRect, cursor));
     // The buttons lie further in than the edge band, so they count too.
-    const bool pointed = !app.ignorePointer && (stirred || atEdge(app.hwnd) || buttonAt(cursor));
+    // Resting at the edge holds them up only in a window: see updateHover().
+    const bool pointed = !app.ignorePointer
+        && (stirred || (atEdge(app.hwnd) && !isFullScreen()) || buttonAt(cursor));
     if (app.editMode || pointed || app.pressed || now < app.introUntil)
         app.frameWanted = now;
-    constexpr float kHoldMs = 1500, kFadeMs = 333;
-    const float wanted = std::clamp(1.0f - (float(now - app.frameWanted) - kHoldMs) / kFadeMs, 0.0f, 1.0f);
-    // Coming up takes about a sixth of a second; going is timed above.
-    const float output = std::min(wanted, app.outputFrame + 0.3f);
-    if (output != app.outputFrame) {
+    if (app.highlight)
+        app.outlineWanted = now;
+    // The yellow frame with its buttons and the orange outline come and go alike: up in about a
+    // sixth of a second, held a while once no longer wanted, then faded.
+    auto faded = [now](float shown, ULONGLONG wantedAt) {
+        constexpr float kHoldMs = 1500, kFadeMs = 333;
+        return std::min(std::clamp(1.0f - (float(now - wantedAt) - kHoldMs) / kFadeMs, 0.0f, 1.0f), shown + 0.3f);
+    };
+    const float output = faded(app.outputFrame, app.frameWanted), outline = faded(app.outline, app.outlineWanted);
+    if (output != app.outputFrame || outline != app.outline) {
         app.outputFrame = output;
+        app.outline = outline;
         redraw();
     }
 }

@@ -18,6 +18,8 @@ int renderStill(int argc, wchar_t** argv)
     std::wstring corner;
     int hovered = 0, sized = 1;
     bool buttons = false; // the corner buttons without the yellow frame
+    bool full = false;    // drawn as when filling the screen
+    float lens[3]{};      // magnifying glass: centre and radius in pixels
     for (int i = 6; i < argc; ++i) {
         const std::wstring option = argv[i];
         if (option == L"--boost") settings.brightnessBoost = true;
@@ -37,6 +39,10 @@ int renderStill(int argc, wchar_t** argv)
         else if (option == L"--burn-in") settings.burnIn = true;
         else if (option == L"--frame") framed = true;
         else if (option == L"--buttons") buttons = true;
+        else if (option == L"--full") full = true;
+        else if (option == L"--lens" && i + 3 < argc)
+            for (float& value : lens)
+                value = float(_wtof(argv[++i]));
         else if (option == L"--true-size" && i + 1 < argc)
             sized = std::clamp(_wtoi(argv[++i]), 0, 2); // with --frame, the state of its button
         else if (option == L"--hover" && i + 1 < argc)
@@ -132,6 +138,9 @@ int renderStill(int argc, wchar_t** argv)
     view.separateFrames = framed;
     view.buttons = framed || buttons ? 1.0f : 0.0f;
     view.trueSize = sized;
+    view.full = full;
+    view.magnify = lens[2] > 0;
+    std::copy(lens, lens + 3, view.lens);
     if (!caption.empty() || !corner.empty()) {
         const int wide = settings.signalWidth <= 410 ? std::max(settings.signalWidth, 256) : 320;
         renderer.setCaption(drawCaption(wide, settings.signalHeight, caption, corner), UINT(wide), UINT(settings.signalHeight));

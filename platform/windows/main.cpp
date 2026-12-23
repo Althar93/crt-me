@@ -122,6 +122,10 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
                     PostMessageW(hwnd, WM_COMMAND, kMenuTrueSize, 0);
                 selectOutput();
             }
+            if (chosen && button == kLensButton) {
+                app.magnify = !app.magnify;
+                redraw();
+            }
             if (chosen && button == kFolderButton)
                 openScreenshotFolder();
             if (chosen && button == kShotButton)
@@ -331,6 +335,8 @@ bool run(DWORD durationMs)
             wait = std::min(wait, DWORD(2));
         else if (animating())
             wait = std::min(wait, DWORD(4));
+        else if (app.magnify) // the pointer moving over a still picture wakes nothing
+            wait = std::min(wait, DWORD(8));
         MsgWaitForMultipleObjects(1, &app.frameEvent, FALSE, wait, QS_ALLINPUT);
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {

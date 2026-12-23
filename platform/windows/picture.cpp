@@ -155,6 +155,9 @@ void redraw()
     view.frameOpacity = app.outputFrame;
     view.buttons = app.outputFrame;
     view.full = isFullScreen();
+    view.magnify = app.magnify;
+    moveLens();
+    std::copy(app.lens, app.lens + 3, view.lens);
     view.trueSize = !trueSizeAvailable() ? 0 : app.trueSize ? 2 : 1;
     {
         RECT r;
@@ -164,7 +167,7 @@ void redraw()
     view.borderWidth = app.editMode ? 6.0f : 0.0f;
     view.shadow = true;
     view.testPattern = app.testPattern;
-    view.showControls = app.highlight && !app.dimmed; // a selected output is just the picture
+    view.outline = app.dimmed ? 0.0f : app.outline; // a selected output is just the picture
     if (app.testCard && !app.aboutSince)
         holdTestCard(aboutWidth(), app.settings.signalHeight);
     // Both cards go through the set in place of the source.
@@ -237,6 +240,8 @@ void animate()
 {
     // While new pictures are arriving they set the pace; fields fill the gaps.
     const bool arriving = seconds() - app.arrivedAt < 0.022;
+    if (moveLens())
+        app.dirty = true; // drawn now, or as soon as the screen can take it
     if (app.dirty || (!arriving && animating() && currentField() != app.drawnField))
         redraw();
 }

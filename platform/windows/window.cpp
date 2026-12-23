@@ -264,7 +264,7 @@ void beginExit()
     updateDim();
     app.source.show(false);
     app.highlight = false;
-    app.outputFrame = 0;
+    app.outputFrame = app.outline = 0;
     app.powered = false;
     app.switchedAt = seconds();
     redraw();
@@ -336,7 +336,7 @@ void setLocked(bool locked)
     ReleaseCapture();
     app.selected = app.highlight = app.interactive = false;
     app.zone = 0;
-    app.outputFrame = 0;
+    app.outputFrame = app.outline = 0;
     app.introUntil = 0;
     setClickThrough(locked || !app.separateFrames);
     if (app.separateFrames)

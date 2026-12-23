@@ -28,19 +28,22 @@ Move the pointer over the picture to show them, and rest it on one to see its na
 |---|---|---|
 | Top left | Screenshot (camera) | Saves the picture beside `crt-me.exe`, as PNG or JPG |
 | Top left | Screenshot folder | Opens where they are saved |
+| Top left | Magnifying glass | On or off: a lens 2 cm in radius follows the pointer and shows the picture three times as large, phosphors and lines drawn afresh. It hides over the buttons and while locked, and is lit while on |
 | Top right | TV unit (monitor) | The next set |
 | Top right | Source (arrow into a box) | Drag it onto a window or video; a plain click drops the source |
 | Top right | Signal (square wave) | The next signal standard the set takes |
-| Top right | Input (cable) | The next input the set has |
+| Top right | Input (S-Video socket) | The next input the set has |
 | Top right | Help (**?**) | Version and shortcuts, shown on the tube |
 | Top right | Full screen | Fills the screen; the same button then goes back |
 | Top right | Close (power) | Switches the set off and quits |
+
+![The magnifying glass over the test card's lettering](images/magnifier.jpg)
 
 Pointing at the TV unit, input or signal button also letters the choice in use at the bottom of the picture, as pressing it does.
 
 ## Separate source and output
 
-Tray: *Frame and snapping*, then *Separate source (green) and output (yellow)*. The output then has a taskbar button and other windows can cover it. Click it to select it (when it fills the screen, everything around it is darkened), while the program you were using keeps the keyboard. Esc, a click outside both frames, or switching program ends the selection. If the green frame was Shift-snapped to an application, clicking the output, its taskbar button or the tray hands the keyboard to that application (this is not remembered after a restart). The green frame is half see-through, solid with the pointer at it, and hidden while the output is selected. The yellow frame and its buttons fade in when the pointer moves over the output (anywhere, while it is selected), stay while the pointer is at its edge, and otherwise fade away shortly after. Over a selected output, and the darkened screen around it, the mouse cursor hides once it has been still for two seconds.
+Tray: *Frame and snapping*, then *Separate source (green) and output (yellow)*. The output then has a taskbar button and other windows can cover it. Click it to select it (when it fills the screen, everything around it is darkened), while the program you were using keeps the keyboard. Esc, a click outside both frames, or switching program ends the selection. If the green frame was Shift-snapped to an application, clicking the output, its taskbar button or the tray hands the keyboard to that application (this is not remembered after a restart). The green frame is half see-through, solid with the pointer at it, and hidden while the output is selected. The yellow frame and its buttons fade in when the pointer moves over the output (anywhere, while it is selected), stay while the pointer is at its edge (in full screen, only while it is moving), and otherwise fade away shortly after. Over a selected output, and the darkened screen around it, the mouse cursor hides once it has been still for two seconds.
 
 - The **green frame** marks what is fed to the tube. Drag its border to move it and a corner to resize it. It snaps to whole multiples of the signal size (320x288, 640x576, ...). Clicks inside it pass through.
 - The **yellow window** shows the result, and can be any size, anywhere.
@@ -105,7 +108,7 @@ Runs the same tube on a picture file, without any capture, and writes the GPU ti
 .\build\Release\crt-me.exe --render in.png out.png 1920 1440
 ```
 
-Options: `--standard pal|ntsc|c64|native`, `--unit file.json`, `--snow`, `--frame`, `--buttons`, `--hover N`, `--caption text`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--boost`, `--no-boost`, `--grain 0|1|2|3`, `--exposure 2.5` (scales the light, to match a photograph), `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
+Options: `--standard pal|ntsc|c64|native`, `--unit file.json`, `--snow`, `--frame`, `--buttons`, `--full`, `--lens X Y RADIUS`, `--hover N`, `--caption text`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--boost`, `--no-boost`, `--grain 0|1|2|3`, `--exposure 2.5` (scales the light, to match a photograph), `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
 
 The overlay does not appear in screenshots or screen recordings.
 

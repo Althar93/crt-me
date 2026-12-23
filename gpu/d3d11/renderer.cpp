@@ -75,6 +75,7 @@ struct FrameParams {
     float tuning[4];
     float colourError[4];
     float slotEnds[4]; // rounding, triad pitch over slot pitch
+    float lens[4]; // centre.xy, radius, button lit
     float chromaTaps[crt::ChromaTaps::kMost];
 };
 
@@ -284,7 +285,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
     FrameParams p{{view.cropOrigin[0], view.cropOrigin[1], view.cropSize[0], view.cropSize[1]},
         {card ? float(cardWidth_) : sourceWidth(), card ? float(cardHeight_) : sourceHeight(), signalWidth, float(settings.signalHeight)},
         {float(width), float(height), view.borderWidth, view.testPattern ? 1.0f : 0.0f},
-        {view.showControls ? 1.0f : 0.0f, float(view.activeZone), view.uiScale, settings.enabled ? 1.0f : 0.0f},
+        {view.outline, float(view.activeZone), view.uiScale, settings.enabled ? 1.0f : 0.0f},
         // Dots are on a triangular lattice, so both directions are counted in the same pitch.
         {tube.widthMm / tube.triadPitchMm,
             tube.heightMm / (tube.mask == crt::Mask::Dot ? tube.triadPitchMm : tube.slotPitchMm),
@@ -341,7 +342,8 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {view.snow, view.muted, float(0.5 * (signal.rfLumaHz + 0.75e6) / signal.sampleHz()),
             float(view.trueSize)},
         {faults.phaseError, 1.0f - faults.delayLoss, faults.delayPhase, 0.0f},
-        {tube.slotRound, tube.triadPitchMm / tube.slotPitchMm, 0.0f, 0.0f}};
+        {tube.slotRound, tube.triadPitchMm / tube.slotPitchMm, 0.0f, 0.0f},
+        {view.lens[0], view.lens[1], view.lens[2], view.magnify ? 1.0f : 0.0f}};
     if (settings.bleed) {
         const crt::ChromaTaps taps = crt::chromaTaps(crt::kColourCircuits[settings.bleed - 1], signal.sampleHz());
         p.colourFilter[0] = float(taps.first);

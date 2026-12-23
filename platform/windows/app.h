@@ -52,9 +52,10 @@ constexpr UINT kOutputSnapped = WM_APP + 5;
 
 // Parts of the window that can be grabbed.
 // Narrow enough and the two ends of the row of buttons would meet.
-constexpr int kSmallestWidth = 400;
+constexpr int kSmallestWidth = 440;
+constexpr double kLensRadiusMm = 20; // of the magnifying glass, on the monitor
 
-enum Button { kNoButton, kPowerButton, kHelpButton, kSourceButton, kShotButton, kUnitButton, kInputButton, kSignalButton, kFolderButton, kFullButton, kTrueButton }; // along the output's top
+enum Button { kNoButton, kPowerButton, kHelpButton, kSourceButton, kShotButton, kUnitButton, kInputButton, kSignalButton, kFolderButton, kFullButton, kTrueButton, kLensButton }; // along the output's top
 
 enum Zone : int { kZoneLeft = 1, kZoneRight = 2, kZoneTop = 4, kZoneBottom = 8, kZoneMove = 16 };
 
@@ -95,6 +96,8 @@ struct App {
     bool dimmed = false;
     bool raised = false;              // a selected separate output, held over other windows
     float outputFrame = 1;       // opacity of the yellow frame
+    float outline = 0;           // opacity of the orange move and resize outline
+    ULONGLONG outlineWanted = 0; // when it was last called for
     // The output is "selected" for the eye only: the keyboard stays with whatever had it.
     bool selected = false;
     bool menuOpen = false;       // the tray menu takes the focus for a moment
@@ -128,6 +131,8 @@ struct App {
     bool lockAspect = true;
     bool trueSize = false;      // the output as large as the set was in life
     bool trueFull = false;      // full screen at true size: centred, black around
+    bool magnify = false;       // the magnifying glass follows the pointer
+    float lens[3]{};            // where it is drawn: centre and radius, 0 while it is not
     int monitorWidthMm = 0;     // from the settings file; 0 to go by what the monitor says
     bool testPattern = false;
     bool testCard = false;             // shown in place of the source
@@ -253,6 +258,7 @@ void noteCursor();
 void updateFrames();
 bool pointerStill();
 bool cursorIdle();
+bool moveLens(); // true if the magnifying glass is now somewhere else
 void hidePointer(bool hide);
 bool restingOnLockedPicture();
 void updateCursor();
@@ -312,6 +318,7 @@ void matchSourcePixels(bool fromFrame);
 // truesize.cpp
 bool trueSizeFullRect(RECT& full);
 bool trueSizeAvailable();
+double pixelsPerMm(HMONITOR monitor);
 std::wstring trueSizeLabel();
 void keepTrueSize();
 void dropTrueSize();

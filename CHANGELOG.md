@@ -4,6 +4,11 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- A magnifying glass button beside the screenshot folder: a lens follows the pointer and shows the CRT picture three times as large. The window can now be no narrower than 440 pixels.
+- The orange move and resize outline fades in and out as the frame and buttons do.
+- Full screen, the frame and buttons now fade when the pointer is left near the edge.
+- The input button is drawn as an S-Video socket.
+- The full screen button is lit while the picture fills the screen, as *1:1* is while on.
 - A much sharper TV unit, the Sony PVM-14M4U broadcast monitor, which switches to RGB.
 - A *1:1* button beside full screen turns *True size* on and off, and is lit a brighter yellow while on and grey when there is no true size.
 - Right-clicking the TV unit, input or signal button steps back through the choices.

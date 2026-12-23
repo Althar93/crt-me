@@ -424,6 +424,27 @@ int unitTest(const std::wstring& reportPath)
     app.cursorMoved = 0;
     run(5000);
     const bool blacked = app.dimNow == float(app.fullDimPercent) && IsWindowVisible(app.dim);
+    // So is the frame when the pointer is left at the screen's edge.
+    POINT pointerWas{};
+    GetCursorPos(&pointerWas);
+    RECT screenful;
+    GetWindowRect(app.hwnd, &screenful);
+    app.ignorePointer = false;
+    SetCursorPos(screenful.left + 2, (screenful.top + screenful.bottom) / 2);
+    run(5000);
+    const bool fadesAtEdge = app.outputFrame == 0 && app.outline == 0;
+    // The magnifying glass lies under the pointer only while it is out.
+    SetCursorPos((screenful.left + screenful.right) / 2, (screenful.top + screenful.bottom) / 2);
+    app.magnify = true;
+    run(300);
+    const bool magnified = app.lens[2] > 0 && app.lens[0] == float((screenful.right - screenful.left) / 2);
+    app.magnify = false;
+    run(300);
+    const bool put = app.lens[2] == 0;
+    app.ignorePointer = true;
+    SetCursorPos(pointerWas.x, pointerWas.y);
+    fprintf(report, "fades_with_pointer_at_edge=%d\nmagnifier_follows=%d\n", fadesAtEdge, magnified && put);
+    pass = pass && fadesAtEdge && magnified && put;
     app.cursorMoved = GetTickCount64();
     run(600);
     const bool lifted = app.dimNow == 0 && !IsWindowVisible(app.dim);

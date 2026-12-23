@@ -36,26 +36,6 @@ SIZE reportedSizeMm(HMONITOR monitor)
     return timing && fine.cx && fine.cy && agrees ? fine : rough;
 }
 
-// Screen pixels to a millimetre; 0 if the monitor's size is not known.
-double pixelsPerMm(HMONITOR monitor)
-{
-    MONITORINFO info{sizeof(info)};
-    GetMonitorInfoW(monitor, &info);
-    const double width = info.rcMonitor.right - info.rcMonitor.left;
-    const double height = info.rcMonitor.bottom - info.rcMonitor.top;
-    // A width given in the settings file overrides what the main monitor says.
-    if (app.monitorWidthMm > 0 && (info.dwFlags & MONITORINFOF_PRIMARY))
-        return std::max(width, height) / app.monitorWidthMm;
-    static HMONITOR asked = nullptr; // this is called many times a second
-    static SIZE size{};
-    if (monitor != asked) {
-        asked = monitor;
-        size = reportedSizeMm(monitor);
-    }
-    // By the diagonals, which holds however the monitor is turned.
-    return size.cx && size.cy ? std::hypot(width, height) / std::hypot(double(size.cx), double(size.cy)) : 0.0;
-}
-
 // The window that shows the set in use at its own size on its monitor, shrunk if that would not
 // fit. Share is how much of true size it is. False if there is no true size to be had.
 bool trueSizeWindow(SIZE& window, double& share)
@@ -78,6 +58,26 @@ bool trueSizeWindow(SIZE& window, double& share)
 }
 
 } // namespace
+
+// Screen pixels to a millimetre; 0 if the monitor's size is not known.
+double pixelsPerMm(HMONITOR monitor)
+{
+    MONITORINFO info{sizeof(info)};
+    GetMonitorInfoW(monitor, &info);
+    const double width = info.rcMonitor.right - info.rcMonitor.left;
+    const double height = info.rcMonitor.bottom - info.rcMonitor.top;
+    // A width given in the settings file overrides what the main monitor says.
+    if (app.monitorWidthMm > 0 && (info.dwFlags & MONITORINFOF_PRIMARY))
+        return std::max(width, height) / app.monitorWidthMm;
+    static HMONITOR asked = nullptr; // this is called many times a second
+    static SIZE size{};
+    if (monitor != asked) {
+        asked = monitor;
+        size = reportedSizeMm(monitor);
+    }
+    // By the diagonals, which holds however the monitor is turned.
+    return size.cx && size.cy ? std::hypot(width, height) / std::hypot(double(size.cx), double(size.cy)) : 0.0;
+}
 
 // Whether there is a true size to be had: the set has one, and the monitor's is known.
 bool trueSizeAvailable()

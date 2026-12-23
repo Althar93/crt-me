@@ -6,7 +6,8 @@ docs/images/hero.jpg is the C64 test card on a Commodore 1702 over S-Video, with
 showing and the TV unit's name lettered on the screen; hero-sharp.jpg is the same on a Sony
 PVM-14M4U over RGB, faultless. docs/images/true-size/ has both at the size the sets really were
 on common screens, with a thumbnail of each. docs/images/logo.png is the program's icon,
-and buttons-corner.png and button-true.png show the buttons themselves. sharpness.jpg sets a home
+and buttons-corner.png, button-true.png, button-input.png and button-magnifier.png show the buttons themselves. magnifier.jpg shows the
+magnifying glass over the card's lettering. sharpness.jpg sets a home
 set over composite beside a broadcast monitor over RGB.
 Needs Pillow and a built crt-me.exe.
 """
@@ -29,18 +30,30 @@ HEROES = [("hero.jpg", "commodore-1702.json", "svideo", []),
 
 
 def buttons(images, temp):
-    """The two top corners side by side, enlarged, and the true size button on its own."""
+    """The two top corners side by side, enlarged, and three buttons on their own."""
     Image.new("RGB", (64, 48), (111, 109, 199)).save(temp / "blue.png")
     subprocess.run([str(EXE), "--render", str(temp / "blue.png"), str(temp / "buttons.png"), "800", "600",
                     "--frame", "--true-size", "2", "--hover", str(FULL_BUTTON)], check=True)
     shot = Image.open(temp / "buttons.png").convert("RGB")
     twice = lambda box: shot.crop(box).resize(((box[2] - box[0]) * 2, (box[3] - box[1]) * 2), Image.NEAREST)
-    left, right = twice((0, 0, 100, 90)), twice((470, 0, 800, 90))
+    left, right = twice((0, 0, 134, 90)), twice((470, 0, 800, 90))
     corners = Image.new("RGB", (left.width + 40 + right.width, left.height))
     corners.paste(left, (0, 0))
     corners.paste(right, (left.width + 40, 0))
     corners.save(images / "buttons-corner.png")
-    twice((800 - 96 - 16, 12, 800 - 96 + 16, 44)).save(images / "button-true.png")
+    for name, in_from_right in (("true", 96), ("input", 176)):  # as buttonAcross() in controls.cpp
+        twice((800 - in_from_right - 16, 12, 800 - in_from_right + 16, 44)).save(images / f"button-{name}.png")
+    twice((96 - 16, 12, 96 + 16, 44)).save(images / "button-magnifier.png")
+
+
+def magnifier(images, temp):
+    """The magnifying glass over the card's lettering, its button lit. The radius is what 2 cm
+    comes to on a 24 inch 1080p monitor."""
+    rendered = temp / "lens.png"
+    subprocess.run([str(EXE), "--render", str(ROOT / "testcards" / "c64-pal.png"), str(rendered), "960", "720",
+                    "--unit", str(ROOT / "units" / "commodore-1702.json"), "--standard", "c64", "--input", "svideo",
+                    "--room", "0", "--buttons", "--lens", "690", "540", "72"], check=True)
+    Image.open(rendered).convert("RGB").save(images / "magnifier.jpg", quality=95, subsampling=0)
 
 
 def caption(unit):
@@ -106,11 +119,12 @@ def main():
             Image.open(rendered).convert("RGB").save(images / name, quality=90)
         buttons(images, pathlib.Path(temp))
         sharpness(images, pathlib.Path(temp))
+        magnifier(images, pathlib.Path(temp))
         true_size(images, pathlib.Path(temp))
     with Image.open(ROOT / "platform" / "windows" / "crt-me.ico") as icon:
         icon.size = (256, 256)
         icon.convert("RGBA").save(images / "logo.png")
-    for name in ("hero.jpg", "hero-sharp.jpg", "logo.png", "sharpness.jpg"):
+    for name in ("hero.jpg", "hero-sharp.jpg", "logo.png", "sharpness.jpg", "magnifier.jpg"):
         print(name, (images / name).stat().st_size // 1024, "KB")
 
 
