@@ -34,6 +34,7 @@ struct UserState {
     bool sourceExact = false; // ... unless it was snapped to an exact size
     std::wstring unit = kDefaultUnit; // file name in the units folder; empty for the built-in set
     std::wstring lockHotkey = L"Ctrl+Alt+L"; // locks out the mouse and unlocks again
+    std::wstring screenshotHotkey = L"Ctrl+Alt+P";
 };
 
 // Reads "Ctrl+Alt+L" and the like: any of Ctrl, Alt, Shift and Win, then A-Z, 0-9 or F1-F24.

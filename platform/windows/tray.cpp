@@ -163,7 +163,7 @@ void showTrayMenu()
     item(kMenuAbout, L"About", app.aboutSince != 0);
     line();
     group(L"Screenshots", [&] {
-        item(kMenuShot, L"Save screenshot", false);
+        item(kMenuShot, (L"Save screenshot\t" + app.screenshotHotkey).c_str(), false);
         item(kMenuShotFolder, L"Open screenshots folder", false);
         line();
         item(kMenuShotPng, L"Save as PNG", !app.shotJpeg);

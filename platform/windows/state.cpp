@@ -37,11 +37,13 @@ void rereadDim()
     state.dimPercent = app.dimPercent;
     state.fullscreenDimPercent = app.fullDimPercent;
     state.lockHotkey = app.lockHotkey;
+    state.screenshotHotkey = app.screenshotHotkey;
     state.monitorWidthMm = app.monitorWidthMm;
     if (fromJson(text, state)) {
-        if (state.lockHotkey != app.lockHotkey) {
+        if (state.lockHotkey != app.lockHotkey || state.screenshotHotkey != app.screenshotHotkey) {
             app.lockHotkey = state.lockHotkey;
-            registerLockHotkey();
+            app.screenshotHotkey = state.screenshotHotkey;
+            registerHotkeys();
         }
         app.dimPercent = state.dimPercent;
         app.fullDimPercent = state.fullscreenDimPercent;
@@ -69,6 +71,7 @@ void saveState()
     state.dimPercent = app.dimPercent;
     state.fullscreenDimPercent = app.fullDimPercent;
     state.lockHotkey = app.lockHotkey;
+    state.screenshotHotkey = app.screenshotHotkey;
     GetWindowRect(app.hwnd, &state.output);
     if (app.separateFrames)
         state.source = app.source.sourceRect();
@@ -187,7 +190,8 @@ void resetSettings()
     setLocked(false);
     setReadout(false);
     app.lockHotkey = fresh.lockHotkey;
-    registerLockHotkey();
+    app.screenshotHotkey = fresh.screenshotHotkey;
+    registerHotkeys();
     app.detectedScale = 0;
     app.beforeFull = {};
     chooseUnit(fresh.unit);
@@ -217,6 +221,7 @@ void restoreState()
     app.dimPercent = state.dimPercent;
     app.fullDimPercent = state.fullscreenDimPercent;
     app.lockHotkey = state.lockHotkey;
+    app.screenshotHotkey = state.screenshotHotkey;
     // A position is only used if a monitor is still there.
     auto onScreen = [](const RECT& r) { return !IsRectEmpty(&r) && MonitorFromRect(&r, MONITOR_DEFAULTTONULL); };
     auto moveOutput = [&] {

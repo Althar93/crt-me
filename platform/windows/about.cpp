@@ -6,12 +6,16 @@
 #include <cstring>
 #include <cwchar>
 
-std::vector<std::uint8_t> drawAboutCard(int width, int height, const std::wstring& lockHotkey)
+std::vector<std::uint8_t> drawAboutCard(int width, int height, const std::wstring& lockHotkey,
+    const std::wstring& screenshotHotkey)
 {
-    std::wstring lock = lockHotkey;
-    CharUpperBuffW(lock.data(), DWORD(lock.size()));
-    lock.resize(std::max<size_t>(lock.size() + 1, 12), L' ');
-    lock += L"LOCK MOUSE";
+    // A shortcut from the settings, in capitals and padded to line up with the rest.
+    auto row = [](std::wstring keys, const wchar_t* does) {
+        CharUpperBuffW(keys.data(), DWORD(keys.size()));
+        keys.resize(std::max<size_t>(keys.size() + 1, 12), L' ');
+        return keys + does;
+    };
+    const std::wstring lock = row(lockHotkey, L"LOCK MOUSE"), shot = row(screenshotHotkey, L"SCREENSHOT");
     std::vector<std::uint8_t> pixels(size_t(width) * size_t(height) * 4);
     BITMAPINFO info{};
     info.bmiHeader = {sizeof(BITMAPINFOHEADER), width, -height, 1, 32, BI_RGB};
@@ -34,6 +38,7 @@ std::vector<std::uint8_t> drawAboutCard(int width, int height, const std::wstrin
             L"BY CRAIG HUPIN (ALTHAR93)",
             L"",
             L"CTRL+ALT+C  MOVE / RESIZE",
+            shot.c_str(),
             L"SHIFT+DRAG  SNAP TO WINDOW",
             L"DBL CLICK   FULL SCREEN",
             lock.c_str(),

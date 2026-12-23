@@ -278,6 +278,8 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             setEditMode(!app.editMode);
         if (wparam == kHotkeyLock)
             setLocked(!app.locked);
+        if (wparam == kHotkeyShot)
+            takeScreenshot();
         return 0;
     case kTrayMessage:
         if (LOWORD(lparam) == NIN_BALLOONUSERCLICK)
@@ -469,7 +471,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         app.taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
         trayIcon(NIM_ADD);
         RegisterHotKey(app.hwnd, kHotkeyEdit, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'C');
-        registerLockHotkey(); // after the settings have been read
+        registerHotkeys(); // after the settings have been read
         app.introUntil = GetTickCount64() + kIntroMs;
         SetTimer(app.hwnd, kHoverTimer, 30, nullptr);
 

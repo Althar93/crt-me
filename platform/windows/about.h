@@ -5,7 +5,8 @@
 #include <vector>
 
 // BGRA, width x height, in an 8x8 dot font.
-std::vector<std::uint8_t> drawAboutCard(int width, int height, const std::wstring& lockHotkey);
+std::vector<std::uint8_t> drawAboutCard(int width, int height, const std::wstring& lockHotkey,
+    const std::wstring& screenshotHotkey);
 
 // A line or two of on-screen display near the bottom of an otherwise clear picture, as a set
 // shows when a setting changes. BGRA; alpha is zero where the picture shows through.

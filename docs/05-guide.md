@@ -59,7 +59,7 @@ For pixel art, set the line count to match the game (usually 240), then line the
 |---|---|
 | Move | Drag the grip at the top centre. A quick movement makes the picture ripple, more the faster it is (emulated) |
 | Resize | Drag an edge or corner (the outer 12 px) |
-| Save a screenshot | The tray menu or the camera button at the output's top left; the folder button beside it opens where they go; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
+| Save a screenshot | `Ctrl+Alt+P` (from any program; [`screenshotHotkey`](#settings) changes it), the tray menu or the camera button at the output's top left; the folder button beside it opens where they go; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
 | Fill the screen, and back | The full screen button, or double-click the output. The picture ripples as it settles (emulated). In the single window, double-click its top grip, or anywhere in move / resize mode |
 | Close the program | The power button at the output's top right, shown when the pointer moves over it; or *Exit* in the tray menu. The set switches off before the window goes; asking twice closes at once |
 | Documentation | Tray: *Documentation* opens the project page in your browser |
@@ -146,6 +146,8 @@ python tools/regress.py
 ## Settings
 
 `lockHotkey`, `Ctrl+Alt+L` by default, locks and unlocks. Use any of `Ctrl`, `Alt`, `Shift` and `Win` with a letter, digit or `F1`-`F24`.
+
+`screenshotHotkey`, `Ctrl+Alt+P` by default, saves a screenshot, and is written the same way. If both are set to one key, it locks.
 
 `fullscreenDimPercent`, 100 by default, is how dark the surround goes in full screen once the cursor and frames have gone; 0 leaves it as it was. A separate output has to be selected for this.
 

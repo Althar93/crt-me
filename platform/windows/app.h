@@ -48,6 +48,8 @@ constexpr int kHotkeyEdit = 1;
 
 constexpr int kHotkeyLock = 2;
 
+constexpr int kHotkeyShot = 3;
+
 constexpr UINT kOutputSnapped = WM_APP + 5;
 
 // Parts of the window that can be grabbed.
@@ -156,6 +158,7 @@ struct App {
     Button hovered = kNoButton;       // the button the pointer is on, which is named
     bool locked = false;              // the mouse is left to whatever is being used beneath
     std::wstring lockHotkey = L"Ctrl+Alt+L";
+    std::wstring screenshotHotkey = L"Ctrl+Alt+P";
     ULONGLONG captionUntil = 0;       // on-screen lettering is up until then; 0 while there is none
     bool aboutButton = false;
     int dimPercent = 75;              // from the settings file, which may be edited while running
@@ -287,7 +290,7 @@ void beginExit();
 void createDim(HINSTANCE instance);
 void setSeparateFrames(bool separate);
 void setLocked(bool locked);
-void registerLockHotkey();
+void registerHotkeys();
 void applyDim();
 void keepAspect(WPARAM edge, RECT& r);
 RECT fullScreenRect(const RECT& now);

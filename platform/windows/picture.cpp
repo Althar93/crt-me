@@ -263,7 +263,8 @@ void switchPower(bool on)
 void showAbout(bool show)
 {
     if (show) {
-        app.renderer.setCard(drawAboutCard(aboutWidth(), app.settings.signalHeight, app.lockHotkey),
+        app.renderer.setCard(drawAboutCard(aboutWidth(), app.settings.signalHeight, app.lockHotkey,
+            app.screenshotHotkey),
             UINT(aboutWidth()), UINT(app.settings.signalHeight));
         app.testCardHeld = {}; // the two share the renderer's card
         app.aboutSince = GetTickCount64();

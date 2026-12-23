@@ -117,7 +117,7 @@ Move the mouse over the picture and buttons fade in at its top corners, in the s
 
 | | Button | What it does |
 |---|---|---|
-| <img src="docs/images/button-screenshot.png" width="32" alt="Camera"> | Screenshot | Saves the picture beside `crt-me.exe`, as PNG or JPG. |
+| <img src="docs/images/button-screenshot.png" width="32" alt="Camera"> | Screenshot | Saves the picture beside `crt-me.exe`, as PNG or JPG. So does `Ctrl+Alt+P`, which can be changed in the settings file. |
 | <img src="docs/images/button-folder.png" width="32" alt="Folder"> | Screenshot folder | Opens the folder screenshots are saved in. |
 | <img src="docs/images/button-magnifier.png" width="32" alt="Magnifying glass"> | Magnifying glass | On or off: a lens, 2 cm in radius on the monitor, follows the pointer and shows the CRT picture three times as large. |
 | <img src="docs/images/button-bug.png" width="32" alt="Bug"> | Benchmark | Shows or hides the frame rate and latency at the bottom right of the picture. |

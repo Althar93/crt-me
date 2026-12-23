@@ -350,15 +350,19 @@ void setLocked(bool locked)
     redraw();
 }
 
-// Claims the hotkey in the settings, saying so if another program has it already.
-void registerLockHotkey()
+// Claims the hotkeys in the settings, saying so if another program has one already. The lock's
+// goes first, so that it wins if both are set to the same.
+void registerHotkeys()
 {
-    UnregisterHotKey(app.hwnd, kHotkeyLock);
-    UINT modifiers = 0, key = 0;
-    if (parseHotkey(app.lockHotkey, modifiers, key)
-        && !RegisterHotKey(app.hwnd, kHotkeyLock, modifiers | MOD_NOREPEAT, key))
-        notify(app.lockHotkey + L" is in use by another program. Set lockHotkey in the settings file to another; "
-               L"the tray menu locks and unlocks too.");
+    auto claim = [](int id, const std::wstring& hotkey, const wchar_t* setting, const wchar_t* instead) {
+        UnregisterHotKey(app.hwnd, id);
+        UINT modifiers = 0, key = 0;
+        if (parseHotkey(hotkey, modifiers, key) && !RegisterHotKey(app.hwnd, id, modifiers | MOD_NOREPEAT, key))
+            notify(hotkey + L" is in use. Set " + setting + L" in the settings file to another; " + instead);
+    };
+    UnregisterHotKey(app.hwnd, kHotkeyShot); // so that the lock can take its old key
+    claim(kHotkeyLock, app.lockHotkey, L"lockHotkey", L"the tray menu locks and unlocks too.");
+    claim(kHotkeyShot, app.screenshotHotkey, L"screenshotHotkey", L"the camera button saves too.");
 }
 
 void applyDim()

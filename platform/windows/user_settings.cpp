@@ -110,6 +110,7 @@ std::string toJson(const UserState& state)
     add(L"unit", L"\"" + s.unit + L"\"");
     add(L"lockHotkey", L"\"" + s.lockHotkey + L"\""); // only ever one that parsed
     add(L"lockHotkeyDefault", L"\"Ctrl+Alt+L\""); // says which default the file was written under
+    add(L"screenshotHotkey", L"\"" + s.screenshotHotkey + L"\"");
     return winrt::to_string(text + L"\n}\n");
 }
 
@@ -136,6 +137,12 @@ bool fromJson(const std::string& text, UserState& state)
         const bool oldDefault = wanted == L"Ctrl+Alt+S" && !find(L"lockHotkeyDefault", JsonValueType::String);
         if (!oldDefault && parseHotkey(wanted, modifiers, key))
             state.lockHotkey = wanted;
+    }
+    if (auto found = find(L"screenshotHotkey", JsonValueType::String)) {
+        const std::wstring wanted{found.GetString()};
+        UINT modifiers = 0, key = 0;
+        if (parseHotkey(wanted, modifiers, key))
+            state.screenshotHotkey = wanted;
     }
     visit(state,
         [&](const wchar_t* name, bool& value) {
