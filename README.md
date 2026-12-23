@@ -98,7 +98,7 @@ Changing channel on the aerial input, or changing TV unit, brings a moment of st
 
 ![Static while the input changes, the picture returning, a worn set over aerial, and a Commodore 1702 over composite](docs/images/features.jpg)
 
-[*Zyron*](https://github.com/wagiminator/C64-Games/tree/main/C64_Zyron) and [*Sunrush*](https://github.com/wagiminator/C64-Games/tree/main/C64_Sunrush) are by wagiminator, from [wagiminator/C64-Games](https://github.com/wagiminator/C64-Games) (made with a lot of help by Claude, its README says), under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The pictures above that show them are changed versions under the same licence, not this project's MIT licence.
+[*Zyron*](https://github.com/wagiminator/C64-Games/tree/main/C64_Zyron) and [*Sunrush*](https://github.com/wagiminator/C64-Games/tree/main/C64_Sunrush) are by wagiminator, from [wagiminator/C64-Games](https://github.com/wagiminator/C64-Games) (made with a lot of help by Claude, its README says), under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The pictures above that show them are changed versions under the same licence, not this project's GPL.
 
 ## What it does
 
@@ -170,4 +170,8 @@ It has not been compared with a real CRT: the figures for the reference set are 
 
 ## Licence
 
-CRT-me is released under the [MIT licence](LICENSE). The room panorama (CC0, from [Poly Haven](assets/room/README.md)) the Camel Park screenshot (public domain, [details](testcards/camelpark/README.md)) and the [*Zyron*](https://github.com/wagiminator/C64-Games/tree/main/C64_Zyron) and [*Sunrush*](https://github.com/wagiminator/C64-Games/tree/main/C64_Sunrush) screenshots and pictures made from them (CC BY-SA 3.0, [details](testcards/zyron/README.md)) are not the author's work.
+Copyright (C) 2026 Craig Hupin (Althar93).
+
+CRT-me is free software under the [GNU General Public License, version 3](LICENSE) only. It comes with no warranty. Versions 0.1.0 to 0.6.0 were released under the MIT licence.
+
+The room panorama (CC0, from [Poly Haven](assets/room/README.md)) the Camel Park screenshot (public domain, [details](testcards/camelpark/README.md)) and the [*Zyron*](https://github.com/wagiminator/C64-Games/tree/main/C64_Zyron) and [*Sunrush*](https://github.com/wagiminator/C64-Games/tree/main/C64_Sunrush) screenshots and pictures made from them (CC BY-SA 3.0, [details](testcards/zyron/README.md)) are not the author's work.
