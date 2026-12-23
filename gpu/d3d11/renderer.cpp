@@ -331,7 +331,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {float(signal.linePhase), signal.pal ? 1.0f : 0.0f,
             float(signal.encodeFirstHz / signal.sampleHz()), float(signal.encodeSecondHz / signal.sampleHz())},
         {},
-        {float(tube.mask), float(tube.faceplate), float(tube.damperWires), settings.exactMask ? 1.0f : 0.0f},
+        {float(tube.mask), float(tube.faceplate), float(tube.damperWires)},
         // Only a window can be seen through; a saved picture is black to its edges.
         {view.shadow && settings.softEdge ? shadowWidthMm(tube) : 0.0f, view.buttons, view.kept[0], view.kept[1]},
         // Strengths are assumed: none of these has a measured figure for a particular set.

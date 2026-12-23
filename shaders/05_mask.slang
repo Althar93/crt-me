@@ -104,30 +104,10 @@ float3 slots(float2 at, float2 step)
 }
 
 // Whichever mask the set has, at one screen pixel, per colour.
-float3 slotMask(float2 uv, float2 footprint, float2 pixel)
+float3 slotMask(float2 uv, float2 footprint)
 {
     float2 at = uv * mask.xy; // triads and slot periods
     float2 step = footprint * mask.xy;
-    if (unit.w > 0.5)
-    {
-        // Emulated: each repeat is a whole number of screen pixels, the nearest to the set's
-        // own pitch, so that every triad looks alike. It is laid flat on the screen.
-        float2 wanted = target.xy / mask.xy;
-        float2 period;
-        if (unit.x > 1.5)
-        {
-            // Dots: an even pitch, and whole pixels between rows.
-            float pitch = 2.0 * max(round(wanted.x / 2.0), 2.0);
-            period = float2(pitch, round(0.8660254 * pitch) / 0.8660254);
-        }
-        else
-        {
-            // Three equal stripes across; an even slot height, for the half-slot stagger.
-            period = float2(3.0 * max(round(wanted.x / 3.0), 1.0), 2.0 * max(round(wanted.y / 2.0), 2.0));
-        }
-        at = pixel / period;
-        step = 1.0 / period;
-    }
     float3 pattern;
     if (unit.x > 1.5)
         pattern = dots(at, step);

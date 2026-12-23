@@ -99,8 +99,6 @@ The tray's *Effects* menu has two parts, *Simulated* and *Emulated*.
 
 **Shadow:** *Shadow around the set (emulated)*, on by default, lets the black around the picture fade out onto the desktop, following the curve of the glass. It reaches a little beyond the window. Saved screenshots stay black to their edges.
 
-**Even mask:** the set's mask rarely lands on whole screen pixels, so some triads look unlike their neighbours. *Pixel-exact mask (emulated)*, off by default, gives every repeat the same whole number of pixels, the nearest to the set's own pitch (never under 3 across), and lays it flat on the screen. In a small window this is coarser than the real mask.
-
 ## Still images
 
 Runs the same tube on a picture file, without any capture, and writes the GPU time to `out.png.txt`:

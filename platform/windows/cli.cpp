@@ -100,7 +100,6 @@ int renderStill(int argc, wchar_t** argv)
             ++i;
         } else if (option == L"--tonemap" && i + 1 < argc)
             toneWhite = std::max(float(_wtof(argv[++i])), 0.0f);
-        else if (option == L"--exact-mask") settings.exactMask = true;
         else if (option == L"--about") about = true;
         else if (option == L"--test-card") testCard = true;
         else if (option == L"--no-bloom") settings.bloom = false;

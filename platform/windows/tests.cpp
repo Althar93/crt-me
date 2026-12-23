@@ -408,12 +408,11 @@ int unitTest(const std::wstring& reportPath)
     fprintf(report, "sets_cycled=%d\ncycle_and_name=%d\n", sets, cycled);
     pass = pass && cycled;
     // Reset puts changed settings and the built-in set back.
-    app.settings.exactMask = true;
     app.settings.room = 2;
     app.lockAspect = false;
     resetSettings();
     run(100);
-    const bool reset = !app.settings.exactMask && app.settings.room == 0 && app.lockAspect && !app.separateFrames
+    const bool reset = app.settings.room == 0 && app.lockAspect && !app.separateFrames
         && app.unitFile == kDefaultUnit;
     chooseUnit(L""); // what follows is about a set that keeps its shape
     fprintf(report, "reset_to_default=%d\n", reset);

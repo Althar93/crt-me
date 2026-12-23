@@ -34,7 +34,6 @@ void visit(UserState& s, Flag flag, Number number, Rect rect)
     flag(L"overscan", t.overscan);
     flag(L"phosphorTrails", t.trails);
     flag(L"rollingScan", t.rollingScan);
-    flag(L"pixelExactMask", t.exactMask);
     flag(L"softPictureEdge", t.softEdge);
     flag(L"phosphorSaturation", t.saturation);
     flag(L"electronScatter", t.scatter);

@@ -48,7 +48,7 @@ float grain(float2 uv, float2 footprint)
 
 // uv and footprint are positions on the glass, in picture units. The mask is fixed there;
 // the raster moves over it.
-float3 tube(float2 uv, float2 footprint, float2 pixel)
+float3 tube(float2 uv, float2 footprint)
 {
     float2 c = uv - 0.5;
     float corner = 2.0 * dot(c, c); // 0 in the centre, 1 in the corners
@@ -88,7 +88,7 @@ float3 tube(float2 uv, float2 footprint, float2 pixel)
     emission = domed(emission, uv);
     float mean = maskOpen();
     float2 covered = saturate(uv / footprint + 0.5) * saturate((1.0 - uv) / footprint + 0.5);
-    float3 slots = slotMask(uv, footprint, pixel);
+    float3 slots = slotMask(uv, footprint);
     float3 lit = emission * slots * light.x;
     // Worn phosphor gives less, and the coating's unevenness is in the light it gives.
     if (wear.y > 0.0)

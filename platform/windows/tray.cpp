@@ -146,7 +146,6 @@ void showTrayMenu()
             item(kMenuBrightOff, L"Off: the tube's own light", s.toneExposure == 0);
         });
         item(kMenuBloom, L"Bloom, with the tone map (emulated)", s.bloom, s.toneExposure > 0);
-        item(kMenuExactMask, L"Pixel-exact mask (emulated)", s.exactMask);
         item(kMenuSoftEdge, L"Shadow around the set (emulated)", s.softEdge);
     });
     group(L"Frame and snapping", [&] {
@@ -244,7 +243,6 @@ void menuCommand(UINT id)
     case kMenuTone4: app.settings.toneExposure = 4.0f; break;
     case kMenuTone8: app.settings.toneExposure = 8.0f; break;
     case kMenuBloom: app.settings.bloom = !app.settings.bloom; break;
-    case kMenuExactMask: app.settings.exactMask = !app.settings.exactMask; break;
     case kMenuSoftEdge: app.settings.softEdge = !app.settings.softEdge; break;
     case kMenuSaturation: app.settings.saturation = !app.settings.saturation; break;
     case kMenuScatter: app.settings.scatter = !app.settings.scatter; break;

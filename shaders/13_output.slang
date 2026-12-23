@@ -30,20 +30,20 @@ float3 pbrNeutral(float3 colour)
 }
 
 // The light leaving the face at a point of it: phosphors, then the room on the glass.
-float3 faceColour(float2 uv, float2 footprint, float2 pixel, float3 incoming, float3 normal)
+float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal)
 {
     bool curved = glass.z > 0.5;
     bool onPicture = all(uv >= 0.0) && all(uv <= 1.0);
     float3 e = 0;
     if (power.z > 0.0)
     {
-        e = tube(uv, footprint, pixel);
+        e = tube(uv, footprint);
         if (glass.w > 0.5 && onPicture)
             e += second.SampleLevel(linearClamp, uv, 0).rgb;
         e = impurity(e * screenGain(uv) * rollingScanGain(uv), uv);
     }
     if (collapse.x > 0.0)
-        e += afterglow(uv) * slotMask(uv, footprint, pixel) * light.x;
+        e += afterglow(uv) * slotMask(uv, footprint) * light.x;
     float3 colour = float3(dot(toRed.rgb, e), dot(toGreen.rgb, e), dot(toBlue.rgb, e));
 
     // Room light: diffusely off the screen (in and out through the tint) ...
@@ -71,7 +71,7 @@ float4 faceMain(float4 position : SV_Position) : SV_Target
     bool curved = glass.z > 0.5;
     float2 uv = curved ? traced : position.xy / target.xy;
     float2 footprint = curved ? max(abs(ddx(traced)) + abs(ddy(traced)), 1e-5) : 1.0 / target.xy;
-    return float4(faceColour(uv, footprint, position.xy, incoming, normal), 1.0);
+    return float4(faceColour(uv, footprint, incoming, normal), 1.0);
 }
 
 // One direction of a Gaussian, tone.w pixels in sigma.
@@ -123,10 +123,10 @@ float4 screenPixel(float4 position, bool magnified)
         // under the magnifying glass is it worked out afresh, to come out sharp.
         float3 colour;
         if (tone.w <= 0.0)
-            colour = faceColour(uv, footprint, position.xy, incoming, normal);
+            colour = faceColour(uv, footprint, incoming, normal);
         else
         {
-            colour = magnified ? faceColour(uv, footprint, position.xy, incoming, normal) : face.Load(int3(position.xy, 0)).rgb;
+            colour = magnified ? faceColour(uv, footprint, incoming, normal) : face.Load(int3(position.xy, 0)).rgb;
             colour = lerp(colour, spread.SampleLevel(linearClamp, position.xy / target.xy, 0).rgb, bloomShare);
         }
         if (tone.x > 0.5)

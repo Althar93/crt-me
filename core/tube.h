@@ -125,7 +125,6 @@ struct Settings {
     int signalWidth = 320, signalHeight = 288; // NTSC has 240 lines
     bool white9300K = true;
     int wearPercent = 0;          // emulated: built up by shaking the window; not saved
-    bool exactMask = false;       // emulated: the mask repeats in whole screen pixels
     bool softEdge = true;         // emulated: the black around the picture fades out onto the desktop
     bool saturation = true;       // green and blue give a little less at high beam current
     bool scatter = true;          // stray electrons lift the whole screen

@@ -4,6 +4,7 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- Removed the *Pixel-exact mask (emulated)* option and `--exact-mask`. The mask is always drawn at the set's own pitch, on the glass.
 - The picture is now brightened with a tone map (Khronos PBR Neutral, exposure 8) by default, which keeps the gaps of the mask dark. *Effects*, *Brightness (emulated)* also offers exposures 2 and 4, and off.
 - Brightness boost is gone, the tone map having taken its place, and with it `--render`'s `--boost` and `--no-boost`. `--tonemap off` renders the tube's own light.
 - *Bloom (emulated)* spreads light around bright spots ahead of the tone map, so that colours keep their strength.

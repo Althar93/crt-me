@@ -79,7 +79,7 @@ enum MenuId : UINT {
     kMenuIdeal, kMenuTypical, kMenuWorn, kMenuOverscan, kMenuTrails, kMenuDegauss,
     kMenuMatchPixels, kMenuShot, kMenuShotFolder, kMenuShotPng, kMenuShotJpg,
     kMenuBleedOff, kMenuBleedTypical, kMenuBleedHeavy, kMenuRollingScan,
-    kMenuUnitBuiltIn, kMenuUnitFolder, kMenuExactMask, kMenuSoftEdge, kMenuAbout, kMenuDocs, kMenuReadout, kMenuTestCard, kMenuWarmUp, kMenuShutDown,
+    kMenuUnitBuiltIn, kMenuUnitFolder, kMenuSoftEdge, kMenuAbout, kMenuDocs, kMenuReadout, kMenuTestCard, kMenuWarmUp, kMenuShutDown,
     kMenuReset, kMenuLock, kMenuRepair, kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrainOff, kMenuGrainLow, kMenuGrainMedium, kMenuGrainHigh, kMenuBurnIn,
     kMenuTrueSize,
     kMenuBrightOff, kMenuTone2, kMenuTone4, kMenuTone8, kMenuBloom,
