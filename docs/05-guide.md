@@ -113,6 +113,8 @@ Options: `--standard pal|ntsc|c64|native`, `--unit file.json`, `--snow`, `--fram
 
 **Reference render:** name the output `.exr` (OpenEXR, uncompressed) and it holds the set's light as it is, to measure or to set against photographs: linear, red green and blue as floats, nothing clipped, encoded or boosted. `--exposure` scales it; at 1, a fully lit phosphor is about the monitor's white. Buttons, frame and shadow are left out.
 
+**Tone map (experimental):** `--tonemap W` renders without brightness boost and brings the light within the monitor's range with Reinhard's curve. `W` is the light that comes out as full white; give it the `--exposure` figure to keep a fully lit phosphor at white, or 0 for the plain curve. `--tonemap neutral` uses the [Khronos PBR Neutral](https://github.com/KhronosGroup/ToneMapping) curve instead.
+
 The overlay is left out of screenshots and of screen or window capture, so that it does not film itself. To record it, use OBS's *Game Capture* source, set to capture a specific window, and pick `crt-me.exe`.
 
 `crt-me.exe --selftest report.txt` checks capture, self-exclusion, click-through, moving and resizing, the source frame and Shift-snapping. It flashes magenta, takes over the mouse for a few seconds (leave it and the keyboard alone) and saves no screen content.

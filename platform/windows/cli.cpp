@@ -87,12 +87,19 @@ int renderStill(int argc, wchar_t** argv)
     bool buttons = false; // the corner buttons without the yellow frame
     bool full = false;    // drawn as when filling the screen
     float lens[3]{};      // magnifying glass: centre and radius in pixels
+    float toneWhite = -1; // tone mapped, see View
+    bool toneNeutral = false;
     for (int i = 6; i < argc; ++i) {
         const std::wstring option = argv[i];
         if (option == L"--boost") settings.brightnessBoost = true;
         else if (option == L"--no-boost") settings.brightnessBoost = false;
         else if (option == L"--exposure" && i + 1 < argc)
             settings.exposure = float(_wtof(argv[++i]));
+        else if (option == L"--tonemap" && i + 1 < argc && std::wstring(argv[i + 1]) == L"neutral") {
+            toneNeutral = true;
+            ++i;
+        } else if (option == L"--tonemap" && i + 1 < argc)
+            toneWhite = std::max(float(_wtof(argv[++i])), 0.0f);
         else if (option == L"--exact-mask") settings.exactMask = true;
         else if (option == L"--about") about = true;
         else if (option == L"--test-card") testCard = true;
@@ -225,6 +232,10 @@ int renderStill(int argc, wchar_t** argv)
         view.separateFrames = false;
         view.buttons = 0;
     }
+    view.toneWhite = toneWhite;
+    view.toneNeutral = toneNeutral;
+    if (toneWhite >= 0 || toneNeutral)
+        settings.brightnessBoost = false; // the tone map is there instead of it
     view.time = double(field) / crt::signalFor(settings.standard).fieldsPerSecond;
     double gpuMs = 0;
     // --after: one field of another picture first, then this one a field later.

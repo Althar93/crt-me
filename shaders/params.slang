@@ -35,7 +35,7 @@ cbuffer Params : register(b0)
     float4 colourError; // decoder phase error (radians), delayed line's size, its phase error (radians), benchmark figures on
     float4 slotEnds; // rounding of the slots' ends (0 square, 1 half circles), triad pitch over slot pitch
     float4 lens; // magnifying glass: centre.xy (output pixels), radius (0: none to show), its button is on
-    float4 raw; // x 1: hand out linear light, not clipped or encoded (a reference render)
+    float4 tone; // x 1: hand out linear light (a reference render); y tone map: 1 Reinhard, 2 Khronos PBR Neutral; z 1/Reinhard's white point squared (0: none)
     float4 chromaTaps[16]; // the weights of colourFilter, four to a row
 };
 

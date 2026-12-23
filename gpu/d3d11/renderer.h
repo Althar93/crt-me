@@ -31,6 +31,9 @@ struct View {
     int trueSize = 1;              // its button: 0 not to be had (grey), 1 off, 2 on
     bool full = false;             // fills the screen, so its button offers the way back
     bool linear = false;           // a reference render: drawImage() gives linear light as four floats a pixel
+    float toneWhite = -1;          // tone map, with the light that comes out as full white; 0: no such
+                                   // light (plain Reinhard); below 0: no tone map
+    bool toneNeutral = false;      // tone map with Khronos PBR Neutral instead
     bool magnify = false;          // the magnifying glass is out, so its button is lit
     float lens[3]{};               // where it is: centre and radius (0: not on the picture)
     bool readout = false;          // the benchmark figures are up, so the bug is lit

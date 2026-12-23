@@ -76,7 +76,7 @@ struct FrameParams {
     float colourError[4];
     float slotEnds[4]; // rounding, triad pitch over slot pitch
     float lens[4]; // centre.xy, radius, button lit
-    float raw[4]; // linear light out
+    float tone[4]; // linear light out, which tone map, 1 / white point squared
     float chromaTaps[crt::ChromaTaps::kMost];
 };
 
@@ -345,7 +345,8 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {faults.phaseError, 1.0f - faults.delayLoss, faults.delayPhase, view.readout ? 1.0f : 0.0f},
         {tube.slotRound, tube.triadPitchMm / tube.slotPitchMm, 0.0f, 0.0f},
         {view.lens[0], view.lens[1], view.lens[2], view.magnify ? 1.0f : 0.0f},
-        {view.linear ? 1.0f : 0.0f}};
+        {view.linear ? 1.0f : 0.0f, view.toneNeutral ? 2.0f : view.toneWhite >= 0 ? 1.0f : 0.0f,
+            view.toneWhite > 0 ? 1.0f / (view.toneWhite * view.toneWhite) : 0.0f}};
     if (settings.bleed) {
         const crt::ChromaTaps taps = crt::chromaTaps(crt::kColourCircuits[settings.bleed - 1], signal.sampleHz());
         p.colourFilter[0] = float(taps.first);

@@ -11,6 +11,24 @@ float shadowAlpha(float2 uv)
     return 1.0 - smoothstep(0.0, edge.x, length(outside));
 }
 
+// Khronos PBR Neutral tone mapper, from github.com/KhronosGroup/ToneMapping (Apache-2.0 licence),
+// rewritten from GLSL. Linear Rec. 709 in, 0 to 1 out.
+float3 pbrNeutral(float3 colour)
+{
+    const float startCompression = 0.8 - 0.04;
+    const float desaturation = 0.15;
+    float low = min(colour.r, min(colour.g, colour.b));
+    colour -= low < 0.08 ? low - 6.25 * low * low : 0.04;
+    float peak = max(colour.r, max(colour.g, colour.b));
+    if (peak < startCompression)
+        return colour;
+    const float d = 1.0 - startCompression;
+    float newPeak = 1.0 - d * d / (peak + d - startCompression);
+    colour *= newPeak / peak;
+    float g = 1.0 - 1.0 / (desaturation * (peak - newPeak) + 1.0);
+    return lerp(colour, newPeak.xxx, g);
+}
+
 float4 screenPixel(float4 position)
 {
     // Traced before any branch, because the derivatives need every pixel.
@@ -50,8 +68,17 @@ float4 screenPixel(float4 position)
         float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosIn, 5.0);
         float3 mirrored = curved ? reflect(incoming, normal) : reflect(incoming, float3(0, 0, 1));
         colour += fresnel * roomRadiance(mirrored);
-        if (raw.x > 0.5)
+        if (tone.x > 0.5)
             return float4(colour, 1.0);
+        if (tone.y > 1.5)
+            colour = pbrNeutral(max(colour, 0.0));
+        else if (tone.y > 0.5)
+        {
+            // Reinhard's curve, taken from the brightest channel and applied to all three, so that
+            // the hue stays as it was. tone.z is one over the square of the white point.
+            float high = max(max(colour.r, colour.g), colour.b);
+            colour *= (1.0 + high * tone.z) / (1.0 + max(high, 0.0));
+        }
         float alpha = shadowAlpha(uv);
         return float4(linearToSrgb(colour) * alpha, alpha); // premultiplied
     }
