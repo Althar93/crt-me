@@ -126,6 +126,8 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
                 app.magnify = !app.magnify;
                 redraw();
             }
+            if (chosen && button == kBugButton)
+                setReadout(!app.readout);
             if (chosen && button == kFolderButton)
                 openScreenshotFolder();
             if (chosen && button == kShotButton)

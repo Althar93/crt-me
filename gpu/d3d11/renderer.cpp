@@ -341,7 +341,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         // the two parts of the noise is low-passed at half of that.
         {view.snow, view.muted, float(0.5 * (signal.rfLumaHz + 0.75e6) / signal.sampleHz()),
             float(view.trueSize)},
-        {faults.phaseError, 1.0f - faults.delayLoss, faults.delayPhase, 0.0f},
+        {faults.phaseError, 1.0f - faults.delayLoss, faults.delayPhase, view.readout ? 1.0f : 0.0f},
         {tube.slotRound, tube.triadPitchMm / tube.slotPitchMm, 0.0f, 0.0f},
         {view.lens[0], view.lens[1], view.lens[2], view.magnify ? 1.0f : 0.0f}};
     if (settings.bleed) {

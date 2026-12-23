@@ -6,7 +6,7 @@ docs/images/hero.jpg is the C64 test card on a Commodore 1702 over S-Video, with
 showing and the TV unit's name lettered on the screen; hero-sharp.jpg is the same on a Sony
 PVM-14M4U over RGB, faultless. docs/images/true-size/ has both at the size the sets really were
 on common screens, with a thumbnail of each. docs/images/logo.png is the program's icon,
-and buttons-corner.png, button-true.png, button-input.png and button-magnifier.png show the buttons themselves. magnifier.jpg shows the
+and buttons-corner.png, button-true.png, button-input.png, button-magnifier.png and button-bug.png show the buttons themselves. magnifier.jpg shows the
 magnifying glass over the card's lettering. sharpness.jpg sets a home
 set over composite beside a broadcast monitor over RGB.
 Needs Pillow and a built crt-me.exe.
@@ -30,20 +30,21 @@ HEROES = [("hero.jpg", "commodore-1702.json", "svideo", []),
 
 
 def buttons(images, temp):
-    """The two top corners side by side, enlarged, and three buttons on their own."""
+    """The two top corners side by side, enlarged, and four buttons on their own."""
     Image.new("RGB", (64, 48), (111, 109, 199)).save(temp / "blue.png")
     subprocess.run([str(EXE), "--render", str(temp / "blue.png"), str(temp / "buttons.png"), "800", "600",
                     "--frame", "--true-size", "2", "--hover", str(FULL_BUTTON)], check=True)
     shot = Image.open(temp / "buttons.png").convert("RGB")
     twice = lambda box: shot.crop(box).resize(((box[2] - box[0]) * 2, (box[3] - box[1]) * 2), Image.NEAREST)
-    left, right = twice((0, 0, 134, 90)), twice((470, 0, 800, 90))
+    left, right = twice((0, 0, 168, 90)), twice((470, 0, 800, 90))
     corners = Image.new("RGB", (left.width + 40 + right.width, left.height))
     corners.paste(left, (0, 0))
     corners.paste(right, (left.width + 40, 0))
     corners.save(images / "buttons-corner.png")
     for name, in_from_right in (("true", 96), ("input", 176)):  # as buttonAcross() in controls.cpp
         twice((800 - in_from_right - 16, 12, 800 - in_from_right + 16, 44)).save(images / f"button-{name}.png")
-    twice((96 - 16, 12, 96 + 16, 44)).save(images / "button-magnifier.png")
+    for name, in_from_left in (("magnifier", 96), ("bug", 130)):
+        twice((in_from_left - 16, 12, in_from_left + 16, 44)).save(images / f"button-{name}.png")
 
 
 def magnifier(images, temp):

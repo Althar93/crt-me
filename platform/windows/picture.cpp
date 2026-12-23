@@ -155,6 +155,7 @@ void redraw()
     view.frameOpacity = app.outputFrame;
     view.buttons = app.outputFrame;
     view.full = isFullScreen();
+    view.readout = app.readout;
     view.magnify = app.magnify;
     moveLens();
     std::copy(app.lens, app.lens + 3, view.lens);

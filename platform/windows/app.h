@@ -52,10 +52,10 @@ constexpr UINT kOutputSnapped = WM_APP + 5;
 
 // Parts of the window that can be grabbed.
 // Narrow enough and the two ends of the row of buttons would meet.
-constexpr int kSmallestWidth = 440;
+constexpr int kSmallestWidth = 480;
 constexpr double kLensRadiusMm = 20; // of the magnifying glass, on the monitor
 
-enum Button { kNoButton, kPowerButton, kHelpButton, kSourceButton, kShotButton, kUnitButton, kInputButton, kSignalButton, kFolderButton, kFullButton, kTrueButton, kLensButton }; // along the output's top
+enum Button { kNoButton, kPowerButton, kHelpButton, kSourceButton, kShotButton, kUnitButton, kInputButton, kSignalButton, kFolderButton, kFullButton, kTrueButton, kLensButton, kBugButton }; // along the output's top
 
 enum Zone : int { kZoneLeft = 1, kZoneRight = 2, kZoneTop = 4, kZoneBottom = 8, kZoneMove = 16 };
 

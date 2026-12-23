@@ -139,6 +139,7 @@ int renderStill(int argc, wchar_t** argv)
     view.buttons = framed || buttons ? 1.0f : 0.0f;
     view.trueSize = sized;
     view.full = full;
+    view.readout = !corner.empty();
     view.magnify = lens[2] > 0;
     std::copy(lens, lens + 3, view.lens);
     if (!caption.empty() || !corner.empty()) {

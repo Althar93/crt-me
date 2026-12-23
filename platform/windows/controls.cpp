@@ -98,8 +98,8 @@ void updateHover()
 
 // The buttons in the output's top right corner, where tubeMain() draws them.
 // Where each button's middle is, across a window so wide. From the right, in groups set apart:
-// close, full screen, true size and help; signal, input and source; TV unit. From the left, screenshot, its folder and
-// the magnifying glass.
+// close, full screen, true size and help; signal, input and source; TV unit. From the left, screenshot, its folder,
+// the magnifying glass and the bug.
 int buttonAcross(Button button, int width, float scale)
 {
     auto left = [&](int in) { return int(std::lround(in * scale)); };
@@ -115,6 +115,7 @@ int buttonAcross(Button button, int width, float scale)
     case kUnitButton: return right(290);
     case kShotButton: return left(28);
     case kLensButton: return left(96);
+    case kBugButton: return left(130);
     default: return left(62);
     }
 }
@@ -124,7 +125,7 @@ Button buttonAt(POINT p)
     RECT r;
     GetWindowRect(app.hwnd, &r);
     const float scale = scaled(1000) / 1000.0f;
-    for (int i = kPowerButton; i <= kLensButton; ++i)
+    for (int i = kPowerButton; i <= kBugButton; ++i)
         if (std::hypot(p.x - (r.left + buttonAcross(Button(i), r.right - r.left, scale)),
                 p.y - (r.top + scaled(28))) <= scaled(15))
             return Button(i);
@@ -136,7 +137,7 @@ void nameButton(Renderer& renderer, View& view, Button button, int width, float 
 {
     constexpr const wchar_t* names[]{L"", L"Close", L"Help", L"Source: drag onto a window", L"Screenshot",
         L"TV unit", L"Input", L"Signal", L"Screenshot folder", L"Full screen", L"True size",
-        L"Magnifying glass"}; // as Button
+        L"Magnifying glass", L"Benchmark"}; // as Button
     if (button == kNoButton)
         return;
     const std::wstring name = button == kFullButton && view.full ? L"Exit full screen" : names[button];

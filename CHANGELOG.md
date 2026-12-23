@@ -4,7 +4,8 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
-- A magnifying glass button beside the screenshot folder: a lens follows the pointer and shows the CRT picture three times as large. The window can now be no narrower than 440 pixels.
+- A bug button beside the magnifying glass shows or hides the frame rate and latency. The window can now be no narrower than 480 pixels.
+- A magnifying glass button beside the screenshot folder: a lens follows the pointer and shows the CRT picture three times as large.
 - The orange move and resize outline fades in and out as the frame and buttons do.
 - Full screen, the frame and buttons now fade when the pointer is left near the edge.
 - The input button is drawn as an S-Video socket.

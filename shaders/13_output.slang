@@ -144,6 +144,24 @@ float lensSymbol(float2 p, float scale)
     return saturate((1.2 - min(rim, handle)) * scale + 0.5);
 }
 
+float stroke(float2 p, float2 from, float2 to)
+{
+    float2 along = to - from;
+    return length(p - from - along * saturate(dot(p - from, along) / dot(along, along)));
+}
+
+// A bug, for the benchmark figures: head, feelers, a back parted down the middle and six legs.
+float bugSymbol(float2 p, float scale)
+{
+    float2 q = float2(abs(p.x), p.y); // both sides alike
+    float back = saturate((4.6 - stroke(p, float2(0.0, -0.5), float2(0.0, 3.5))) * scale + 0.5);
+    back *= saturate((abs(p.x) - 0.6) * scale + 0.5);
+    float head = saturate((2.8 - length(p - float2(0.0, -6.0))) * scale + 0.5);
+    float thin = min(stroke(q, float2(1.5, -8.0), float2(4.0, -10.0)), stroke(q, float2(4.0, -1.0), float2(8.5, -3.5)));
+    thin = min(thin, min(stroke(q, float2(4.0, 1.5), float2(9.0, 1.5)), stroke(q, float2(4.0, 4.0), float2(8.5, 7.5))));
+    return max(max(back, head), saturate((0.9 - thin) * scale + 0.5));
+}
+
 // A square wave, for the signal.
 float waveSymbol(float2 p, float scale)
 {
@@ -192,9 +210,9 @@ float trueSymbol(float2 p, float scale)
 float4 cornerButtons(float2 position, float4 pixel)
 {
     float scale = ui.z;
-    for (int i = 0; i < 11; ++i)
+    for (int i = 0; i < 12; ++i)
     {
-        // Eight count in from the right; camera, folder and magnifying glass count in from the left.
+        // Eight count in from the right; camera, folder, magnifying glass and bug from the left.
         // The groups on the right stand a little apart.
         float gap = i == 7 ? 24.0 : i >= 4 ? 12.0 : 0.0;
         float across = i < 8 ? target.x - (28.0 + 34.0 * i + gap) * scale : (28.0 + 34.0 * (i - 8)) * scale;
@@ -207,13 +225,13 @@ float4 cornerButtons(float2 position, float4 pixel)
             : i == 4 ? socketSymbol(p, scale) : i == 5 ? waveSymbol(p, scale)
             : i == 6 ? sourceSymbol(p, scale) : i == 7 ? monitorSymbol(p, scale)
             : i == 8 ? cameraSymbol(p, scale) : i == 9 ? folderSymbol(p, scale)
-            : lensSymbol(p, scale);
+            : i == 10 ? lensSymbol(p, scale) : bugSymbol(p, scale);
         float3 ink = float3(1.0, 0.9, 0.0);
         float3 back = float3(0.06, 0.06, 0.06);
         if (i == 2 && tuning.w < 0.5) // true size: grey when there is none to be had,
             ink = float3(0.3, 0.3, 0.3);
-        // True size, full screen and the magnifying glass are lit while on.
-        if ((i == 2 && tuning.w > 1.5) || (i == 1 && trail.w > 0.5) || (i == 10 && lens.w > 0.5))
+        // True size, full screen, the magnifying glass and the bug are lit while on.
+        if ((i == 2 && tuning.w > 1.5) || (i == 1 && trail.w > 0.5) || (i == 10 && lens.w > 0.5) || (i == 11 && colourError.w > 0.5))
         {
             ink = float3(1.0, 1.0, 0.6);
             back = float3(0.42, 0.36, 0.0);

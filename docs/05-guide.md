@@ -29,6 +29,7 @@ Move the pointer over the picture to show them, and rest it on one to see its na
 | Top left | Screenshot (camera) | Saves the picture beside `crt-me.exe`, as PNG or JPG |
 | Top left | Screenshot folder | Opens where they are saved |
 | Top left | Magnifying glass | On or off: a lens 2 cm in radius follows the pointer and shows the picture three times as large, phosphors and lines drawn afresh. It hides over the buttons and while locked, and is lit while on |
+| Top left | Benchmark (bug) | Shows or hides the frame rate and latency; lit while on |
 | Top right | TV unit (monitor) | The next set |
 | Top right | Source (arrow into a box) | Drag it onto a window or video; a plain click drops the source |
 | Top right | Signal (square wave) | The next signal standard the set takes |
@@ -66,7 +67,7 @@ For pixel art, set the line count to match the game (usually 240), then line the
 | Play with the mouse | `Ctrl+Alt+L` or *Lock* in the tray: no frames or buttons, and every click goes to what is beneath. The same again unlocks |
 | Change the TV unit, input or signal | The buttons above (right-click steps backwards), or *TV unit*, *Signal* and *Input* in the tray menu. Switching to the aerial input, or changing signal on it or the TV unit, brings a moment of static; other changes blank the picture briefly |
 | Show a test card | *Debug > Test card* in the tray menu: SMPTE bars on NTSC, otherwise a PAL card with bars, grey steps, a circle, a grid and gratings |
-| Show FPS and latency | *Debug > Benchmark* in the tray menu; see [Benchmark](#benchmark) |
+| Show FPS and latency | The bug button, or *Debug > Benchmark* in the tray menu; see [Benchmark](#benchmark) |
 | Wear the set | Drag the window and shake it hard: each shake adds 20% wear (emulated), shown on screen; a shake at 100% brings it back to 0%. It is not saved: closing the program clears it. *Wear from shaking* in the tray repairs it |
 | Pick the source | Drag the source button (arrow into a box, top right) onto a window or video and let go; from the single window this switches to separate frames. A plain click drops the source: the window shows what is behind it again, and lets clicks through |
 | Snap to a window | Hold `Shift` while moving either frame: over a title bar or border it takes the whole window, over the inside its content |
@@ -162,7 +163,7 @@ Locked, a pointer resting on the picture is hidden after two seconds and returns
 
 ## Benchmark
 
-*Debug > Benchmark: show FPS and latency* in the tray menu puts both at the bottom right of the picture, through the tube. FPS is the frames the overlay draws a second, which falls when nothing changes. Latency is from a change on the screen being captured to its being shown, without the display's own delay; a still screen has none to measure.
+The bug button at the top left, or *Debug > Benchmark: show FPS and latency* in the tray menu, puts both at the bottom right of the picture, through the tube. FPS is the frames the overlay draws a second, which falls when nothing changes. Latency is from a change on the screen being captured to its being shown, without the display's own delay; a still screen has none to measure.
 
 For a fuller report:
 
