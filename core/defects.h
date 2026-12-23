@@ -19,13 +19,16 @@ struct Defects {
     float tilt = 0;            // raster rotation, radians
     float hum = 0;             // mains ripple rolling down the picture
     float jitterPixels = 0;    // line timing error, in signal pixels
+    float phaseError = 0;      // the colour decoder's reference off the burst, radians: a tint on NTSC
+    float delayLoss = 0;       // PAL delay line: share of the delayed colour's size lost
+    float delayPhase = 0;      // and its phase error, radians. With it, lines differ: Hanover bars
 };
 
 inline Defects defectsFor(Condition condition)
 {
     switch (condition) {
-    case Condition::Typical: return {0.5f, 0.35f, 0.015f, 0.25f, 0.005f, 0.0f, 0.0f, 0.0f};
-    case Condition::Worn: return {1.2f, 0.8f, 0.035f, 0.45f, 0.014f, 0.008f, 0.035f, 0.35f};
+    case Condition::Typical: return {0.5f, 0.35f, 0.015f, 0.25f, 0.005f, 0.0f, 0.0f, 0.0f, 0.07f, 0.05f, 0.05f};
+    case Condition::Worn: return {1.2f, 0.8f, 0.035f, 0.45f, 0.014f, 0.008f, 0.035f, 0.35f, 0.17f, 0.15f, 0.17f};
     default: return {};
     }
 }
@@ -34,7 +37,7 @@ inline Defects defectsFor(Condition condition)
 // this much of the way to a set in far worse shape than a merely worn one.
 inline Defects withWear(Defects d, float wear)
 {
-    const Defects wrecked{2.4f, 1.4f, 0.05f, 0.55f, 0.022f, 0.018f, 0.08f, 1.2f};
+    const Defects wrecked{2.4f, 1.4f, 0.05f, 0.55f, 0.022f, 0.018f, 0.08f, 1.2f, 0.35f, 0.3f, 0.35f};
     auto toward = [wear](float from, float to) { return from + wear * std::max(to - from, 0.0f); };
     d.convergenceMm = toward(d.convergenceMm, wrecked.convergenceMm);
     d.defocus = toward(d.defocus, wrecked.defocus);
@@ -44,6 +47,9 @@ inline Defects withWear(Defects d, float wear)
     d.tilt = toward(d.tilt, wrecked.tilt);
     d.hum = toward(d.hum, wrecked.hum);
     d.jitterPixels = toward(d.jitterPixels, wrecked.jitterPixels);
+    d.phaseError = toward(d.phaseError, wrecked.phaseError);
+    d.delayLoss = toward(d.delayLoss, wrecked.delayLoss);
+    d.delayPhase = toward(d.delayPhase, wrecked.delayPhase);
     return d;
 }
 

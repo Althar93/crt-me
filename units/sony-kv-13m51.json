@@ -1,0 +1,31 @@
+{
+  "name": "Sony Trinitron KV-13M51",
+  "notes": "Curved aperture grille set. The pitch is measured from photographs; size and inputs are from the sibling KV-13M53. The face's radius, beam and phosphor figures are assumed. An NTSC set.",
+  "sources": {
+    "mask.pitchMm": "measured from the CRT photographs at https://wackoid.com/game/10-pictures-that-show-why-crt-tvs-are-better-for-gaming/ (stripe spacing against scanline spacing, taking 240 lines to the picture height)",
+    "screen": "https://crtdatabase.com/crts/sony/sony-kv-13m53 (sibling, 13 inch viewable)",
+    "inputs": "https://crtdatabase.com/crts/sony/sony-kv-13m53 (sibling)",
+    "mask.type": "https://crtdatabase.com/crts/sony/sony-kv-13m53 (sibling)"
+  },
+  "screen": {
+    "widthMm": 264,
+    "heightMm": 198
+  },
+  "mask": {
+    "type": "grille",
+    "pitchMm": 0.56,
+    "stripeFill": 0.7,
+    "damperWires": 1
+  },
+  "glass": {
+    "shape": "cylindrical",
+    "radiusMm": 500
+  },
+  "signals": [
+    "ntsc"
+  ],
+  "inputs": [
+    "composite",
+    "rf"
+  ]
+}

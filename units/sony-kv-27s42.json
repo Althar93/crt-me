@@ -1,0 +1,31 @@
+{
+  "name": "Sony Trinitron KV-27S42",
+  "notes": "Curved aperture grille set. Pitch, size and inputs are sourced. The face's radius, beam and phosphor figures are assumed. An NTSC set.",
+  "sources": {
+    "mask": "https://crtdatabase.com/crts/sony/sony-kv-27s42",
+    "screen": "https://crtdatabase.com/crts/sony/sony-kv-27s42 (27 inch viewable)",
+    "inputs": "https://crtdatabase.com/crts/sony/sony-kv-27s42"
+  },
+  "screen": {
+    "widthMm": 549,
+    "heightMm": 411
+  },
+  "mask": {
+    "type": "grille",
+    "pitchMm": 0.75,
+    "stripeFill": 0.7,
+    "damperWires": 2
+  },
+  "glass": {
+    "shape": "cylindrical",
+    "radiusMm": 1000
+  },
+  "signals": [
+    "ntsc"
+  ],
+  "inputs": [
+    "svideo",
+    "composite",
+    "rf"
+  ]
+}

@@ -2,8 +2,12 @@
 
 CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork.
 
-## Unreleased
+## 0.6.0 (23 December 2026)
 
+- Five more TV units, all NTSC: Sony KV-13M51, KV-14AF1, KV-20FS100 and KV-27S42, and Sanyo DS13320. Some of their figures are assumed; each file says which.
+- A typical or worn set now decodes colour slightly off phase: a tint on NTSC, and on PAL, with an imperfect delay line, faint Hanover bars. Both happen in the decoder; the sizes are assumed. S-Video, composite and aerial only.
+- On S-Video, composite and aerial input, equal source pixels now last equal times in the signal, which removes some false colour that came from uneven widths.
+- On composite and aerial input, colour is now trapped out of brightness by a notch filter, as a set does it, in place of subtracting the decoded colour. Its sharpness is assumed.
 - Colour bleed now comes from a model of a set's colour filters in the decoder, in place of a separate blur and shift. The filter figures are assumed.
 - Static is now worked out from tuner noise through the IF filter and detector, with a finer grain that no longer depends on the source. It appears on the aerial input and when changing TV unit; changing to another input or signal blanks the picture instead.
 - *Debug > Test card* in the tray menu puts a card through the set in place of the source: SMPTE bars on NTSC, otherwise a PAL card of CRT-me's own.

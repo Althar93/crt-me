@@ -18,7 +18,7 @@ Chosen as the first model. These are **assumed starting values** for a generic 1
 | White point | 9300 K, with D65 as an option |
 | Signal | PAL progressive: 288 lines, 50 fields/s (240 lines selectable); NTSC and interlace later |
 | PAL | subcarrier 4.43361875 MHz, 52 us active line, delay-line decoder, chroma 1.3 MHz, luma 5 MHz |
-| Colour separation | notch around the subcarrier (no comb filter) |
+| Colour separation | second-order notch at the subcarrier, Q 1.5 (assumed; no comb filter) |
 | Aerial input (approximation) | noise 0.02, ghost 7% at 0.5 us, sound beat 0.012, luma 4.2 MHz |
 | Overscan | 5% per edge, off by default so the whole source stays visible |
 

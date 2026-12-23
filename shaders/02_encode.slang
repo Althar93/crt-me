@@ -24,6 +24,21 @@ float vSwitch(int line)
     return standard.y > 0.5 && (line & 1) != 0 ? -1.0 : 1.0;
 }
 
+// The source's colour averaged over one signal sample, which lasts `width` source pixels.
+// Taking the nearest pixel instead would give equal pixels unequal durations.
+float3 sampleSource(int sampleIndex, int line, float width)
+{
+    float start = sampleIndex * width, end = start + width;
+    float3 sum = 0;
+    [loop] for (int column = int(floor(start)); column < int(ceil(end)); ++column)
+    {
+        float share = (min(end, column + 1.0) - max(start, float(column))) / width;
+        if (column >= 0 && column < int(sizes.z)) // outside the picture is black
+            sum += share * source.Load(int3(column, line, 0)).rgb;
+    }
+    return sum;
+}
+
 // Target: samples per line x signal lines. Output: luma in r, modulated chroma in g.
 [shader("fragment")]
 float4 encodeMain(float4 position : SV_Position) : SV_Target
@@ -37,8 +52,7 @@ float4 encodeMain(float4 position : SV_Position) : SV_Target
     float3 sum = 0, total = 0;
     [loop] for (int n = -reach; n <= reach; ++n)
     {
-        int column = int(floor((x + n + 0.5) * toPixel));
-        float3 rgb = column >= 0 && column < int(sizes.z) ? source.Load(int3(column, line, 0)).rgb : float3(0.0);
+        float3 rgb = sampleSource(x + n, line, toPixel);
         float y = dot(rgb, float3(0.299, 0.587, 0.114));
         float2 uv = float2(0.492 * (rgb.b - y), 0.877 * (rgb.r - y));
         // PAL carries U and V as they are; NTSC turns them into I and Q.

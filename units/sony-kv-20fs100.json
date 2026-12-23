@@ -1,0 +1,29 @@
+{
+  "name": "Sony FD Trinitron KV-20FS100",
+  "notes": "Flat aperture grille set. Size, mask and inputs are sourced; its component input is not simulated. The pitch could not be found or measured and is assumed, as are the beam and phosphor figures. An NTSC set.",
+  "sources": {
+    "screen": "https://crtdatabase.com/crts/sony/sony-kv-20fs100 (20 inch viewable)",
+    "mask.type": "https://crtdatabase.com/crts/sony/sony-kv-20fs100",
+    "inputs": "https://crtdatabase.com/crts/sony/sony-kv-20fs100"
+  },
+  "screen": {
+    "widthMm": 406,
+    "heightMm": 305
+  },
+  "mask": {
+    "type": "grille",
+    "pitchMm": 0.6,
+    "stripeFill": 0.7,
+    "damperWires": 2
+  },
+  "glass": {
+    "shape": "flat"
+  },
+  "signals": [
+    "ntsc"
+  ],
+  "inputs": [
+    "composite",
+    "rf"
+  ]
+}

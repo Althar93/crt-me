@@ -70,6 +70,7 @@ struct FrameParams {
     float wear[4];
     float label[4];
     float tuning[4];
+    float colourError[4];
     float chromaTaps[crt::ChromaTaps::kMost];
 };
 
@@ -333,7 +334,8 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {view.label[0], view.label[1], view.label[2], view.label[3]},
         // The IF passes the video band and the 0.75 MHz left of the other sideband; each of
         // the two parts of the noise is low-passed at half of that.
-        {view.snow, view.muted, float(0.5 * (signal.rfLumaHz + 0.75e6) / signal.sampleHz())}};
+        {view.snow, view.muted, float(0.5 * (signal.rfLumaHz + 0.75e6) / signal.sampleHz())},
+        {faults.phaseError, 1.0f - faults.delayLoss, faults.delayPhase, 0.0f}};
     if (settings.bleed) {
         const crt::ChromaTaps taps = crt::chromaTaps(crt::kColourCircuits[settings.bleed - 1], signal.sampleHz());
         p.colourFilter[0] = float(taps.first);

@@ -32,6 +32,7 @@ cbuffer Params : register(b0)
     float4 wear;     // doming (in domeMain: its share of this frame), burn-in (likewise), tail level and decay
     float4 label;    // the hovered button's name: left, top, width, height (output pixels); width 0 for none
     float4 tuning;   // static, muted, IF cut-off (cycles per sample), unused
+    float4 colourError; // decoder phase error (radians), delayed line's size, its phase error (radians), unused
     float4 chromaTaps[16]; // the weights of colourFilter, four to a row
 };
 

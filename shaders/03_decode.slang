@@ -68,10 +68,15 @@ float tunerStatic(int x, int line)
     return clamp((blanking - envelope) / (blanking - white), 0.0, 1.1);
 }
 
-// The colour signal at one sample, multiplied by the two phases of the subcarrier.
+// What the PAL delay line adds to the decoder's own phase error, while its line is being read.
+static float delayShift = 0.0;
+
+// The colour signal at one sample, multiplied by the two phases of the subcarrier. A set's
+// reference is never quite on the burst: that turns every colour by the same angle, which on PAL
+// is the opposite way on alternate lines.
 float2 demodulated(int x, int line)
 {
-    float angle = subcarrier(x, line);
+    float angle = subcarrier(x, line) + colourError.x + delayShift;
     return 2.0 * received(x, line).g * float2(sin(angle), vSwitch(line) * cos(angle));
 }
 
@@ -113,16 +118,32 @@ float4 decodeMain(float4 position : SV_Position) : SV_Target
     float y = received(x, line).r;
     if (int(carrier.z) != 1)
     {
-        // One wire: luma is what remains after taking out everything near the subcarrier.
-        // Fine detail there turns into false colour, and colour edges leave crawling dots.
-        float angle = subcarrier(x, line);
-        y -= here.x * sin(angle) + vSwitch(line) * here.y * cos(angle);
+        // One wire: the set traps the subcarrier out of brightness with a notch filter
+        // (second order, Q 1.5), run here over the samples leading up to this one.
+        float w = 6.2831853 * carrier.x;
+        float alpha = sin(w) / 3.0, c = 2.0 * cos(w);
+        float in1 = 0, in2 = 0, out1 = 0, out2 = 0;
+        [loop] for (int n = x - 24; n <= x; ++n)
+        {
+            float v = received(n, line).r;
+            float result = (v - c * in1 + in2 + c * out1 - (1.0 - alpha) * out2) / (1.0 + alpha);
+            in2 = in1;
+            in1 = v;
+            out2 = out1;
+            out1 = result;
+        }
+        y = out1;
     }
 
     float2 uv = filtered ? setColour(x, line) : here;
-    // A PAL set's delay line averages chroma with the previous line.
+    // A PAL set's delay line averages chroma with the previous line, which undoes the turning
+    // and leaves a little less colour. An imperfect line leaves lines unalike: Hanover bars.
     if (pal && line > 0)
-        uv = 0.5 * (uv + (filtered ? setColour(x, line - 1) : idealColour(x, line - 1)));
+    {
+        delayShift = colourError.z;
+        float2 before = filtered ? setColour(x, line - 1) : idealColour(x, line - 1);
+        uv = (uv + colourError.y * before) / (1.0 + colourError.y);
+    }
     float r = y + uv.y / 0.877;
     float b = y + uv.x / 0.492;
     float g = (y - 0.299 * r - 0.114 * b) / 0.587;
