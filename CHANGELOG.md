@@ -4,6 +4,7 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- A screenshot taken while the magnifying glass is on the picture, as with `Ctrl+Alt+P`, now includes it.
 - OBS's *Game Capture* can now pick the single overlay window, not only a separate output.
 - Now under the GNU General Public License, version 3 only. Versions 0.1.0 to 0.6.0 stay under the MIT licence.
 - `Ctrl+Alt+P` saves a screenshot from any program. The key is `screenshotHotkey` in the settings file.

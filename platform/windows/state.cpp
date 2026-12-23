@@ -124,6 +124,7 @@ bool saveScreenshot(const std::wstring& folder, std::wstring& path)
     GetClientRect(app.hwnd, &client);
     View view = currentView();
     view.seconds = 0; // leaves the supply and trails where they are
+    std::copy(app.lens, app.lens + 3, view.lens); // the magnifying glass, if it is out on the picture
     double gpuMs = 0;
     Image image{UINT(client.right), UINT(client.bottom), {}};
     if (app.renderer.sourceWidth() <= 0 || !image.width || !image.height)
