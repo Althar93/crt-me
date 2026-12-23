@@ -4,6 +4,13 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- A much sharper TV unit, the Sony PVM-14M4U broadcast monitor, which switches to RGB.
+- A *1:1* button beside full screen turns *True size* on and off, and is lit a brighter yellow while on and grey when there is no true size.
+- Right-clicking the TV unit, input or signal button steps back through the choices.
+- The tray menu is tidied: *TV unit*, *Signal* and *Input* have their own menus, *Effects* is split into *Simulated* and *Emulated* and takes in the old *TV set and room* options, and *Screenshots* and *Debug* sit above *Exit*. *Show overlay* and *TV power* are gone, and *About CRT-me* is now *About*. A new *Documentation* item opens the project page in your browser.
+- *Phosphor grain* (emulated) has finer blotches within each dash. It now comes in *Off*, *Low*, *Medium* and *High*, and *Medium* is the default, also where it was off before.
+- Slot masks can have rounded ends (`slotRound`), and all the supplied ones now do. Magnified, the edges of every mask are sharper.
+- Two more TV units, Philips 17PT1565 and 21PT4457, with mask shapes taken from close-up photographs.
 - Pointing at the TV unit, input or signal button letters the choice in use on the picture, as pressing it does.
 - *Frame and snapping*, then *True size* draws the output as large on your monitor as the set's picture was in life, going by the size the monitor reports. A set bigger than the screen is shrunk to fit, and the menu says by how much. Sizing the window by hand turns it off. Full screen keeps the true size, centred, with black around it.
 

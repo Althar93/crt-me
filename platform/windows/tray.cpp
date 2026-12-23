@@ -50,81 +50,8 @@ void showTrayMenu()
     const bool rgb = s.connection == crt::Connection::Rgb;
 
     item(kMenuEdit, L"Move / resize\tCtrl+Alt+C", app.editMode);
-    item(kMenuVisible, L"Show overlay", IsWindowVisible(app.hwnd) != FALSE);
     item(kMenuCrt, L"CRT effect", s.enabled);
-    item(kMenuPower, L"TV power", app.powered);
     line();
-    group(L"Frame and snapping", [&] {
-        item(kMenuAspect, L"Lock picture shape", app.lockAspect);
-        item(kMenuTrueSize, trueSizeLabel().c_str(), app.trueSize, app.unit.tube.fit != crt::Fit::Match);
-        item(kMenuFrames, L"Separate source (green) and output (yellow)", app.separateFrames);
-        item(kMenuMatchPixels, L"Match enlarged pixels when snapping", app.matchPixels);
-        if (app.detectedScale) {
-            const std::wstring found = L"Detected: " + std::to_wstring(s.signalWidth) + L" x "
-                + std::to_wstring(s.signalHeight) + L" (" + std::to_wstring(app.detectedScale) + L"x)";
-            item(0, found.c_str(), false, false);
-        }
-    });
-    group(L"Signal and input", [&] {
-        item(kMenuPal, L"PAL (50 Hz)", s.standard == crt::Standard::Pal, (app.unit.signals & 1) != 0);
-        item(kMenuNtsc, L"NTSC (60 Hz)", ntsc, (app.unit.signals & 2) != 0);
-        item(kMenuC64, L"Commodore 64, PAL (50.12 Hz)", s.standard == crt::Standard::C64Pal, (app.unit.signals & 4) != 0);
-        item(kMenuNative, L"Native: the source's resolution (not a broadcast signal)",
-            s.standard == crt::Standard::Native, (app.unit.signals & 8) != 0);
-        line();
-        item(kMenuRgb, L"Input: RGB", rgb, (app.unit.inputs & 1) != 0);
-        item(kMenuSVideo, L"Input: S-Video", s.connection == crt::Connection::SVideo, (app.unit.inputs & 2) != 0);
-        item(kMenuComposite, L"Input: composite", s.connection == crt::Connection::Composite, (app.unit.inputs & 4) != 0);
-        item(kMenuRf, L"Input: aerial / RF", s.connection == crt::Connection::Rf, (app.unit.inputs & 8) != 0);
-        line();
-        item(kMenuLines240, L"240 lines", s.signalHeight == 240);
-        item(kMenuLines288, L"288 lines (PAL)", s.signalHeight == 288, !ntsc);
-        line();
-        item(kMenuSignal256, L"256 pixels across", s.signalWidth == 256);
-        item(kMenuSignal320, L"320 pixels across", s.signalWidth == 320);
-        item(kMenuSignal410, L"410 pixels across (C64 PAL with border)", s.signalWidth == 410);
-        item(kMenuSignal640, L"640 pixels across", s.signalWidth == 640);
-    });
-    group(L"Effects", [&] {
-        // RGB has no separate colour signal to bleed.
-        group(rgb ? L"Colour bleed (not on RGB)" : L"Colour bleed", [&] {
-            item(kMenuBleedOff, L"Off", s.bleed == 0);
-            item(kMenuBleedTypical, L"Typical", s.bleed == 1);
-            item(kMenuBleedHeavy, L"Heavy", s.bleed == 2);
-        }, !rgb);
-        item(kMenuTrails, L"Phosphor trails (emulated)", s.trails);
-        group(L"Phosphor and tube", [&] {
-            item(kMenuSaturation, L"Phosphor saturation", s.saturation);
-            item(kMenuScatter, L"Electron scatter", s.scatter);
-            item(kMenuDoming, L"Mask doming", s.doming);
-            item(kMenuTail, L"Long faint tail", s.faintTail);
-            line();
-            item(kMenuGrain, L"Phosphor grain (emulated)", s.grain);
-            item(kMenuBurnIn, L"Burn-in (emulated, sped up)", s.burnIn);
-        });
-        item(kMenuRollingScan, L"Rolling scan (emulated)", s.rollingScan);
-        item(kMenuBoost, L"Brightness boost (emulated)", s.brightnessBoost);
-        item(kMenuExactMask, L"Pixel-exact mask (emulated)", s.exactMask);
-        item(kMenuSoftEdge, L"Shadow around the set (emulated)", s.softEdge);
-    });
-    group(L"TV set and room", [&] {
-        item(kMenuIdeal, L"Set: faultless", s.condition == crt::Condition::Ideal);
-        item(kMenuTypical, L"Set: typical", s.condition == crt::Condition::Typical);
-        item(kMenuWorn, L"Set: worn", s.condition == crt::Condition::Worn);
-        item(kMenuDegauss, L"Degauss", false);
-        item(kMenuWarmUp, L"Realistic warm-up", app.realWarmUp);
-        item(kMenuShutDown, L"Realistic shut-down", app.realShutDown);
-        line();
-        item(kMenuCurved, L"Curved faceplate", s.curved);
-        item(kMenuHalation, L"Halation", s.halation);
-        item(kMenuOverscan, L"Overscan (5%)", s.overscan);
-        item(kMenuWhite9300, L"White 9300 K", s.white9300K);
-        item(kMenuWhiteD65, L"White D65", !s.white9300K);
-        line();
-        item(kMenuRoomDark, L"Dark room", s.room == 0);
-        item(kMenuRoomDim, L"Dim room", s.room == 1);
-        item(kMenuRoomLit, L"Lit room", s.room == 2);
-    });
     // Read afresh each time, so that files added or removed show without a restart.
     app.unitList.clear();
     group(L"TV unit", [&] {
@@ -145,6 +72,96 @@ void showTrayMenu()
         line();
         item(kMenuUnitFolder, L"Open units folder", false);
     });
+    group(L"Signal", [&] {
+        item(kMenuPal, L"PAL (50 Hz)", s.standard == crt::Standard::Pal, (app.unit.signals & 1) != 0);
+        item(kMenuNtsc, L"NTSC (60 Hz)", ntsc, (app.unit.signals & 2) != 0);
+        item(kMenuC64, L"Commodore 64, PAL (50.12 Hz)", s.standard == crt::Standard::C64Pal, (app.unit.signals & 4) != 0);
+        item(kMenuNative, L"Native: the source's resolution (not a broadcast signal)",
+            s.standard == crt::Standard::Native, (app.unit.signals & 8) != 0);
+        line();
+        item(kMenuLines240, L"240 lines", s.signalHeight == 240);
+        item(kMenuLines288, L"288 lines (PAL)", s.signalHeight == 288, !ntsc);
+        line();
+        item(kMenuSignal256, L"256 pixels across", s.signalWidth == 256);
+        item(kMenuSignal320, L"320 pixels across", s.signalWidth == 320);
+        item(kMenuSignal410, L"410 pixels across (C64 PAL with border)", s.signalWidth == 410);
+        item(kMenuSignal640, L"640 pixels across", s.signalWidth == 640);
+    });
+    group(L"Input", [&] {
+        item(kMenuRgb, L"RGB", rgb, (app.unit.inputs & 1) != 0);
+        item(kMenuSVideo, L"S-Video", s.connection == crt::Connection::SVideo, (app.unit.inputs & 2) != 0);
+        item(kMenuComposite, L"Composite", s.connection == crt::Connection::Composite, (app.unit.inputs & 4) != 0);
+        item(kMenuRf, L"Aerial / RF", s.connection == crt::Connection::Rf, (app.unit.inputs & 8) != 0);
+    });
+    line();
+    group(L"Effects", [&] {
+        item(0, L"Simulated", false, false); // a heading
+        // RGB has no separate colour signal to bleed.
+        group(rgb ? L"Colour bleed (not on RGB)" : L"Colour bleed", [&] {
+            item(kMenuBleedOff, L"Off", s.bleed == 0);
+            item(kMenuBleedTypical, L"Typical", s.bleed == 1);
+            item(kMenuBleedHeavy, L"Heavy", s.bleed == 2);
+        }, !rgb);
+        group(L"Phosphor and tube", [&] {
+            item(kMenuSaturation, L"Phosphor saturation", s.saturation);
+            item(kMenuScatter, L"Electron scatter", s.scatter);
+            item(kMenuDoming, L"Mask doming", s.doming);
+            item(kMenuTail, L"Long faint tail", s.faintTail);
+        });
+        group(L"Set condition", [&] {
+            item(kMenuIdeal, L"Faultless", s.condition == crt::Condition::Ideal);
+            item(kMenuTypical, L"Typical", s.condition == crt::Condition::Typical);
+            item(kMenuWorn, L"Worn", s.condition == crt::Condition::Worn);
+        });
+        group(L"White point", [&] {
+            item(kMenuWhite9300, L"9300 K", s.white9300K);
+            item(kMenuWhiteD65, L"D65", !s.white9300K);
+        });
+        group(L"Room", [&] {
+            item(kMenuRoomDark, L"Dark", s.room == 0);
+            item(kMenuRoomDim, L"Dim", s.room == 1);
+            item(kMenuRoomLit, L"Lit", s.room == 2);
+        });
+        item(kMenuCurved, L"Curved faceplate", s.curved);
+        item(kMenuHalation, L"Halation", s.halation);
+        item(kMenuOverscan, L"Overscan (5%)", s.overscan);
+        item(kMenuWarmUp, L"Realistic warm-up", app.realWarmUp);
+        item(kMenuShutDown, L"Realistic shut-down", app.realShutDown);
+        item(kMenuDegauss, L"Degauss", false);
+        line();
+        item(0, L"Emulated", false, false);
+        item(kMenuTrails, L"Phosphor trails (emulated)", s.trails);
+        group(L"Phosphor grain (emulated)", [&] {
+            item(kMenuGrainOff, L"Off", s.grain == 0);
+            item(kMenuGrainLow, L"Low", s.grain == 1);
+            item(kMenuGrainMedium, L"Medium", s.grain == 2);
+            item(kMenuGrainHigh, L"High", s.grain == 3);
+        });
+        item(kMenuBurnIn, L"Burn-in (emulated, sped up)", s.burnIn);
+        item(kMenuRollingScan, L"Rolling scan (emulated)", s.rollingScan);
+        item(kMenuBoost, L"Brightness boost (emulated)", s.brightnessBoost);
+        item(kMenuExactMask, L"Pixel-exact mask (emulated)", s.exactMask);
+        item(kMenuSoftEdge, L"Shadow around the set (emulated)", s.softEdge);
+    });
+    group(L"Frame and snapping", [&] {
+        item(kMenuAspect, L"Lock picture shape", app.lockAspect);
+        item(kMenuTrueSize, trueSizeLabel().c_str(), app.trueSize, app.unit.tube.fit != crt::Fit::Match);
+        item(kMenuFrames, L"Separate source (green) and output (yellow)", app.separateFrames);
+        item(kMenuMatchPixels, L"Match enlarged pixels when snapping", app.matchPixels);
+        if (app.detectedScale) {
+            const std::wstring found = L"Detected: " + std::to_wstring(s.signalWidth) + L" x "
+                + std::to_wstring(s.signalHeight) + L" (" + std::to_wstring(app.detectedScale) + L"x)";
+            item(0, found.c_str(), false, false);
+        }
+    });
+    line();
+    item(kMenuLock, (L"Lock: leave the mouse alone\t" + app.lockHotkey).c_str(), app.locked);
+    if (app.settings.wearPercent)
+        item(kMenuRepair, (L"Wear from shaking (emulated): " + std::to_wstring(app.settings.wearPercent) + L"% (repair)").c_str(), false);
+    item(kMenuReset, L"Reset settings to default...", false);
+    item(kMenuDocs, L"Documentation", false);
+    item(kMenuAbout, L"About", app.aboutSince != 0);
+    line();
     group(L"Screenshots", [&] {
         item(kMenuShot, L"Save screenshot", false);
         item(kMenuShotFolder, L"Open screenshots folder", false);
@@ -152,16 +169,11 @@ void showTrayMenu()
         item(kMenuShotPng, L"Save as PNG", !app.shotJpeg);
         item(kMenuShotJpg, L"Save as JPG", app.shotJpeg);
     });
-    line();
-    item(kMenuLock, (L"Lock: leave the mouse alone\t" + app.lockHotkey).c_str(), app.locked);
-    if (app.settings.wearPercent)
-        item(kMenuRepair, (L"Wear from shaking: " + std::to_wstring(app.settings.wearPercent) + L"% (repair)").c_str(), false);
-    item(kMenuReset, L"Reset settings to default...", false);
     group(L"Debug", [&] {
         item(kMenuReadout, L"Benchmark: show FPS and latency", app.readout);
         item(kMenuTestCard, L"Test card", app.testCard);
     });
-    item(kMenuAbout, L"About CRT-me " CRTME_VERSION, app.aboutSince != 0);
+    line();
     item(kMenuExit, L"Exit", false);
 
     POINT cursor;
@@ -204,12 +216,6 @@ void menuCommand(UINT id)
     case kMenuEdit: setEditMode(!app.editMode); break;
     case kMenuLock: setLocked(!app.locked); break;
     case kMenuRepair: app.settings.wearPercent = 0; showCaption(L"Repaired"); break;
-    case kMenuVisible:
-        ShowWindow(app.hwnd, IsWindowVisible(app.hwnd) ? SW_HIDE : SW_SHOWNA);
-        app.introUntil = GetTickCount64() + kIntroMs;
-        app.source.show(app.separateFrames && IsWindowVisible(app.hwnd));
-        redraw();
-        break;
     case kMenuAspect: app.lockAspect = !app.lockAspect; shapeToSet(); break;
     case kMenuExit: beginExit(); break;
     case kMenuTrueSize:
@@ -234,10 +240,16 @@ void menuCommand(UINT id)
     case kMenuScatter: app.settings.scatter = !app.settings.scatter; break;
     case kMenuDoming: app.settings.doming = !app.settings.doming; break;
     case kMenuTail: app.settings.faintTail = !app.settings.faintTail; break;
-    case kMenuGrain: app.settings.grain = !app.settings.grain; break;
+    case kMenuGrainOff: app.settings.grain = 0; break;
+    case kMenuGrainLow: app.settings.grain = 1; break;
+    case kMenuGrainMedium: app.settings.grain = 2; break;
+    case kMenuGrainHigh: app.settings.grain = 3; break;
     case kMenuBurnIn: app.settings.burnIn = !app.settings.burnIn; break;
     case kMenuReadout: setReadout(!app.readout); break;
     case kMenuTestCard: app.testCard = !app.testCard; break;
+    case kMenuDocs:
+        ShellExecuteW(nullptr, L"open", L"https://github.com/Althar93/crt-me", nullptr, nullptr, SW_SHOWNORMAL);
+        break;
     case kMenuAbout: showAbout(!app.aboutSince); break;
     case kMenuReset:
         // Asked first: there is no undoing it.
@@ -277,9 +289,6 @@ void menuCommand(UINT id)
     case kMenuDegauss: app.degaussedAt = seconds(); break;
     case kMenuWarmUp: app.realWarmUp = !app.realWarmUp; break;
     case kMenuShutDown: app.realShutDown = !app.realShutDown; break;
-    case kMenuPower:
-        switchPower(!app.powered);
-        break;
     }
     if (app.separateFrames)
         app.source.setSignal(app.settings.signalWidth, app.settings.signalHeight);

@@ -16,11 +16,14 @@ int renderStill(int argc, wchar_t** argv)
     Unit unit; // the built-in set unless --unit names a file
     bool snow = false;
     std::wstring corner;
-    int hovered = 0;
+    int hovered = 0, sized = 1;
+    bool buttons = false; // the corner buttons without the yellow frame
     for (int i = 6; i < argc; ++i) {
         const std::wstring option = argv[i];
         if (option == L"--boost") settings.brightnessBoost = true;
         else if (option == L"--no-boost") settings.brightnessBoost = false;
+        else if (option == L"--exposure" && i + 1 < argc)
+            settings.exposure = float(_wtof(argv[++i]));
         else if (option == L"--exact-mask") settings.exactMask = true;
         else if (option == L"--about") about = true;
         else if (option == L"--test-card") testCard = true;
@@ -29,9 +32,13 @@ int renderStill(int argc, wchar_t** argv)
         else if (option == L"--no-scatter") settings.scatter = false;
         else if (option == L"--no-doming") settings.doming = false;
         else if (option == L"--no-tail") settings.faintTail = false;
-        else if (option == L"--grain") settings.grain = true;
+        else if (option == L"--grain" && i + 1 < argc)
+            settings.grain = std::clamp(_wtoi(argv[++i]), 0, 3);
         else if (option == L"--burn-in") settings.burnIn = true;
         else if (option == L"--frame") framed = true;
+        else if (option == L"--buttons") buttons = true;
+        else if (option == L"--true-size" && i + 1 < argc)
+            sized = std::clamp(_wtoi(argv[++i]), 0, 2); // with --frame, the state of its button
         else if (option == L"--hover" && i + 1 < argc)
             hovered = _wtoi(argv[++i]); // with --frame, the button to name: 1 is close
         else if (option == L"--readout")
@@ -123,7 +130,8 @@ int renderStill(int argc, wchar_t** argv)
     view.field = field;
     view.power = power;
     view.separateFrames = framed;
-    view.buttons = framed ? 1.0f : 0.0f;
+    view.buttons = framed || buttons ? 1.0f : 0.0f;
+    view.trueSize = sized;
     if (!caption.empty() || !corner.empty()) {
         const int wide = settings.signalWidth <= 410 ? std::max(settings.signalWidth, 256) : 320;
         renderer.setCaption(drawCaption(wide, settings.signalHeight, caption, corner), UINT(wide), UINT(settings.signalHeight));
@@ -144,7 +152,7 @@ int renderStill(int argc, wchar_t** argv)
         view.seconds = 1.0 / crt::signalFor(settings.standard).fieldsPerSecond;
     }
     Image output{UINT(width), UINT(height), {}};
-    if (view.buttons > 0 && hovered > 0 && hovered <= kFullButton)
+    if (view.buttons > 0 && hovered > 0 && hovered <= kTrueButton)
         nameButton(renderer, view, Button(hovered), int(output.width), view.uiScale);
     const Signalled as = signalled(view, unit.tube, settings);
     output.bgra = renderer.drawImage(output.width, output.height, view, as.tube, as.settings, gpuMs,

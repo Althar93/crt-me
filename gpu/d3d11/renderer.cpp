@@ -40,6 +40,9 @@ crt::HdrImage loadRoom()
 }
 
 // Layout must match the cbuffer in shaders/params.slang.
+// How far the coating's mottle swings the light: off, low, medium, high.
+constexpr float kGrain[] = {0.0f, 0.015f, 0.03f, 0.06f};
+
 struct FrameParams {
     float crop[4];
     float sizes[4];
@@ -71,6 +74,7 @@ struct FrameParams {
     float label[4];
     float tuning[4];
     float colourError[4];
+    float slotEnds[4]; // rounding, triad pitch over slot pitch
     float chromaTaps[crt::ChromaTaps::kMost];
 };
 
@@ -290,7 +294,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         // Boost (emulated): drive enough for white to come out as bright as the source's, which
         // the mask then gives way to (see 10_screen). The gain was measured.
         // Masks that pass more or less light than the one measured need less or more drive.
-        {settings.brightnessBoost ? 6.5f * (crt::maskOpen(crt::Tube{}) / crt::maskOpen(tube)) : 1.0f, settings.brightnessBoost ? 1.0f : 0.0f,
+        {settings.exposure * (settings.brightnessBoost ? 6.5f * (crt::maskOpen(crt::Tube{}) / crt::maskOpen(tube)) : 1.0f), settings.brightnessBoost ? 1.0f : 0.0f,
             // Rolling scan (emulated): depth, and one sweep every two seconds. Kept far below the
             // 3 flashes a second that can trouble people with photosensitive epilepsy.
             settings.rollingScan ? 0.35f : 0.0f, float(std::fmod(view.time * 0.5, 1.0))},
@@ -326,7 +330,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {view.shadow && settings.softEdge ? shadowWidthMm(tube) : 0.0f, view.buttons, view.kept[0], view.kept[1]},
         // Strengths are assumed: none of these has a measured figure for a particular set.
         {settings.saturation ? 0.06f : 0.0f, settings.saturation ? 0.12f : 0.0f,
-            settings.scatter ? 0.02f : 0.0f, settings.grain ? 0.07f : 0.0f},
+            settings.scatter ? 0.02f : 0.0f, kGrain[std::clamp(settings.grain, 0, 3)]},
         // Doming: how far the colour strays. Burn-in: light lost after long use. The tail: the
         // level it starts from, and what is left of it after this frame.
         {settings.doming ? 0.3f : 0.0f, settings.burnIn ? 0.3f : 0.0f,
@@ -334,8 +338,10 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {view.label[0], view.label[1], view.label[2], view.label[3]},
         // The IF passes the video band and the 0.75 MHz left of the other sideband; each of
         // the two parts of the noise is low-passed at half of that.
-        {view.snow, view.muted, float(0.5 * (signal.rfLumaHz + 0.75e6) / signal.sampleHz())},
-        {faults.phaseError, 1.0f - faults.delayLoss, faults.delayPhase, 0.0f}};
+        {view.snow, view.muted, float(0.5 * (signal.rfLumaHz + 0.75e6) / signal.sampleHz()),
+            float(view.trueSize)},
+        {faults.phaseError, 1.0f - faults.delayLoss, faults.delayPhase, 0.0f},
+        {tube.slotRound, tube.triadPitchMm / tube.slotPitchMm, 0.0f, 0.0f}};
     if (settings.bleed) {
         const crt::ChromaTaps taps = crt::chromaTaps(crt::kColourCircuits[settings.bleed - 1], signal.sampleHz());
         p.colourFilter[0] = float(taps.first);

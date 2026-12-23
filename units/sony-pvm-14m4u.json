@@ -1,0 +1,35 @@
+{
+  "name": "Sony PVM-14M4U monitor",
+  "notes": "A broadcast monitor, much sharper than a home set. Pitch, mask, size and inputs are sourced; component input is not modelled. The curve of the face, the beam, the glass, the phosphors and the damper wire are assumed. Picking it switches to RGB.",
+  "sources": {
+    "mask": "https://crtdatabase.com/crts/sony/sony-pvm-14m4u (aperture grille, 0.25 mm; 800 TV lines)",
+    "screen": "https://crtdatabase.com/crts/sony/sony-pvm-14m4u (13 inch viewable)",
+    "inputs": "https://crtdatabase.com/crts/sony/sony-pvm-14m4u"
+  },
+  "screen": {
+    "widthMm": 264,
+    "heightMm": 198
+  },
+  "mask": {
+    "type": "grille",
+    "pitchMm": 0.25,
+    "stripeFill": 0.7,
+    "damperWires": 1
+  },
+  "beam": {
+    "spotDark": 0.13,
+    "spotBright": 0.2,
+    "horizontalSpot": 0.2,
+    "videoAmp": 0.12
+  },
+  "glass": {
+    "shape": "cylindrical",
+    "radiusMm": 1000
+  },
+  "inputs": [
+    "rgb",
+    "svideo",
+    "composite"
+  ],
+  "input": "rgb"
+}

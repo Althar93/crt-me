@@ -65,7 +65,7 @@ float4 screenPixel(float4 position)
     return float4(source.SampleLevel(linearClamp, at / sizes.xy, 0).rgb, 1);
 }
 
-// The buttons along the top, coming and going with the mouse: from the right, close, full screen and help;
+// The buttons along the top, coming and going with the mouse: from the right, close, full screen, true size and help;
 // the next input, the next signal and source, which is dragged onto what is to be shown; and the
 // next TV unit. From the left, screenshot and the folder they are saved in. Each is on a dark
 // disc, p being in units from its centre.
@@ -173,24 +173,47 @@ float fullSymbol(float2 p, float scale)
     return max(plugBox(q, corner, float2(1.0, 1.0), scale), max(level, upright));
 }
 
+// True size: the full screen brackets set wider, with 1:1 between them.
+float trueSymbol(float2 p, float scale)
+{
+    float2 q = abs(p);
+    float brackets = max(plugBox(q, float2(7.5, 9.0), float2(2.0, 0.8), scale),
+                         plugBox(q, float2(8.7, 7.3), float2(0.8, 2.5), scale));
+    float ones = plugBox(float2(q.x, p.y), float2(4.0, 0.0), float2(0.8, 4.0), scale);
+    float flags = max(plugBox(p, float2(-5.0, -3.2), float2(0.8, 0.8), scale),
+                      plugBox(p, float2(3.0, -3.2), float2(0.8, 0.8), scale));
+    float colon = plugBox(float2(p.x, q.y), float2(0.0, 2.0), float2(0.9, 0.9), scale);
+    return max(max(brackets, colon), max(ones, flags));
+}
+
 float4 cornerButtons(float2 position, float4 pixel)
 {
     float scale = ui.z;
-    for (int i = 0; i < 9; ++i)
+    for (int i = 0; i < 10; ++i)
     {
-        // Six count in from the right; the camera and its folder count in from the left.
+        // Eight count in from the right; the camera and its folder count in from the left.
         // The groups on the right stand a little apart.
-        float gap = i == 6 ? 24.0 : i >= 3 ? 12.0 : 0.0;
-        float across = i < 7 ? target.x - (28.0 + 34.0 * i + gap) * scale : (28.0 + 34.0 * (i - 7)) * scale;
+        float gap = i == 7 ? 24.0 : i >= 4 ? 12.0 : 0.0;
+        float across = i < 8 ? target.x - (28.0 + 34.0 * i + gap) * scale : (28.0 + 34.0 * (i - 8)) * scale;
         float2 p = (position - float2(across, 28.0 * scale)) / scale;
         float disc = saturate((14.0 - length(p)) * scale + 0.5);
         if (disc <= 0.0)
             continue;
         float mark = i == 0 ? powerSymbol(p, scale) : i == 1 ? fullSymbol(p, scale)
-            : i == 2 ? helpSymbol(p, scale) : i == 3 ? cableSymbol(p, scale)
-            : i == 4 ? waveSymbol(p, scale) : i == 5 ? sourceSymbol(p, scale)
-            : i == 6 ? monitorSymbol(p, scale) : i == 7 ? cameraSymbol(p, scale) : folderSymbol(p, scale);
-        float3 colour = lerp(float3(0.06, 0.06, 0.06), float3(1.0, 0.9, 0.0), mark);
+            : i == 2 ? trueSymbol(p, scale) : i == 3 ? helpSymbol(p, scale)
+            : i == 4 ? cableSymbol(p, scale) : i == 5 ? waveSymbol(p, scale)
+            : i == 6 ? sourceSymbol(p, scale) : i == 7 ? monitorSymbol(p, scale)
+            : i == 8 ? cameraSymbol(p, scale) : folderSymbol(p, scale);
+        float3 ink = float3(1.0, 0.9, 0.0);
+        float3 back = float3(0.06, 0.06, 0.06);
+        if (i == 2 && tuning.w < 0.5) // true size: grey when there is none to be had,
+            ink = float3(0.3, 0.3, 0.3);
+        if (i == 2 && tuning.w > 1.5) // and lit while on
+        {
+            ink = float3(1.0, 1.0, 0.6);
+            back = float3(0.42, 0.36, 0.0);
+        }
+        float3 colour = lerp(back, ink, mark);
         pixel = lerp(pixel, float4(colour, 1.0), disc * edge.y);
     }
     // The name of the button under the pointer, its dots kept square and sharp.

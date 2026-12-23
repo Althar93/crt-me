@@ -155,6 +155,7 @@ void redraw()
     view.frameOpacity = app.outputFrame;
     view.buttons = app.outputFrame;
     view.full = isFullScreen();
+    view.trueSize = !trueSizeAvailable() ? 0 : app.trueSize ? 2 : 1;
     {
         RECT r;
         GetWindowRect(app.hwnd, &r);

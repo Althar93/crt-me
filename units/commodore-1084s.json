@@ -14,7 +14,8 @@
   "mask": {
     "type": "slot",
     "pitchMm": 0.42,
-    "slotPitchMm": 0.6
+    "slotPitchMm": 0.6,
+    "slotRound": 0.7
   },
   "beam": {
     "spotDark": 0.18,

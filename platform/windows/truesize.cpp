@@ -79,6 +79,14 @@ bool trueSizeWindow(SIZE& window, double& share)
 
 } // namespace
 
+// Whether there is a true size to be had: the set has one, and the monitor's is known.
+bool trueSizeAvailable()
+{
+    SIZE window{};
+    double share = 1;
+    return trueSizeWindow(window, share);
+}
+
 // Full screen at true size: the same window in the middle of its monitor, with the rest of the
 // screen left to go black around it. False if true size is off or there is none to be had.
 bool trueSizeFullRect(RECT& full)

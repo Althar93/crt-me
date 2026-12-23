@@ -163,10 +163,10 @@ std::wstring choiceCaption(Button button)
 }
 
 // The signal button: on to the next standard the set in use takes, saying which.
-void nextSignal()
+void nextSignal(int way)
 {
     for (int step = 1; step <= 4; ++step) {
-        const int standard = (int(app.settings.standard) + step) % 4;
+        const int standard = (int(app.settings.standard) + way * step + 4) % 4;
         if (app.unit.signals & (1u << standard)) {
             if (standard != int(app.settings.standard))
                 setStandard(crt::Standard(standard));
@@ -215,10 +215,10 @@ void pickUnit(const std::wstring& file)
 }
 
 // The cable button: on to the next input the set in use has, saying which.
-void nextInput()
+void nextInput(int way)
 {
     for (int step = 1; step <= 4; ++step) {
-        const int input = (int(app.settings.connection) + step) % 4;
+        const int input = (int(app.settings.connection) + way * step + 4) % 4;
         if (app.unit.inputs & (1u << input)) {
             app.settings.connection = crt::Connection(input);
             showCaption(choiceCaption(kInputButton));
@@ -245,13 +245,14 @@ std::vector<std::wstring> unitChoices()
 }
 
 // The monitor button: on to the next set that reads, saying which it is.
-void nextUnit()
+void nextUnit(int way)
 {
     const std::vector<std::wstring> choices = unitChoices();
     const auto found = std::find(choices.begin(), choices.end(), app.unitFile);
     const size_t at = found == choices.end() ? 0 : size_t(found - choices.begin());
     for (size_t step = 1; step <= choices.size(); ++step) {
-        const std::wstring& file = choices[(at + step) % choices.size()];
+        const size_t ahead = way > 0 ? step : choices.size() - step;
+        const std::wstring& file = choices[(at + ahead) % choices.size()];
         Unit unit;
         std::wstring error;
         if (file.empty() || readUnit(unitsFolder() / file, unit, error)) {

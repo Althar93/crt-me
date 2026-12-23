@@ -4,7 +4,7 @@ Behind the glass of a colour tube is a sheet with openings, which lets each elec
 
 | Kind | `mask.type` | Looks like | Units |
 |---|---|---|---|
-| Slot mask | `slot` | staggered upright dashes | Default, generic 14-inch, Commodore 1702 and 1084S, Sanyo |
+| Slot mask | `slot` | staggered upright dashes | Default, generic 14-inch, Commodore 1702 and 1084S, Sanyo, the Philips sets |
 | Aperture grille | `grille` | unbroken upright stripes | the Sony Trinitrons |
 | Dot mask | `dot` | round dots in triangles | the example monitor |
 
@@ -40,12 +40,22 @@ One unit of each kind, the same patch of screen drawn with 1.5 to 12 output pixe
 
 ![A slot mask, an aperture grille and a dot mask drawn at six sizes](images/masks-zoom.jpg)
 
+## Phosphor grain (emulated)
+
+A real tube's phosphor coating is not quite even. CRT-me imitates that with a fixed mottle, broad patches and finer blotches within each dash. This is **emulated**: its sizes and strengths are chosen by eye, not measured. It is on at *Medium* by default, and set under *Effects*, *Phosphor grain* in the tray.
+
+Each panel is 4.5 x 3 mm of white, with brightness boost off:
+
+![Four units' masks with phosphor grain off, low, medium and high](images/masks-grain.jpg)
+
+The other pictures on this page have it off, to show the mask alone.
+
 ## Giving a unit a mask
 
 A unit is a `.json` file in the `units` folder beside `crt-me.exe`. Its `mask` section sets the pattern:
 
 ```json
-"mask": { "type": "slot", "pitchMm": 0.6, "slotPitchMm": 0.7, "stripeFill": 0.7, "slotFill": 0.85 }
+"mask": { "type": "slot", "pitchMm": 0.6, "slotPitchMm": 0.7, "stripeFill": 0.7, "slotFill": 0.85, "slotRound": 0.7 }
 ```
 
 | Setting | Used by | Meaning | Range |
@@ -55,6 +65,7 @@ A unit is a `.json` file in the `units` folder beside `crt-me.exe`. Its `mask` s
 | `slotPitchMm` | slot | from slot to slot downwards | 0.15-3 |
 | `stripeFill` | all | lit part of each stripe's third; for `dot`, dot size, 1 being touching | 0.2-1 |
 | `slotFill` | slot | lit part of each slot | 0.2-1 |
+| `slotRound` | slot | ends of the slots, 0 square to 1 half circles; only seen magnified | 0-1 |
 | `damperWires` | grille | wires whose shadows cross the picture | 0-3 |
 
 The mask's size on your screen follows from `screen.widthMm` and `screen.heightMm` and the size of the window. The other settings of a unit are in [units/README.md](../units/README.md). Saving the file of the set in use updates the picture within about a second.

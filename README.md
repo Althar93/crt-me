@@ -1,4 +1,19 @@
-# CRT-me
+<p align="center">
+  <img src="docs/images/logo.png" width="128" alt="The CRT-me icon: a small television showing colour bars">
+</p>
+
+<h1 align="center">CRT-me</h1>
+
+<p align="center"><b>Put a CRT television over any window on your PC.</b></p>
+
+<p align="center">
+  <a href="https://github.com/Althar93/crt-me/releases"><b>Download for Windows</b></a> ·
+  <a href="docs/05-guide.md">Guide</a> ·
+  <a href="docs/07-masks.md">Masks</a> ·
+  <a href="docs/01-crt-physics.md">How a CRT works</a>
+</p>
+
+![CRT-me full screen: a Commodore 64 test card on a Commodore 1702 monitor, with the buttons along the top and the TV unit's name on the screen](docs/images/hero.jpg)
 
 CRT-me is a Windows overlay that redraws whatever is behind it as it would look on a consumer CRT television. Put it over an emulator, a video or any other window.
 
@@ -9,6 +24,33 @@ Rather than laying a filter of scanlines over the picture, it follows the signal
 ## Why
 
 I wanted to replicate the look and feel of old CRTs, warts and all. Plenty of emulators have CRT filters, and there are tools such as ShaderGlass, but to me they all give a pristine, artificial look rather than something that feels authentic. By simulating the signal and the tube, and emulating where that is not possible, the artefacts happen more organically, which I find particularly convincing.
+
+## At true size
+
+Each picture here is as large as the set's own 13-inch screen, when viewed at 100% on the screen named: 1080p is a 24-inch monitor, 1440p a 27-inch (or 34-inch ultrawide) and 4K a 27-inch.
+
+<table><tr>
+<td align="center">
+  <a href="docs/images/true-size/commodore-1702-1440p.jpg"><img src="docs/images/true-size/commodore-1702-thumb.jpg" width="440" alt="Commodore 1702, S-Video"></a><br>
+  <b>Commodore 1702, S-Video</b><br>
+  <a href="docs/images/true-size/commodore-1702-1080p.jpg">1080p</a> · <a href="docs/images/true-size/commodore-1702-1440p.jpg">1440p</a> · <a href="docs/images/true-size/commodore-1702-4k.jpg">4K</a>
+</td>
+<td align="center">
+  <a href="docs/images/true-size/sony-pvm-14m4u-1440p.jpg"><img src="docs/images/true-size/sony-pvm-14m4u-thumb.jpg" width="440" alt="Sony PVM-14M4U, RGB"></a><br>
+  <b>Sony PVM-14M4U, RGB</b><br>
+  <a href="docs/images/true-size/sony-pvm-14m4u-1080p.jpg">1080p</a> · <a href="docs/images/true-size/sony-pvm-14m4u-1440p.jpg">1440p</a> · <a href="docs/images/true-size/sony-pvm-14m4u-4k.jpg">4K</a>
+</td>
+</tr></table>
+
+## As soft or as sharp as the set
+
+A home TV fed by composite is soft, because real ones were. For a sharp picture, pick a better set: the Sony PVM-14M4U broadcast monitor over RGB, with *Set condition* on *Faultless*.
+
+![The same test card full screen on a Sony PVM-14M4U monitor over RGB, much sharper](docs/images/hero-sharp.jpg)
+
+Close up, beside a home TV:
+
+![The same part of the test card on a home TV over composite and on a Sony PVM-14M4U over RGB](docs/images/sharpness.jpg)
 
 ## A demo, three connections
 
@@ -69,9 +111,9 @@ Changing channel on the aerial input, or changing TV unit, brings a moment of st
 
 ## The buttons
 
-Move the mouse over the picture and buttons fade in at its top corners, in the single window and with separate frames alike. Rest the pointer on one to see its name.
+Move the mouse over the picture and buttons fade in at its top corners, in the single window and with separate frames alike. Rest the pointer on one to see its name. Right-click the TV unit, signal or input button to step backwards.
 
-<img src="docs/images/buttons-corner.png" alt="The buttons at the top corners of the picture: screenshot and its folder on the left; TV unit; source, signal and input; help, full screen and close on the right">
+<img src="docs/images/buttons-corner.png" alt="The buttons at the top corners of the picture: screenshot and its folder on the left; TV unit; source, signal and input; help, true size, full screen and close on the right">
 
 | | Button | What it does |
 |---|---|---|
@@ -82,6 +124,7 @@ Move the mouse over the picture and buttons fade in at its top corners, in the s
 | <img src="docs/images/button-signal.png" width="32" alt="Square wave"> | Signal | Steps through the signal standards the set takes (PAL, NTSC, C64, Native), showing each on the screen for a moment. |
 | <img src="docs/images/button-input.png" width="32" alt="Plug"> | Input | Steps through the inputs the set has (RGB, S-Video, composite, aerial), showing each on the screen for a moment. |
 | <img src="docs/images/button-help.png" width="32" alt="Question mark"> | Help | Shows the version and controls on the screen itself; Esc or a click closes it. |
+| <img src="docs/images/button-true.png" width="32" alt="1:1 in brackets"> | True size | Shows the picture as large on your monitor as it was on the set. Lit a brighter yellow while on, grey for a unit with no size of its own. |
 | <img src="docs/images/button-full.png" width="32" alt="Corner brackets"> | Full screen | Fills the screen, keeping the shape; the same button then leaves full screen. |
 | <img src="docs/images/button-close.png" width="32" alt="Power symbol"> | Close | Switches the set off and quits. |
 

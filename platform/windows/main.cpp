@@ -20,12 +20,24 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             return MA_NOACTIVATE;
         break;
     }
+    case WM_RBUTTONDOWN: {
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        const Button button = app.outputFrame > 0.1f ? buttonAt(cursor) : kNoButton;
+        if (!app.pressed && (button == kUnitButton || button == kInputButton || button == kSignalButton)) {
+            app.pressed = button;
+            app.backwards = true;
+            SetCapture(hwnd);
+        }
+        return 0;
+    }
     case WM_LBUTTONDOWN: {
             POINT cursor{};
             GetCursorPos(&cursor);
             // Only a button that can be seen can be pressed.
             if (app.outputFrame > 0.1f && buttonAt(cursor)) {
                 app.pressed = buttonAt(cursor);
+                app.backwards = false;
                 app.helpWasUp = app.aboutSince != 0; // the press itself takes the card down
                 if (app.pressed == kSourceButton) {
                     app.sourceDragged = false;
@@ -61,6 +73,10 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         if (app.held)
             moveHeldOutput();
         return 0;
+    case WM_RBUTTONUP:
+        if (!app.pressed || !app.backwards)
+            break;
+        [[fallthrough]];
     case WM_LBUTTONUP:
     case WM_CAPTURECHANGED:
         if (app.pressed) {
@@ -68,7 +84,8 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             app.pressed = kNoButton; // first: releasing the capture calls back here
             POINT cursor{};
             GetCursorPos(&cursor);
-            const bool chosen = message == WM_LBUTTONUP && buttonAt(cursor) == button;
+            const bool chosen = message == UINT(app.backwards ? WM_RBUTTONUP : WM_LBUTTONUP) && buttonAt(cursor) == button;
+            const int way = app.backwards ? -1 : 1;
             ReleaseCapture();
             if (button == kSourceButton) {
                 // Just clicked: no source of its own, the window shows what is behind it again.
@@ -89,13 +106,20 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             if (chosen && button == kPowerButton)
                 PostMessageW(hwnd, WM_COMMAND, kMenuExit, 0);
             if (chosen && button == kUnitButton)
-                nextUnit();
+                nextUnit(way);
             if (chosen && button == kInputButton)
-                nextInput();
+                nextInput(way);
             if (chosen && button == kSignalButton)
-                nextSignal();
+                nextSignal(way);
             if (chosen && button == kFullButton) {
                 toggleFullscreen();
+                selectOutput();
+            }
+            if (chosen && button == kTrueButton) {
+                if (app.unit.tube.fit == crt::Fit::Match)
+                    showCaption(trueSizeLabel()); // says why not
+                else
+                    PostMessageW(hwnd, WM_COMMAND, kMenuTrueSize, 0);
                 selectOutput();
             }
             if (chosen && button == kFolderButton)

@@ -10,7 +10,10 @@ float3 pulses(float x, float3 start, float width, float period, float step)
 {
     float duty = width / period;
     float3 sum = duty;
-    for (int k = 1; k <= 8; ++k)
+    // As many harmonics as a screen pixel can show, which is more the more the mask is
+    // magnified; never fewer than eight, nor so many as to be slow.
+    int harmonics = int(clamp(ceil(period / step), 8.0, 40.0));
+    [loop] for (int k = 1; k <= harmonics; ++k)
     {
         float cycles = k * step / period; // per screen pixel; 0.5 is the most it can show
         float keep = exp(-4.93 * cycles * cycles); // exp(-2 (pi * 0.5 * cycles)^2)
@@ -63,16 +66,41 @@ float3 dots(float2 at, float2 step)
     return max(mean * sum, 0.0);
 }
 
+// A strip of each slot, from `left` across and `wide` (in triads), `tall` high (in slot periods).
+// The columns of one triad and the next are half a slot out of step.
+float3 slotStrip(float2 at, float2 step, float3 left, float wide, float tall)
+{
+    float shorter = 0.5 * (mask.w - tall); // taken off each end, so that the middle stays put
+    float evenRows = pulses(at.y, float3(shorter), tall, 1.0, step.y).x;
+    float oddRows = pulses(at.y, float3(0.5 + shorter), tall, 1.0, step.y).x;
+    return pulses(at.x, left, wide, 2.0, step.x) * evenRows +
+           pulses(at.x, left + 1.0, wide, 2.0, step.x) * oddRows;
+}
+
 // The staggered slot mask.
 float3 slots(float2 at, float2 step)
 {
     float fill = mask.z;
     float slot = mask.w;
-    float evenRows = pulses(at.y, float3(0.0), slot, 1.0, step.y).x;
-    float oddRows = pulses(at.y, float3(0.5), slot, 1.0, step.y).x;
+    float wide = fill / 3.0;
     float3 start = float3(0.0, 1.0, 2.0) / 3.0 + (1.0 - fill) / 6.0;
-    return max(pulses(at.x, start, fill / 3.0, 2.0, step.x) * evenRows +
-               pulses(at.x, start + 1.0, fill / 3.0, 2.0, step.x) * oddRows, 0.0);
+    float radius = slotEnds.x * wide / 2.0; // of the corners, in triads
+    // A corner smaller than a screen pixel cannot be seen: square ends then, shortened to pass as
+    // much light, and no extra work.
+    if (radius <= step.x)
+        return max(slotStrip(at, step, start, wide, slot - 0.8584 * radius * radius * slotEnds.y / wide), 0.0);
+    // Rounded ends, as a middle strip and two narrower ones down each side, each as long as the
+    // round end is on average across it, so that the lit area is exactly right.
+    float3 sum = slotStrip(at, step, start + radius, wide - 2.0 * radius, slot);
+    float cuts[2] = { 0.0434, 0.3858 }; // of the radius
+    for (int i = 0; i < 2; ++i)
+    {
+        float tall = slot - 2.0 * cuts[i] * radius * slotEnds.y;
+        float in_ = radius * (0.5 - 0.5 * i); // from the slot's edge
+        sum += slotStrip(at, step, start + in_, radius / 2.0, tall) +
+               slotStrip(at, step, start + wide - in_ - radius / 2.0, radius / 2.0, tall);
+    }
+    return max(sum, 0.0);
 }
 
 // Whichever mask the set has, at one screen pixel, per colour.
@@ -117,7 +145,8 @@ float maskOpen()
         return 0.3023 * mask.z * mask.z;
     if (unit.x > 0.5)
         return mask.z / 3.0;
-    return mask.z / 3.0 * mask.w;
+    float corner = slotEnds.x * mask.z / 6.0;
+    return mask.z / 3.0 * mask.w - 0.8584 * corner * corner * slotEnds.y;
 }
 
 // The shadows of the wires that steady an aperture grille. Their width and depth are assumed.

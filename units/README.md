@@ -19,6 +19,7 @@ The easiest start is to copy `generic-14-slot.json`. Only `name` is required; an
 | `mask.slotPitchMm` | slot mask: from slot to slot downwards | 0.15-3 |
 | `mask.stripeFill` | lit part of each stripe's third; for `dot`, dot size, 1 being touching | 0.2-1 |
 | `mask.slotFill` | slot mask: lit part of each slot | 0.2-1 |
+| `mask.slotRound` | slot mask: ends of the slots, 0 square to 1 half circles; seen once a slot is some 8 screen pixels wide | 0-1 |
 | `mask.damperWires` | grille: wires whose shadows cross the picture | 0-3 |
 | `beam.spotDark`, `beam.spotBright` | spot height at low and full drive (Gaussian sigma, in lines of a 240-line picture) | 0.05-1, 0.05-1.5 |
 | `beam.horizontalSpot`, `beam.videoAmp` | spot width and amplifier softness (sigma, in pixels of a 320-wide picture) | 0.05-3 |

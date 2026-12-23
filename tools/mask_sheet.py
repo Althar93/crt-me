@@ -43,6 +43,8 @@ SCREENS = [("1080p", 3.61),  # 24-inch 1920 x 1080
            ("1440p", 4.30),  # 34-inch 3440 x 1440, or 27-inch 2560 x 1440
            ("4k", 6.42)]     # 27-inch 3840 x 2160
 SLICE_MM = (112.0, 46.0)
+GRAIN = ["Off", "Low", "Medium (default)", "High"]
+PAGE_GRAIN_UNITS = ["generic-14", "21pt4457", "13tr28", "dot-mask"]
 
 
 def font(size, bold=False):
@@ -73,7 +75,7 @@ def make_source(path):
     image.save(path)
 
 
-def render(path, unit, scale, boost, source, temp):
+def render(path, unit, scale, boost, source, temp, grain=0):
     """The set drawn at a number of pixels to a millimetre (fewer, if that would be too large)."""
     height_mm = unit.get("screen", {}).get("heightMm", 203)
     scale = min(scale, LARGEST / (height_mm * 4 / 3))
@@ -83,7 +85,7 @@ def render(path, unit, scale, boost, source, temp):
     # Everything that could differ from one run to the next is fixed here.
     subprocess.run([str(EXE), "--render", str(source), str(rendered), str(width), str(height),
                     "--unit", str(path), "--standard", "ntsc", "--input", "rgb", "--flat",
-                    "--no-halation", "--no-trails", "--condition", "faultless",
+                    "--no-halation", "--no-trails", "--grain", str(grain), "--condition", "faultless",
                     "--boost" if boost else "--no-boost"], check=True)
     with Image.open(rendered) as image:
         image = image.convert("RGB")
@@ -152,6 +154,24 @@ def true_size(units, scale, path):
             image.paste(drawn.crop((left, top, left + width, top + height)), (x, y + label))
     image.save(path)
     print(path)
+
+
+def grain_cards(units, out):
+    """White, close up, at each strength of the emulated phosphor grain, with the mask itself (boost off)."""
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as folder:
+        temp = pathlib.Path(folder)
+        make_source(temp / "source.png")
+        rows = []
+        for path, unit in units:
+            panels = []
+            for level in range(len(GRAIN)):
+                print(f"grain {GRAIN[level]}: {path.stem}", flush=True)
+                image, scale = render(path, unit, 28.0, False, temp / "source.png", temp, level)
+                box = around(image, 0, 4.5 * scale, 3.0 * scale)
+                panels.append(image.resize(PANEL, Image.LANCZOS, box=box))
+            rows.append((path, unit, panels))
+    write(GRAIN, rows, out, "grain", None)
 
 
 def sheet(titles, rows, before, path):
@@ -269,7 +289,8 @@ def main():
     make(read_units(PAGE_ZOOM_UNITS), True, out, None)
     for screen, scale in SCREENS:  # PNG: no compression marks
         true_size(read_units(None), scale, images / f"masks-true-size-{screen}.png")
-    for sheet_name, page_name in (("boost-on", "masks-boost-on"), ("boost-off", "masks-boost-off"),
+    grain_cards(read_units(PAGE_GRAIN_UNITS), out)
+    for sheet_name, page_name in (("grain", "masks-grain"), ("boost-on", "masks-boost-on"), ("boost-off", "masks-boost-off"),
                                   ("zoom-area", "masks-zoom")):
         with Image.open(out / f"{sheet_name}.png") as image:
             image.save(images / f"{page_name}.jpg", quality=90)

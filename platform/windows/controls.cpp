@@ -95,7 +95,7 @@ void updateHover()
 
 // The buttons in the output's top right corner, where tubeMain() draws them.
 // Where each button's middle is, across a window so wide. From the right, in groups set apart:
-// close, full screen and help; signal, input and source; TV unit. From the left, screenshot and its folder.
+// close, full screen, true size and help; signal, input and source; TV unit. From the left, screenshot and its folder.
 int buttonAcross(Button button, int width, float scale)
 {
     auto left = [&](int in) { return int(std::lround(in * scale)); };
@@ -103,11 +103,12 @@ int buttonAcross(Button button, int width, float scale)
     switch (button) {
     case kPowerButton: return right(28);
     case kFullButton: return right(62);
-    case kHelpButton: return right(96);
-    case kSignalButton: return right(176);
-    case kInputButton: return right(142);
-    case kSourceButton: return right(210);
-    case kUnitButton: return right(256);
+    case kTrueButton: return right(96);
+    case kHelpButton: return right(130);
+    case kInputButton: return right(176);
+    case kSignalButton: return right(210);
+    case kSourceButton: return right(244);
+    case kUnitButton: return right(290);
     case kShotButton: return left(28);
     default: return left(62);
     }
@@ -118,7 +119,7 @@ Button buttonAt(POINT p)
     RECT r;
     GetWindowRect(app.hwnd, &r);
     const float scale = scaled(1000) / 1000.0f;
-    for (int i = kPowerButton; i <= kFullButton; ++i)
+    for (int i = kPowerButton; i <= kTrueButton; ++i)
         if (std::hypot(p.x - (r.left + buttonAcross(Button(i), r.right - r.left, scale)),
                 p.y - (r.top + scaled(28))) <= scaled(15))
             return Button(i);
@@ -129,7 +130,7 @@ Button buttonAt(POINT p)
 void nameButton(Renderer& renderer, View& view, Button button, int width, float scale)
 {
     constexpr const wchar_t* names[]{L"", L"Close", L"Help", L"Source: drag onto a window", L"Screenshot",
-        L"TV unit", L"Input", L"Signal", L"Screenshot folder", L"Full screen"}; // as Button
+        L"TV unit", L"Input", L"Signal", L"Screenshot folder", L"Full screen", L"True size"}; // as Button
     if (button == kNoButton)
         return;
     const std::wstring name = button == kFullButton && view.full ? L"Exit full screen" : names[button];

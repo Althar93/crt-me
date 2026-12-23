@@ -154,6 +154,7 @@ bool parseUnit(const std::string& text, Unit& unit, std::wstring& error)
         s.number(L"slotPitchMm", t.slotPitchMm, 0.15, 3.0);
         s.number(L"stripeFill", t.stripeFill, 0.2, 1.0);
         s.number(L"slotFill", t.slotFill, 0.2, 1.0);
+        s.number(L"slotRound", t.slotRound, 0.0, 1.0);
         s.number(L"damperWires", t.damperWires, 0, 3);
     });
     top.section(L"beam", [&](Section& s) {

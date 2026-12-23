@@ -1,0 +1,35 @@
+{
+  "name": "Philips 21PT4457",
+  "notes": "21-inch European set. The shape of its slot mask is fitted to a close-up photograph; the pitch in millimetres, the picture size, glass and inputs are assumed.",
+  "sources": {
+    "mask.slotPitchMm": "against pitchMm, measured from close-up photographs posted in https://forums.libretro.com/t/calling-all-crt-owners-photos-please/36593",
+    "mask.stripeFill": "fitted to the same",
+    "mask.slotFill": "fitted to the same",
+    "mask.slotRound": "seen in the same"
+  },
+  "screen": {
+    "widthMm": 406,
+    "heightMm": 305
+  },
+  "mask": {
+    "type": "slot",
+    "pitchMm": 0.75,
+    "slotPitchMm": 0.82,
+    "slotRound": 0.7,
+    "stripeFill": 0.76,
+    "slotFill": 0.89
+  },
+  "glass": {
+    "shape": "spherical",
+    "radiusMm": 850
+  },
+  "signals": [
+    "pal",
+    "c64"
+  ],
+  "inputs": [
+    "rgb",
+    "composite",
+    "rf"
+  ]
+}

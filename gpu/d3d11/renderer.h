@@ -28,6 +28,7 @@ struct View {
     bool separateFrames = false; // draws the yellow output frame
     bool card = false;           // shows the card instead of the captured screen
     bool caption = false;        // lays the caption over it
+    int trueSize = 1;              // its button: 0 not to be had (grey), 1 off, 2 on
     bool full = false;             // fills the screen, so its button offers the way back
     float label[4]{};            // where the hovered button's name goes: left, top, width, height
     float snow = 0;              // how much of the picture is tuner static, which only the aerial input has

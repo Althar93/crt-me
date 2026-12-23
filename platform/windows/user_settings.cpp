@@ -39,7 +39,7 @@ void visit(UserState& s, Flag flag, Number number, Rect rect)
     flag(L"electronScatter", t.scatter);
     flag(L"maskDoming", t.doming);
     flag(L"faintTail", t.faintTail);
-    flag(L"phosphorGrain", t.grain);
+    number(L"phosphorGrainStrength", t.grain, 0, 3); // off, low, medium, high
     flag(L"burnIn", t.burnIn);
     flag(L"lockAspect", s.lockAspect);
     flag(L"separateFrames", s.separateFrames);

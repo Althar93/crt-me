@@ -10,6 +10,7 @@
     "type": "slot",
     "pitchMm": 0.6,
     "slotPitchMm": 0.7,
+    "slotRound": 0.7,
     "stripeFill": 0.7,
     "slotFill": 0.85
   },

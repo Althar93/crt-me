@@ -31,8 +31,9 @@ cbuffer Params : register(b0)
     float4 phosphor; // saturation of green and of blue, electron scatter, grain
     float4 wear;     // doming (in domeMain: its share of this frame), burn-in (likewise), tail level and decay
     float4 label;    // the hovered button's name: left, top, width, height (output pixels); width 0 for none
-    float4 tuning;   // static, muted, IF cut-off (cycles per sample), unused
+    float4 tuning;   // static, muted, IF cut-off (cycles per sample), true size: 0 not to be had, 1 off, 2 on
     float4 colourError; // decoder phase error (radians), delayed line's size, its phase error (radians), unused
+    float4 slotEnds; // rounding of the slots' ends (0 square, 1 half circles), triad pitch over slot pitch
     float4 chromaTaps[16]; // the weights of colourFilter, four to a row
 };
 

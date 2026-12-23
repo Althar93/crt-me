@@ -13,7 +13,8 @@
   "mask": {
     "type": "slot",
     "pitchMm": 0.64,
-    "slotPitchMm": 0.75
+    "slotPitchMm": 0.75,
+    "slotRound": 0.7
   },
   "glass": {
     "shape": "spherical",

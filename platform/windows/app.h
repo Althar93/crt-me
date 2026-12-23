@@ -52,9 +52,9 @@ constexpr UINT kOutputSnapped = WM_APP + 5;
 
 // Parts of the window that can be grabbed.
 // Narrow enough and the two ends of the row of buttons would meet.
-constexpr int kSmallestWidth = 360;
+constexpr int kSmallestWidth = 400;
 
-enum Button { kNoButton, kPowerButton, kHelpButton, kSourceButton, kShotButton, kUnitButton, kInputButton, kSignalButton, kFolderButton, kFullButton }; // along the output's top
+enum Button { kNoButton, kPowerButton, kHelpButton, kSourceButton, kShotButton, kUnitButton, kInputButton, kSignalButton, kFolderButton, kFullButton, kTrueButton }; // along the output's top
 
 enum Zone : int { kZoneLeft = 1, kZoneRight = 2, kZoneTop = 4, kZoneBottom = 8, kZoneMove = 16 };
 
@@ -68,16 +68,16 @@ constexpr int kGripHalfWidth = 48, kGripTop = 14, kGripBottom = 38;
 constexpr ULONGLONG kIntroMs = 4000; // controls stay up this long after showing
 
 enum MenuId : UINT {
-    kMenuEdit = 100, kMenuVisible, kMenuAspect, kMenuExit,
+    kMenuEdit = 100, kMenuAspect, kMenuExit,
     kMenuCrt, kMenuBoost, kMenuWhite9300, kMenuWhiteD65, kMenuSignal256, kMenuSignal320, kMenuSignal410, kMenuSignal640,
     kMenuCurved, kMenuHalation, kMenuRoomDark, kMenuRoomDim, kMenuRoomLit,
     kMenuRgb, kMenuSVideo, kMenuComposite, kMenuRf, kMenuLines240, kMenuLines288, kMenuFrames,
     kMenuPal, kMenuNtsc, kMenuC64, kMenuNative,
-    kMenuIdeal, kMenuTypical, kMenuWorn, kMenuOverscan, kMenuTrails, kMenuPower, kMenuDegauss,
+    kMenuIdeal, kMenuTypical, kMenuWorn, kMenuOverscan, kMenuTrails, kMenuDegauss,
     kMenuMatchPixels, kMenuShot, kMenuShotFolder, kMenuShotPng, kMenuShotJpg,
     kMenuBleedOff, kMenuBleedTypical, kMenuBleedHeavy, kMenuRollingScan,
-    kMenuUnitBuiltIn, kMenuUnitFolder, kMenuExactMask, kMenuSoftEdge, kMenuAbout, kMenuReadout, kMenuTestCard, kMenuWarmUp, kMenuShutDown,
-    kMenuReset, kMenuLock, kMenuRepair, kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrain, kMenuBurnIn,
+    kMenuUnitBuiltIn, kMenuUnitFolder, kMenuExactMask, kMenuSoftEdge, kMenuAbout, kMenuDocs, kMenuReadout, kMenuTestCard, kMenuWarmUp, kMenuShutDown,
+    kMenuReset, kMenuLock, kMenuRepair, kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrainOff, kMenuGrainLow, kMenuGrainMedium, kMenuGrainHigh, kMenuBurnIn,
     kMenuTrueSize,
     kMenuUnitFirst = 1000, // one for each file in the units folder
 };
@@ -186,6 +186,7 @@ struct App {
     int zone = 0;
     ULONGLONG introUntil = 0;
     Button pressed = kNoButton; // the corner button held down
+    bool backwards = false;     // held with the right mouse button, to step back through choices
     bool ignorePointer = false; // for the unit test: the frame must not depend on the mouse
     bool exiting = false;       // switching off before closing
     bool sourceDragged = false; // the source button was taken off the output
@@ -298,18 +299,19 @@ void setStandard(crt::Standard standard);
 void applyUnit(const Unit& unit);
 void chooseUnit(const std::wstring& file);
 std::wstring placeAmong(unsigned offered, int chosen);
-void nextSignal();
+void nextSignal(int way = 1); // -1 steps back
 std::wstring choiceCaption(Button button);
 void pickUnit(const std::wstring& file);
-void nextInput();
+void nextInput(int way = 1);
 std::vector<std::wstring> unitChoices();
-void nextUnit();
+void nextUnit(int way = 1);
 void reloadUnit();
 void forgetDetection();
 void matchSourcePixels(bool fromFrame);
 
 // truesize.cpp
 bool trueSizeFullRect(RECT& full);
+bool trueSizeAvailable();
 std::wstring trueSizeLabel();
 void keepTrueSize();
 void dropTrueSize();

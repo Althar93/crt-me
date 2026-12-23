@@ -404,7 +404,7 @@ int unitTest(const std::wstring& reportPath)
     } while (!app.unitFile.empty() && sets < 50);
     const bool named = app.captionUntil != 0;
     run(2600);
-    const bool cycled = sets == 13 && app.tube.mask == crt::Mask::Slot && named && app.captionUntil == 0;
+    const bool cycled = sets == 16 && app.tube.mask == crt::Mask::Slot && named && app.captionUntil == 0;
     fprintf(report, "sets_cycled=%d\ncycle_and_name=%d\n", sets, cycled);
     pass = pass && cycled;
     // Reset puts changed settings and the built-in set back.

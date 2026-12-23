@@ -29,6 +29,7 @@ struct Tube {
     float slotPitchMm = 0.7f;
     float stripeFill = 0.70f; // lit part of each colour stripe's third of a triad
     float slotFill = 0.85f;   // lit part of each slot period
+    float slotRound = 0.0f;   // ends of the slots: 0 square, 1 half circles
 
     // Spot widths (Gaussian sigma). Vertical in scanlines of a 240-line picture, growing
     // with beam current; the renderer rescales them for other line counts.
@@ -59,7 +60,9 @@ inline float maskOpen(const Tube& t)
         return t.stripeFill / 3.0f;
     if (t.mask == Mask::Dot)
         return 0.3023f * t.stripeFill * t.stripeFill; // round dots, touching at a fill of 1
-    return t.stripeFill / 3.0f * t.slotFill;
+    // Less the corners that rounding takes off: (4 - pi) times the radius squared.
+    const float corner = t.slotRound * t.stripeFill / 6.0f;
+    return t.stripeFill / 3.0f * t.slotFill - 0.8584f * corner * corner * t.triadPitchMm / t.slotPitchMm;
 }
 
 using Matrix3 = std::array<std::array<double, 3>, 3>;
@@ -128,9 +131,10 @@ struct Settings {
     bool scatter = true;          // stray electrons lift the whole screen
     bool doming = true;           // the mask warms and bulges under bright areas, shifting colour
     bool faintTail = true;        // a dim glow that lingers after the light has gone
-    bool grain = false;           // emulated: uneven phosphor coating
+    int grain = 2;                // emulated: uneven phosphor coating; off, low, medium, high
     bool burnIn = false;          // emulated and sped up: what stays on screen wears the phosphor
     bool brightnessBoost = true;  // emulated: not something the tube does
+    float exposure = 1.0f;        // the light, scaled as a camera would, for matching photographs
     bool curved = true;
     bool halation = true;
     int room = 0; // 0 dark, 1 dim, 2 lit

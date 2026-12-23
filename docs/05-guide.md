@@ -58,21 +58,23 @@ For pixel art, set the line count to match the game (usually 240), then line the
 | Save a screenshot | The tray menu or the camera button at the output's top left; the folder button beside it opens where they go; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
 | Fill the screen, and back | The full screen button, or double-click the output. The picture ripples as it settles (emulated). In the single window, double-click its top grip, or anywhere in move / resize mode |
 | Close the program | The power button at the output's top right, shown when the pointer moves over it; or *Exit* in the tray menu. The set switches off before the window goes; asking twice closes at once |
-| Version and shortcuts | Tray: *About CRT-me*, or the **?** button at the output's top right; shown on the tube, `Esc` or a click closes it |
+| Documentation | Tray: *Documentation* opens the project page in your browser |
+| Version and shortcuts | Tray: *About*, or the **?** button at the output's top right; shown on the tube, `Esc` or a click closes it |
 | Play with the mouse | `Ctrl+Alt+L` or *Lock* in the tray: no frames or buttons, and every click goes to what is beneath. The same again unlocks |
-| Change the TV unit, input or signal | The buttons above, or *TV unit* and *Signal and input* in the tray menu. Switching to the aerial input, or changing signal on it or the TV unit, brings a moment of static; other changes blank the picture briefly |
+| Change the TV unit, input or signal | The buttons above (right-click steps backwards), or *TV unit*, *Signal* and *Input* in the tray menu. Switching to the aerial input, or changing signal on it or the TV unit, brings a moment of static; other changes blank the picture briefly |
 | Show a test card | *Debug > Test card* in the tray menu: SMPTE bars on NTSC, otherwise a PAL card with bars, grey steps, a circle, a grid and gratings |
 | Show FPS and latency | *Debug > Benchmark* in the tray menu; see [Benchmark](#benchmark) |
 | Wear the set | Drag the window and shake it hard: each shake adds 20% wear (emulated), shown on screen; a shake at 100% brings it back to 0%. It is not saved: closing the program clears it. *Wear from shaking* in the tray repairs it |
 | Pick the source | Drag the source button (arrow into a box, top right) onto a window or video and let go; from the single window this switches to separate frames. A plain click drops the source: the window shows what is behind it again, and lets clicks through |
 | Snap to a window | Hold `Shift` while moving either frame: over a title bar or border it takes the whole window, over the inside its content |
 | Keep controls up and drag from anywhere | `Ctrl+Alt+C` or the tray icon; `Esc` to leave |
-| CRT effect on/off, input, lines, width, white point, separate frames, hide, unlock 4:3, exit | Tray icon |
+| CRT effect on/off, input, lines, width, separate frames, unlock the picture shape, exit | Tray icon |
 | PAL (50 Hz, 288 or 240 lines), NTSC (60 Hz, 240 lines), Commodore 64 PAL or Native | Tray icon |
 | Colour bleed: off, typical (default), heavy. S-Video, composite and aerial only | Tray: *Effects* |
 | Rolling scan (**emulated, not simulated**), off by default | Tray: *Effects* |
-| Curved faceplate, halation, dark / dim / lit room | Tray icon |
-| Faultless / typical / worn set, overscan, trails, degauss, TV power | Tray icon |
+| Curved faceplate, halation, white point, dark / dim / lit room | Tray: *Effects* |
+| Faultless / typical / worn set, overscan, degauss | Tray: *Effects* |
+| Phosphor trails | Tray: *Effects* |
 
 A **typical** set (the default) has slight convergence error and corner blur, swells a little and dims on bright pictures. Off RGB, its colour decoder is also slightly off phase: a tint on NTSC, faint Hanover bars on PAL. A **worn** one has more of all of these, plus tilt, hum and line jitter. When the program starts the set warms up as a cold tube does (simulated, with assumed figures): dark for about 4 s, a picture by 5 s and full brightness by 9 s. Switched back on soon after, it returns sooner. Untick *Realistic warm-up* or *Realistic shut-down* in the tray menu to have the picture appear, or go, at once. The set and *TV power* switches it off and on. *Phosphor trails* is emulated: real phosphors have faded before the next field.
 
@@ -80,13 +82,15 @@ With the curved faceplate on, what you see is bent inward toward the edges, but 
 
 **Brightness:** a real mask blocks most of the light, so the physical picture comes out at about 16% of your display's peak (linear). *Brightness boost (emulated)*, on by default, brings it close to the source's brightness: it drives the picture harder and lets the mask fade toward white, which is not what a tube does. Turn it off in *Effects* for the physical picture.
 
-**Phosphor and tube** (tray: *Effects*). The strengths are assumed, not measured from any set.
+The tray's *Effects* menu has two parts, *Simulated* and *Emulated*.
+
+**Phosphor effects** (the first four under *Effects*, *Phosphor and tube*; grain and burn-in under *Emulated*). The strengths are assumed, not measured from any set.
 
 - *Phosphor saturation:* green and blue fall behind at high beam current, so mid tones shift slightly.
 - *Electron scatter:* stray electrons lift blacks, more when the screen is bright.
 - *Mask doming:* a bright patch heats the mask, and over a few seconds colours there drift.
 - *Long faint tail:* a dim glow that lingers, best seen on black.
-- *Phosphor grain (emulated, off):* a fine fixed mottle.
+- *Phosphor grain (emulated):* a fixed mottle in the coating, *Off*, *Low*, *Medium* (the default) or *High*.
 - *Burn-in (emulated, off):* what stays on screen leaves a ghost. It builds over a minute or two, not months, and is forgotten when the program closes.
 
 **Shadow:** *Shadow around the set (emulated)*, on by default, lets the black around the picture fade out onto the desktop, following the curve of the glass. It reaches a little beyond the window. Saved screenshots stay black to their edges.
@@ -101,7 +105,7 @@ Runs the same tube on a picture file, without any capture, and writes the GPU ti
 .\build\Release\crt-me.exe --render in.png out.png 1920 1440
 ```
 
-Options: `--standard pal|ntsc|c64|native`, `--unit file.json`, `--snow`, `--frame`, `--hover N`, `--caption text`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--boost`, `--no-boost`, `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
+Options: `--standard pal|ntsc|c64|native`, `--unit file.json`, `--snow`, `--frame`, `--buttons`, `--hover N`, `--caption text`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--boost`, `--no-boost`, `--grain 0|1|2|3`, `--exposure 2.5` (scales the light, to match a photograph), `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
 
 The overlay does not appear in screenshots or screen recordings.
 
@@ -141,7 +145,7 @@ python tools/regress.py
 
 `fullscreenDimPercent`, 100 by default, is how dark the surround goes in full screen once the cursor and frames have gone; 0 leaves it as it was. A separate output has to be selected for this.
 
-*Frame and snapping*, then *True size*, sizes the output so that the picture is as large on your monitor as it was on the set, and keeps it so when you change TV unit or monitor. A set bigger than the screen is shrunk to 95% of it, and the menu says what share of true size that is. Sizing the window by hand turns it off. Full screen (the button or a double-click) keeps the true size and centres it on the monitor, the rest going black as usual. The *Default* unit has no size of its own. Seen at true size the mask is fine, often under three screen pixels to a repeat, so it shows faintly. The monitor's size is what the monitor reports; if a ruler disagrees, put the width of your main monitor's picture in millimetres as `monitorWidthMm` in `crt-me.settings.json`.
+*Frame and snapping*, then *True size*, or the **1:1** button beside full screen (lit a brighter yellow while on, grey for a unit with no size of its own), sizes the output so that the picture is as large on your monitor as it was on the set, and keeps it so when you change TV unit or monitor. A set bigger than the screen is shrunk to 95% of it, and the menu says what share of true size that is. Sizing the window by hand turns it off. Full screen (the button or a double-click) keeps the true size and centres it on the monitor, the rest going black as usual. The *Default* unit has no size of its own. Seen at true size the mask is fine, often under three screen pixels to a repeat, so it shows faintly. The monitor's size is what the monitor reports; if a ruler disagrees, put the width of your main monitor's picture in millimetres as `monitorWidthMm` in `crt-me.settings.json`.
 
 `backgroundDimPercent` in `crt-me.settings.json` sets how dark the screen goes around a selected full-screen output: 0 to 100, 75 by default. It has no menu entry; save the file and it applies within a second or so.
 

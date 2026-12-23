@@ -20,18 +20,30 @@ float3 domed(float3 e, float2 uv)
     return lerp(e, side > 0.0 ? e.brg : e.gbr, amount);
 }
 
-// The coating is not even: a fixed mottle about 0.7 mm across, fading out if too fine to show.
+// One size of the coating's mottle, -1 to 1: blotches `size` millimetres across, fixed on the
+// glass, fading out where the screen's pixels are too coarse to show them.
+float mottle(float2 mm, float pixel, float size, float seed)
+{
+    float shown = saturate(size / pixel - 0.5);
+    if (shown <= 0.0)
+        return 0.0;
+    float2 at = mm / size;
+    float2 cell = floor(at), f = smoothstep(0.0, 1.0, at - cell);
+    float a = hash(float3(cell, seed)), b = hash(float3(cell + float2(1, 0), seed));
+    float c = hash(float3(cell + float2(0, 1), seed)), d = hash(float3(cell + 1.0, seed));
+    return shown * (2.0 * lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y) - 1.0);
+}
+
+// The coating is not even. Broad patches show at any size; the fine ones, within a single dash,
+// when magnified. Sizes and strength are assumed.
 float grain(float2 uv, float2 footprint)
 {
     if (phosphor.w <= 0.0)
         return 1.0;
-    float2 at = uv * picture.xy / 0.7;
-    float2 cell = floor(at), f = smoothstep(0.0, 1.0, at - cell);
-    float a = hash(float3(cell, 11.0)), b = hash(float3(cell + float2(1, 0), 11.0));
-    float c = hash(float3(cell + float2(0, 1), 11.0)), d = hash(float3(cell + 1.0, 11.0));
-    float value = lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
-    float shown = saturate(0.7 / max(footprint.x * picture.x, 0.01) - 0.5);
-    return 1.0 + phosphor.w * shown * (2.0 * value - 1.0);
+    float2 mm = uv * picture.xy;
+    float pixel = max(footprint.x * picture.x, 0.01);
+    return 1.0 + phosphor.w * (mottle(mm, pixel, 0.7, 11.0) + mottle(mm, pixel, 0.25, 12.0)
+                               + mottle(mm, pixel, 0.11, 13.0));
 }
 
 // uv and footprint are positions on the glass, in picture units. The mask is fixed there;

@@ -1,0 +1,33 @@
+{
+  "name": "Philips 17PT1565",
+  "notes": "17-inch European set. The shape of its slot mask is read off a close-up photograph, too small to be exact; the pitch in millimetres, the picture size, glass and inputs are assumed.",
+  "sources": {
+    "mask.slotPitchMm": "against pitchMm, measured from close-up photographs posted in https://forums.libretro.com/t/calling-all-crt-owners-photos-please/36593",
+    "mask.stripeFill": "measured from the same (rough)"
+  },
+  "screen": {
+    "widthMm": 325,
+    "heightMm": 244
+  },
+  "mask": {
+    "type": "slot",
+    "pitchMm": 0.65,
+    "slotPitchMm": 0.64,
+    "slotRound": 0.7,
+    "stripeFill": 0.75,
+    "slotFill": 0.82
+  },
+  "glass": {
+    "shape": "spherical",
+    "radiusMm": 700
+  },
+  "signals": [
+    "pal",
+    "c64"
+  ],
+  "inputs": [
+    "rgb",
+    "composite",
+    "rf"
+  ]
+}
