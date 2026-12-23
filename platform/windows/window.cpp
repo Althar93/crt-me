@@ -61,8 +61,8 @@ void setOutputWindowed(bool windowed)
     const bool visible = IsWindowVisible(app.hwnd) != FALSE;
     ShowWindow(app.hwnd, SW_HIDE); // the taskbar only notices a style change on showing
     LONG_PTR style = GetWindowLongPtrW(app.hwnd, GWL_EXSTYLE);
-    style = windowed ? (style & ~LONG_PTR(WS_EX_TOOLWINDOW)) | WS_EX_APPWINDOW
-                     : (style & ~LONG_PTR(WS_EX_APPWINDOW)) | WS_EX_TOOLWINDOW;
+    // The window has a hidden owner, so only this gives it a taskbar button.
+    style = windowed ? style | WS_EX_APPWINDOW : style & ~LONG_PTR(WS_EX_APPWINDOW);
     style = windowed ? style | WS_EX_NOACTIVATE : style & ~LONG_PTR(WS_EX_NOACTIVATE);
     SetWindowLongPtrW(app.hwnd, GWL_EXSTYLE, style);
     app.interactive = false;

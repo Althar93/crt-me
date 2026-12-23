@@ -434,11 +434,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         const int screenW = GetSystemMetrics(SM_CXSCREEN), screenH = GetSystemMetrics(SM_CYSCREEN);
         const int height = screenH * 3 / 5, width = height * 4 / 3;
 
+        // A window with an owner has no taskbar button and is not in Alt+Tab. A tool window is
+        // neither too, but OBS leaves tool windows out of its list, so could not record it.
+        const HWND owner = CreateWindowExW(0, L"STATIC", nullptr, WS_POPUP, 0, 0, 0, 0,
+            nullptr, nullptr, instance, nullptr);
+        winrt::check_bool(owner != nullptr);
+
         app.hwnd = CreateWindowExW(
-            WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT,
+            WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT,
             wc.lpszClassName, L"crt-me", WS_POPUP,
             (screenW - width) / 2, (screenH - height) / 2, width, height,
-            nullptr, nullptr, instance, nullptr);
+            owner, nullptr, instance, nullptr);
         winrt::check_bool(app.hwnd != nullptr);
         winrt::check_bool(SetLayeredWindowAttributes(app.hwnd, 0, 255, LWA_ALPHA));
         // Without this the overlay would capture itself.
