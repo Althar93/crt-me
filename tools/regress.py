@@ -93,7 +93,7 @@ def difference(a, b):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--update", action="store_true", help="store the output as the baseline")
-    parser.add_argument("--options", default="", help="extra render options for every case, e.g. --options=--no-boost")
+    parser.add_argument("--options", default="", help="extra render options for every case, e.g. --options=--no-bloom")
     parser.add_argument("--exe", type=pathlib.Path, default=ROOT / "build" / "Release" / "crt-me.exe")
     args = parser.parse_args()
     target = BASELINE if args.update else RESULTS

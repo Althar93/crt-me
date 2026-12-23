@@ -105,7 +105,10 @@ void Renderer::initDevice()
         {L"supplyMain.cso", supplyShader_.put()},
         {L"trailMain.cso", trailShader_.put()},
         {L"domeMain.cso", domeShader_.put()},
-        {L"burnMain.cso", burnShader_.put()}};
+        {L"burnMain.cso", burnShader_.put()},
+        {L"faceMain.cso", faceShader_.put()},
+        {L"bloomAcrossMain.cso", bloomAcrossShader_.put()},
+        {L"bloomDownMain.cso", bloomDownShader_.put()}};
     for (auto [name, shader] : pixelShaders) {
         auto code = loadShader(name);
         check_hresult(device_->CreatePixelShader(code.data(), code.size(), nullptr, shader));
@@ -283,6 +286,10 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
     const double lumaHz = connection == crt::Connection::Rf ? signal.rfLumaHz : signal.lumaHz;
     const bool card = view.card && cardView_;
     ID3D11ShaderResourceView* const picture = card ? cardView_.get() : sourceView_.get();
+    const bool mapped = settings.toneExposure > 0;
+    // Bloom goes with the tone map. Its sigma is 0.3 of a scanline, in output pixels.
+    const bool bloomed = mapped && settings.bloom && !view.linear && settings.enabled && !view.testPattern;
+    const float bloomSigma = bloomed ? 0.3f * float(height) / float(settings.signalHeight) : 0.0f;
     FrameParams p{{view.cropOrigin[0], view.cropOrigin[1], view.cropSize[0], view.cropSize[1]},
         {card ? float(cardWidth_) : sourceWidth(), card ? float(cardHeight_) : sourceHeight(), signalWidth, float(settings.signalHeight)},
         {float(width), float(height), view.borderWidth, view.testPattern ? 1.0f : 0.0f},
@@ -293,10 +300,7 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
             tube.stripeFill, tube.slotFill},
         {tube.spotDark * lineScale, tube.spotBright * lineScale,
             tube.spotHorizontal * lineSamples, tube.videoAmp * lineSamples},
-        // Boost (emulated): drive enough for white to come out as bright as the source's, which
-        // the mask then gives way to (see 10_screen). The gain was measured.
-        // Masks that pass more or less light than the one measured need less or more drive.
-        {settings.exposure * (settings.brightnessBoost ? 6.5f * (crt::maskOpen(crt::Tube{}) / crt::maskOpen(tube)) : 1.0f), settings.brightnessBoost ? 1.0f : 0.0f,
+        {settings.exposure * (mapped ? settings.toneExposure : 1.0f), 0.0f,
             // Rolling scan (emulated): depth, and one sweep every two seconds. Kept far below the
             // 3 flashes a second that can trouble people with photosensitive epilepsy.
             settings.rollingScan ? 0.35f : 0.0f, float(std::fmod(view.time * 0.5, 1.0))},
@@ -345,8 +349,8 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
         {faults.phaseError, 1.0f - faults.delayLoss, faults.delayPhase, view.readout ? 1.0f : 0.0f},
         {tube.slotRound, tube.triadPitchMm / tube.slotPitchMm, 0.0f, 0.0f},
         {view.lens[0], view.lens[1], view.lens[2], view.magnify ? 1.0f : 0.0f},
-        {view.linear ? 1.0f : 0.0f, view.toneNeutral ? 2.0f : view.toneWhite >= 0 ? 1.0f : 0.0f,
-            view.toneWhite > 0 ? 1.0f / (view.toneWhite * view.toneWhite) : 0.0f}};
+        {view.linear ? 1.0f : 0.0f, mapped ? 2.0f : view.toneWhite >= 0 ? 1.0f : 0.0f,
+            view.toneWhite > 0 ? 1.0f / (view.toneWhite * view.toneWhite) : 0.0f, bloomSigma}};
     if (settings.bleed) {
         const crt::ChromaTaps taps = crt::chromaTaps(crt::kColourCircuits[settings.bleed - 1], signal.sampleHz());
         p.colourFilter[0] = float(taps.first);
@@ -460,9 +464,22 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
     ID3D11ShaderResourceView* wear[]{settings.doming ? dome_[domeIndex_].view.get() : nullptr,
         settings.burnIn ? burn_[burnIndex_].view.get() : nullptr};
     context_->PSSetShaderResources(4, 2, wear);
+    ID3D11ShaderResourceView* glow[]{nullptr, nullptr};
+    if (bloomed) {
+        ensure(face_, width, height);
+        ensure(spread_[0], width, height);
+        ensure(spread_[1], width, height);
+        pass(faceShader_.get(), last, face_.target.get(), width, height, halo, current);
+        pass(bloomAcrossShader_.get(), face_.view.get(), spread_[0].target.get(), width, height);
+        pass(bloomDownShader_.get(), spread_[0].view.get(), spread_[1].target.get(), width, height);
+        glow[0] = face_.view.get();
+        glow[1] = spread_[1].view.get();
+    }
+    context_->PSSetShaderResources(8, 2, glow);
     pass(tubeShader_.get(), last, output, width, height, halo, current);
     ID3D11ShaderResourceView* none[]{nullptr, nullptr};
     context_->PSSetShaderResources(4, 2, none); // the next frame draws into them
+    context_->PSSetShaderResources(8, 2, none);
 }
 
 UINT Renderer::lastPresentId()

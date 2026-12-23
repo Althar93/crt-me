@@ -33,7 +33,6 @@ struct View {
     bool linear = false;           // a reference render: drawImage() gives linear light as four floats a pixel
     float toneWhite = -1;          // tone map, with the light that comes out as full white; 0: no such
                                    // light (plain Reinhard); below 0: no tone map
-    bool toneNeutral = false;      // tone map with Khronos PBR Neutral instead
     bool magnify = false;          // the magnifying glass is out, so its button is lit
     float lens[3]{};               // where it is: centre and radius (0: not on the picture)
     bool readout = false;          // the benchmark figures are up, so the bug is lit
@@ -124,6 +123,8 @@ private:
     Buffer signal_, wire_, decoded_, lines_, haloEmission_, halo_;
     winrt::com_ptr<ID3D11PixelShader> encodeShader_, decodeShader_, supplyShader_, trailShader_;
     Buffer load_[2], trail_[2], dome_[2], burn_[2];
+    Buffer face_, spread_[2]; // for bloom
+    winrt::com_ptr<ID3D11PixelShader> faceShader_, bloomAcrossShader_, bloomDownShader_;
     winrt::com_ptr<ID3D11PixelShader> domeShader_, burnShader_;
     int domeIndex_ = 0, burnIndex_ = 0;
     bool domeFresh_ = true;

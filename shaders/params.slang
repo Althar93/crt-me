@@ -9,7 +9,7 @@ cbuffer Params : register(b0)
     float4 ui;     // show controls, active zone, DPI scale, CRT enabled
     float4 mask;   // triads across, slot periods down, stripe fill, slot fill
     float4 spot;   // dark sigma, bright sigma (lines); horizontal, amp sigma (input samples)
-    float4 light;  // gain, boosted, rolling scan depth, its position down the picture
+    float4 light;  // gain, unused, rolling scan depth, its position down the picture
     float4 toRed, toGreen, toBlue; // phosphor light to linear sRGB
     float4 view;    // apparent picture size on the front plane (mm).xy, eye distance, face radius
     float4 glass;   // thickness, refractive index, curved, halation
@@ -35,7 +35,7 @@ cbuffer Params : register(b0)
     float4 colourError; // decoder phase error (radians), delayed line's size, its phase error (radians), benchmark figures on
     float4 slotEnds; // rounding of the slots' ends (0 square, 1 half circles), triad pitch over slot pitch
     float4 lens; // magnifying glass: centre.xy (output pixels), radius (0: none to show), its button is on
-    float4 tone; // x 1: hand out linear light (a reference render); y tone map: 1 Reinhard, 2 Khronos PBR Neutral; z 1/Reinhard's white point squared (0: none)
+    float4 tone; // x 1: hand out linear light (a reference render); y tone map: 1 Reinhard, 2 Khronos PBR Neutral; z 1/Reinhard's white point squared (0: none); w bloom sigma (output pixels, 0: none)
     float4 chromaTaps[16]; // the weights of colourFilter, four to a row
 };
 
@@ -47,4 +47,6 @@ Texture2D<float4> dome : register(t4);     // mask heat: here, and over the whol
 Texture2D<float4> caption : register(t6); // on-screen display over the picture; clear if unbound
 Texture2D<float4> burn : register(t5);     // how long each place has been lit
 Texture2D<float4> labelText : register(t7); // the hovered button's name
+Texture2D<float4> face : register(t8);      // for bloom: the light leaving the face,
+Texture2D<float4> spread : register(t9);    // and that light blurred
 SamplerState linearClamp : register(s0);

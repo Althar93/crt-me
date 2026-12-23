@@ -28,7 +28,7 @@ Where the display cannot physically reproduce an effect, offer an emulated versi
 |---|---|
 | Rolling scan and flicker at 60 Hz | Visible scan band, phosphor trail and flicker (a look, without the motion clarity) |
 | Very fine mask pitch | Enlarged or subpixel-aligned mask that stays visible |
-| Peak brightness in SDR | Brightness boost: weaker mask and scanline gaps, added bloom |
+| Peak brightness in SDR | Tone map and bloom |
 
 ## 2. Pipeline
 

@@ -84,7 +84,7 @@ A **typical** set (the default) has slight convergence error and corner blur, sw
 
 With the curved faceplate on, what you see is bent inward toward the edges, but clicks are not: near the edges the pointer can miss what it appears to be over. Turn curvature off when you need to click accurately.
 
-**Brightness:** a real mask blocks most of the light, so the physical picture comes out at about 16% of your display's peak (linear). *Brightness boost (emulated)*, on by default, brings it close to the source's brightness: it drives the picture harder and lets the mask fade toward white, which is not what a tube does. Turn it off in *Effects* for the physical picture.
+**Brightness:** a real mask blocks most of the light, so the physical picture comes out at about 16% of your display's peak (linear). So by default the light is scaled by 8 and brought within your display's range with the [Khronos PBR Neutral](https://github.com/KhronosGroup/ToneMapping) curve, which keeps the gaps of the mask dark. That is something done for your monitor, not by the tube. *Effects*, then *Brightness (emulated)*, chooses the exposure (2, 4 or 8), or *Off* for the physical picture. With the tone map, *Bloom (emulated)*, on by default, adds the glow a camera lens or an eye would put around bright spots: half the light is spread by 0.3 of a scanline before the curve, which keeps colours from washing out. The amounts are assumed.
 
 The tray's *Effects* menu has two parts, *Simulated* and *Emulated*.
 
@@ -109,11 +109,11 @@ Runs the same tube on a picture file, without any capture, and writes the GPU ti
 .\build\Release\crt-me.exe --render in.png out.png 1920 1440
 ```
 
-Options: `--standard pal|ntsc|c64|native`, `--unit file.json`, `--snow`, `--frame`, `--buttons`, `--full`, `--lens X Y RADIUS`, `--hover N`, `--caption text`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--boost`, `--no-boost`, `--grain 0|1|2|3`, `--exposure 2.5` (scales the light, to match a photograph), `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
+Options: `--standard pal|ntsc|c64|native`, `--unit file.json`, `--snow`, `--frame`, `--buttons`, `--full`, `--lens X Y RADIUS`, `--hover N`, `--caption text`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--tonemap off`, `--no-bloom`, `--grain 0|1|2|3`, `--exposure 2.5` (scales the light, to match a photograph), `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
 
-**Reference render:** name the output `.exr` (OpenEXR, uncompressed) and it holds the set's light as it is, to measure or to set against photographs: linear, red green and blue as floats, nothing clipped, encoded or boosted. `--exposure` scales it; at 1, a fully lit phosphor is about the monitor's white. Buttons, frame and shadow are left out.
+**Reference render:** name the output `.exr` (OpenEXR, uncompressed) and it holds the set's light as it is, to measure or to set against photographs: linear, red green and blue as floats, nothing clipped, encoded or tone mapped. `--exposure` scales it; at 1, a fully lit phosphor is about the monitor's white. Buttons, frame and shadow are left out.
 
-**Tone map (experimental):** `--tonemap W` renders without brightness boost and brings the light within the monitor's range with Reinhard's curve. `W` is the light that comes out as full white; give it the `--exposure` figure to keep a fully lit phosphor at white, or 0 for the plain curve. `--tonemap neutral` uses the [Khronos PBR Neutral](https://github.com/KhronosGroup/ToneMapping) curve instead.
+**Tone map (experimental):** `--tonemap W` brings the light within the monitor's range with Reinhard's curve. `W` is the light that comes out as full white; give it the `--exposure` figure to keep a fully lit phosphor at white, or 0 for the plain curve. `--tonemap neutral` uses the [Khronos PBR Neutral](https://github.com/KhronosGroup/ToneMapping) curve, as the program does; `--tonemap off` leaves the light as it is.
 
 The overlay is left out of screenshots and of screen or window capture, so that it does not film itself. To record it, use OBS's *Game Capture* source, set to capture a specific window, and pick `crt-me.exe`.
 

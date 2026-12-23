@@ -7,10 +7,10 @@
     python tools/mask_sheet.py --zoom                   how each mask holds up as the output shrinks or grows
     python tools/mask_sheet.py --docs                   remake the pictures on docs/07-masks.md
 
-Writes boost-on.png (as seen by default) and boost-off.png (the mask itself). Each panel is the
+Writes default.png (as seen by default) and tube.png (the mask itself, without the tone map). Each panel is the
 same few millimetres of screen, rendered by crt-me.exe from flat white, grey, red and dim red.
 With --zoom it writes zoom-area.png (the same patch of screen at each size, its pixels enlarged)
-and zoom-pixels.png (the pixels as they are, where moire would show), from grey with boost on. Each
+and zoom-pixels.png (the pixels as they are, where moire would show), from grey as seen by default. Each
 size is given in output pixels per mask repeat, and "light" is the patch's mean brightness in linear
 light, which should hardly change with size.
 Changes to unit files show at once; changes to shaders or code need --build. Needs Pillow.
@@ -75,7 +75,7 @@ def make_source(path):
     image.save(path)
 
 
-def render(path, unit, scale, boost, source, temp, grain=0):
+def render(path, unit, scale, seen, source, temp, grain=0):
     """The set drawn at a number of pixels to a millimetre (fewer, if that would be too large)."""
     height_mm = unit.get("screen", {}).get("heightMm", 203)
     scale = min(scale, LARGEST / (height_mm * 4 / 3))
@@ -86,7 +86,7 @@ def render(path, unit, scale, boost, source, temp, grain=0):
     subprocess.run([str(EXE), "--render", str(source), str(rendered), str(width), str(height),
                     "--unit", str(path), "--standard", "ntsc", "--input", "rgb", "--flat",
                     "--no-halation", "--no-trails", "--grain", str(grain), "--condition", "faultless",
-                    "--boost" if boost else "--no-boost"], check=True)
+                    *([] if seen else ["--tonemap", "off"])], check=True)
     with Image.open(rendered) as image:
         image = image.convert("RGB")
     rendered.unlink()
@@ -100,9 +100,9 @@ def around(image, patch, width, height):
     return (cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2)
 
 
-def close_ups(path, unit, boost, source, temp):
+def close_ups(path, unit, seen, source, temp):
     """The four panels of one unit."""
-    image, scale = render(path, unit, 20.0, boost, source, temp)
+    image, scale = render(path, unit, 20.0, seen, source, temp)
     half_w, half_h = round(AREA_MM[0] * scale / 2), round(AREA_MM[1] * scale / 2)
     return [image.crop(tuple(map(int, around(image, i, 2 * half_w, 2 * half_h)))).resize(PANEL, Image.LANCZOS)
             for i in range(len(PATCHES))]
@@ -157,7 +157,7 @@ def true_size(units, scale, path):
 
 
 def grain_cards(units, out):
-    """White, close up, at each strength of the emulated phosphor grain, with the mask itself (boost off)."""
+    """White, close up, at each strength of the emulated phosphor grain, with the mask itself (no tone map)."""
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
         temp = pathlib.Path(folder)
@@ -248,12 +248,12 @@ def make(units, zoom, out, against):
                 write(titles, rows[kind], out, kind, against)
             return
         titles = [name for name, _, _ in PATCHES]
-        for boost in (True, False):
-            kind = "boost-on" if boost else "boost-off"
+        for seen in (True, False):
+            kind = "default" if seen else "tube"
             rows = []
             for path, unit in units:
                 print(f"{kind}: {path.stem}", flush=True)
-                rows.append((path, unit, close_ups(path, unit, boost, source, temp)))
+                rows.append((path, unit, close_ups(path, unit, seen, source, temp)))
             write(titles, rows, out, kind, against)
 
 
@@ -290,7 +290,7 @@ def main():
     for screen, scale in SCREENS:  # PNG: no compression marks
         true_size(read_units(None), scale, images / f"masks-true-size-{screen}.png")
     grain_cards(read_units(PAGE_GRAIN_UNITS), out)
-    for sheet_name, page_name in (("grain", "masks-grain"), ("boost-on", "masks-boost-on"), ("boost-off", "masks-boost-off"),
+    for sheet_name, page_name in (("grain", "masks-grain"), ("default", "masks-default"), ("tube", "masks-tube"),
                                   ("zoom-area", "masks-zoom")):
         with Image.open(out / f"{sheet_name}.png") as image:
             image.save(images / f"{page_name}.jpg", quality=90)

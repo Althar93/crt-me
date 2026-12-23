@@ -26,7 +26,8 @@ void visit(UserState& s, Flag flag, Number number, Rect rect)
     number(L"setCondition", t.condition, 0, 2);
     number(L"colourBleed", t.bleed, 0, 2);
     number(L"room", t.room, 0, 2);             // dark, dim, lit
-    flag(L"brightnessBoost", t.brightnessBoost);
+    number(L"toneMapExposure", t.toneExposure, 0, 8);
+    flag(L"bloom", t.bloom);
     flag(L"whitePoint9300K", t.white9300K);
     flag(L"curvedGlass", t.curved);
     flag(L"halation", t.halation);

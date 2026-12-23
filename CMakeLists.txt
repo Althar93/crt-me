@@ -48,7 +48,8 @@ set(SHADER_OUT "")
 foreach(pair "vsMain:vs_5_0" "signalMain:ps_5_0" "linesMain:ps_5_0" "tubeMain:ps_5_0"
     "haloEmissionMain:ps_5_0" "haloMain:ps_5_0"
     "encodeMain:ps_5_0" "decodeMain:ps_5_0"
-    "supplyMain:ps_5_0" "trailMain:ps_5_0" "domeMain:ps_5_0" "burnMain:ps_5_0")
+    "supplyMain:ps_5_0" "trailMain:ps_5_0" "domeMain:ps_5_0" "burnMain:ps_5_0"
+    "faceMain:ps_5_0" "bloomAcrossMain:ps_5_0" "bloomDownMain:ps_5_0")
   string(REPLACE ":" ";" parts ${pair})
   list(GET parts 0 entry)
   list(GET parts 1 profile)

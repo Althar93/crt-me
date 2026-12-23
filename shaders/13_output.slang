@@ -29,7 +29,80 @@ float3 pbrNeutral(float3 colour)
     return lerp(colour, newPeak.xxx, g);
 }
 
-float4 screenPixel(float4 position)
+// The light leaving the face at a point of it: phosphors, then the room on the glass.
+float3 faceColour(float2 uv, float2 footprint, float2 pixel, float3 incoming, float3 normal)
+{
+    bool curved = glass.z > 0.5;
+    bool onPicture = all(uv >= 0.0) && all(uv <= 1.0);
+    float3 e = 0;
+    if (power.z > 0.0)
+    {
+        e = tube(uv, footprint, pixel);
+        if (glass.w > 0.5 && onPicture)
+            e += second.SampleLevel(linearClamp, uv, 0).rgb;
+        e = impurity(e * screenGain(uv) * rollingScanGain(uv), uv);
+    }
+    if (collapse.x > 0.0)
+        e += afterglow(uv) * slotMask(uv, footprint, pixel) * light.x;
+    float3 colour = float3(dot(toRed.rgb, e), dot(toGreen.rgb, e), dot(toBlue.rgb, e));
+
+    // Room light: diffusely off the screen (in and out through the tint) ...
+    if (onPicture)
+        colour += room.x * room.w * room.z * room.z;
+    // ... and mirrored by the front surface.
+    float cosIn = saturate(-dot(incoming, normal));
+    float f0 = pow((glass.y - 1.0) / (glass.y + 1.0), 2.0);
+    float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosIn, 5.0);
+    float3 mirrored = curved ? reflect(incoming, normal) : reflect(incoming, float3(0, 0, 1));
+    colour += fresnel * roomRadiance(mirrored);
+    return colour;
+}
+
+// Bloom (emulated): the glow of a camera lens or an eye around bright spots, which fills the gaps
+// of the mask before the tone curve, so that the curve works on something nearer the colour seen.
+// Its size is set by the program (tone.w) and its share is assumed.
+static const float bloomShare = 0.5;
+
+[shader("fragment")]
+float4 faceMain(float4 position : SV_Position) : SV_Target
+{
+    float3 incoming, normal;
+    float2 traced = phosphorPoint(position.xy, incoming, normal);
+    bool curved = glass.z > 0.5;
+    float2 uv = curved ? traced : position.xy / target.xy;
+    float2 footprint = curved ? max(abs(ddx(traced)) + abs(ddy(traced)), 1e-5) : 1.0 / target.xy;
+    return float4(faceColour(uv, footprint, position.xy, incoming, normal), 1.0);
+}
+
+// One direction of a Gaussian, tone.w pixels in sigma.
+float4 blurred(float2 position, int2 along)
+{
+    int reach = min(int(ceil(2.5 * tone.w)), 32);
+    int2 size = int2(target.xy);
+    float3 sum = 0;
+    float total = 0;
+    for (int i = -reach; i <= reach; ++i)
+    {
+        float weight = exp(-0.5 * float(i * i) / (tone.w * tone.w));
+        sum += weight * source.Load(int3(clamp(int2(position) + i * along, int2(0, 0), size - 1), 0)).rgb;
+        total += weight;
+    }
+    return float4(sum / total, 1.0);
+}
+
+[shader("fragment")]
+float4 bloomAcrossMain(float4 position : SV_Position) : SV_Target
+{
+    return blurred(position.xy, int2(1, 0));
+}
+
+[shader("fragment")]
+float4 bloomDownMain(float4 position : SV_Position) : SV_Target
+{
+    return blurred(position.xy, int2(0, 1));
+}
+
+float4 screenPixel(float4 position, bool magnified)
 {
     // Traced before any branch, because the derivatives need every pixel.
     float3 incoming, normal;
@@ -46,28 +119,16 @@ float4 screenPixel(float4 position)
         return float4(1.0, 0.6, 0.0, 1);
     if (ui.w > 0.5)
     {
-        bool onPicture = all(uv >= 0.0) && all(uv <= 1.0);
-        float3 e = 0;
-        if (power.z > 0.0)
+        // With bloom the face has been worked out already, for the blur to be taken from. Only
+        // under the magnifying glass is it worked out afresh, to come out sharp.
+        float3 colour;
+        if (tone.w <= 0.0)
+            colour = faceColour(uv, footprint, position.xy, incoming, normal);
+        else
         {
-            e = tube(uv, footprint, position.xy);
-            if (glass.w > 0.5 && onPicture)
-                e += second.SampleLevel(linearClamp, uv, 0).rgb;
-            e = impurity(e * screenGain(uv) * rollingScanGain(uv), uv);
+            colour = magnified ? faceColour(uv, footprint, position.xy, incoming, normal) : face.Load(int3(position.xy, 0)).rgb;
+            colour = lerp(colour, spread.SampleLevel(linearClamp, position.xy / target.xy, 0).rgb, bloomShare);
         }
-        if (collapse.x > 0.0)
-            e += afterglow(uv) * slotMask(uv, footprint, position.xy) * light.x;
-        float3 colour = float3(dot(toRed.rgb, e), dot(toGreen.rgb, e), dot(toBlue.rgb, e));
-
-        // Room light: diffusely off the screen (in and out through the tint) ...
-        if (onPicture)
-            colour += room.x * room.w * room.z * room.z;
-        // ... and mirrored by the front surface.
-        float cosIn = saturate(-dot(incoming, normal));
-        float f0 = pow((glass.y - 1.0) / (glass.y + 1.0), 2.0);
-        float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosIn, 5.0);
-        float3 mirrored = curved ? reflect(incoming, normal) : reflect(incoming, float3(0, 0, 1));
-        colour += fresnel * roomRadiance(mirrored);
         if (tone.x > 0.5)
             return float4(colour, 1.0);
         if (tone.y > 1.5)
@@ -290,7 +351,7 @@ float4 tubeMain(float4 position : SV_Position) : SV_Target
     float4 shown = position;
     if (fromLens < lens.z)
         shown.xy = lens.xy + (position.xy - lens.xy) / 3.0;
-    float4 pixel = screenPixel(shown);
+    float4 pixel = screenPixel(shown, fromLens < lens.z);
     if (lens.z > 0.0 && target.w < 0.5) // its rim
         pixel = lerp(pixel, float4(1.0, 0.9, 0.0, 1.0), saturate(1.5 * ui.z - abs(fromLens - lens.z) + 0.5));
     float3 control = float3(0, 0, 0);

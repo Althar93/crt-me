@@ -9,6 +9,7 @@
 //   linesMain                   04_beam
 //   trailMain, supplyMain, domeMain, burnMain       06_supply
 //   haloEmissionMain, haloMain  08_halation
+//   faceMain, bloomAcrossMain, bloomDownMain    13_output   (with bloom only)
 //   tubeMain                    13_output, which calls 05, 07, 09, 10, 11 and 12
 // A part may only use what is included above it.
 

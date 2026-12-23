@@ -4,12 +4,15 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- The picture is now brightened with a tone map (Khronos PBR Neutral, exposure 8) by default, which keeps the gaps of the mask dark. *Effects*, *Brightness (emulated)* also offers exposures 2 and 4, and off.
+- Brightness boost is gone, the tone map having taken its place, and with it `--render`'s `--boost` and `--no-boost`. `--tonemap off` renders the tube's own light.
+- *Bloom (emulated)* spreads light around bright spots ahead of the tone map, so that colours keep their strength.
 - A screenshot taken while the magnifying glass is on the picture, as with `Ctrl+Alt+P`, now includes it.
 - OBS's *Game Capture* can now pick the single overlay window, not only a separate output.
 - Now under the GNU General Public License, version 3 only. Versions 0.1.0 to 0.6.0 stay under the MIT licence.
 - `Ctrl+Alt+P` saves a screenshot from any program. The key is `screenshotHotkey` in the settings file.
-- `--render` writes a reference render to an OpenEXR (`.exr`) file: linear light as floats, unclipped and without brightness boost.
-- Experimental: `--render --tonemap W` brightens with a tone curve (Reinhard's, or `neutral` for Khronos PBR Neutral) instead of brightness boost.
+- `--render` writes a reference render to an OpenEXR (`.exr`) file: linear light as floats, unclipped.
+- Experimental: `--render --tonemap W` brightens with a tone curve (Reinhard's, or `neutral` for Khronos PBR Neutral).
 - The tray menu calls the *Room* setting *Glare*.
 - A bug button beside the magnifying glass shows or hides the frame rate and latency. The window can now be no narrower than 480 pixels.
 - A magnifying glass button beside the screenshot folder: a lens follows the pointer and shows the CRT picture three times as large.

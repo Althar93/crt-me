@@ -26,13 +26,13 @@ The program does the same for the whole picture with *Frame and snapping*, then 
 
 ## Close up
 
-Each panel is 9 x 6 mm of screen. As seen by default, with brightness boost on, which gives up mask contrast in bright areas:
+Each panel is 9 x 6 mm of screen. As seen by default, with the tone map and bloom:
 
-![Every unit's mask close up, with brightness boost on](images/masks-boost-on.jpg)
+![Every unit's mask close up, as seen by default](images/masks-default.jpg)
 
-With brightness boost off, which shows the mask itself:
+The tube's own light, without the tone map, which shows the mask itself:
 
-![Every unit's mask close up, with brightness boost off](images/masks-boost-off.jpg)
+![Every unit's mask close up, without the tone map](images/masks-tube.jpg)
 
 ## From small to large
 
@@ -44,7 +44,7 @@ One unit of each kind, the same patch of screen drawn with 1.5 to 12 output pixe
 
 A real tube's phosphor coating is not quite even. CRT-me imitates that with a fixed mottle, broad patches and finer blotches within each dash. This is **emulated**: its sizes and strengths are chosen by eye, not measured. It is on at *Medium* by default, and set under *Effects*, *Phosphor grain* in the tray.
 
-Each panel is 4.5 x 3 mm of white, with brightness boost off:
+Each panel is 4.5 x 3 mm of white, without the tone map:
 
 ![Four units' masks with phosphor grain off, low, medium and high](images/masks-grain.jpg)
 

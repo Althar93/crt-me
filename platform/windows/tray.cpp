@@ -139,7 +139,13 @@ void showTrayMenu()
         });
         item(kMenuBurnIn, L"Burn-in (emulated, sped up)", s.burnIn);
         item(kMenuRollingScan, L"Rolling scan (emulated)", s.rollingScan);
-        item(kMenuBoost, L"Brightness boost (emulated)", s.brightnessBoost);
+        group(L"Brightness (emulated)", [&] {
+            item(kMenuTone2, L"Tone mapped, exposure 2", s.toneExposure == 2.0f);
+            item(kMenuTone4, L"Tone mapped, exposure 4", s.toneExposure == 4.0f);
+            item(kMenuTone8, L"Tone mapped, exposure 8", s.toneExposure == 8.0f);
+            item(kMenuBrightOff, L"Off: the tube's own light", s.toneExposure == 0);
+        });
+        item(kMenuBloom, L"Bloom, with the tone map (emulated)", s.bloom, s.toneExposure > 0);
         item(kMenuExactMask, L"Pixel-exact mask (emulated)", s.exactMask);
         item(kMenuSoftEdge, L"Shadow around the set (emulated)", s.softEdge);
     });
@@ -233,7 +239,11 @@ void menuCommand(UINT id)
         }
         break;
     case kMenuCrt: app.settings.enabled = !app.settings.enabled; break;
-    case kMenuBoost: app.settings.brightnessBoost = !app.settings.brightnessBoost; break;
+    case kMenuBrightOff: app.settings.toneExposure = 0; break;
+    case kMenuTone2: app.settings.toneExposure = 2.0f; break;
+    case kMenuTone4: app.settings.toneExposure = 4.0f; break;
+    case kMenuTone8: app.settings.toneExposure = 8.0f; break;
+    case kMenuBloom: app.settings.bloom = !app.settings.bloom; break;
     case kMenuExactMask: app.settings.exactMask = !app.settings.exactMask; break;
     case kMenuSoftEdge: app.settings.softEdge = !app.settings.softEdge; break;
     case kMenuSaturation: app.settings.saturation = !app.settings.saturation; break;

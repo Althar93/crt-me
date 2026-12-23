@@ -133,7 +133,8 @@ struct Settings {
     bool faintTail = true;        // a dim glow that lingers after the light has gone
     int grain = 2;                // emulated: uneven phosphor coating; off, low, medium, high
     bool burnIn = false;          // emulated and sped up: what stays on screen wears the phosphor
-    bool brightnessBoost = true;  // emulated: not something the tube does
+    bool bloom = true;            // emulated: with the tone map, a glow around bright spots
+    float toneExposure = 8;       // emulated: above 0, the light is scaled by this and tone mapped to suit the monitor
     float exposure = 1.0f;        // the light, scaled as a camera would, for matching photographs
     bool curved = true;
     bool halation = true;

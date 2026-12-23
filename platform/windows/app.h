@@ -72,7 +72,7 @@ constexpr ULONGLONG kIntroMs = 4000; // controls stay up this long after showing
 
 enum MenuId : UINT {
     kMenuEdit = 100, kMenuAspect, kMenuExit,
-    kMenuCrt, kMenuBoost, kMenuWhite9300, kMenuWhiteD65, kMenuSignal256, kMenuSignal320, kMenuSignal410, kMenuSignal640,
+    kMenuCrt, kMenuWhite9300, kMenuWhiteD65, kMenuSignal256, kMenuSignal320, kMenuSignal410, kMenuSignal640,
     kMenuCurved, kMenuHalation, kMenuRoomDark, kMenuRoomDim, kMenuRoomLit,
     kMenuRgb, kMenuSVideo, kMenuComposite, kMenuRf, kMenuLines240, kMenuLines288, kMenuFrames,
     kMenuPal, kMenuNtsc, kMenuC64, kMenuNative,
@@ -82,6 +82,7 @@ enum MenuId : UINT {
     kMenuUnitBuiltIn, kMenuUnitFolder, kMenuExactMask, kMenuSoftEdge, kMenuAbout, kMenuDocs, kMenuReadout, kMenuTestCard, kMenuWarmUp, kMenuShutDown,
     kMenuReset, kMenuLock, kMenuRepair, kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrainOff, kMenuGrainLow, kMenuGrainMedium, kMenuGrainHigh, kMenuBurnIn,
     kMenuTrueSize,
+    kMenuBrightOff, kMenuTone2, kMenuTone4, kMenuTone8, kMenuBloom,
     kMenuUnitFirst = 1000, // one for each file in the units folder
 };
 

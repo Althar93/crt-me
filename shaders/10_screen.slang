@@ -90,18 +90,6 @@ float3 tube(float2 uv, float2 footprint, float2 pixel)
     float2 covered = saturate(uv / footprint + 0.5) * saturate((1.0 - uv) / footprint + 0.5);
     float3 slots = slotMask(uv, footprint, pixel);
     float3 lit = emission * slots * light.x;
-    if (light.y > 0.5)
-    {
-        // Boost (emulated): the source's brightness with as much of the mask as still fits.
-        // `level` is the light without a mask and `pattern` averages to 1, so the average is
-        // kept. The mask's swing is full in the shadows and shrinks toward white, where bright
-        // phosphors would have nowhere to go; a little is always left to be seen.
-        float3 level = emission * mean * light.x;
-        float3 pattern = slots / mean;
-        float3 room = max(1.0 - level, 0.0) / (1.0 / mean - 1.0);
-        float3 swing = min(level, max(room, 0.12 * level));
-        lit = level + swing * (pattern - 1.0);
-    }
     // Worn phosphor gives less, and the coating's unevenness is in the light it gives.
     if (wear.y > 0.0)
         lit *= 1.0 - wear.y * saturate(burn.SampleLevel(linearClamp, uv, 0).rgb);
