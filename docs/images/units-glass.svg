@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="660" viewBox="0 0 1080 660">
+<rect width="1080" height="660" fill="#6f6dc7"/>
+<rect x="10" y="10" width="1060" height="640" fill="#37358f"/>
+<text x="30.0" y="34.0" font-family="Arial,sans-serif" font-size="22" text-anchor="start" fill="#ffffff" font-weight="bold">The screen and its glass</text>
+<text x="30.0" y="76.0" font-family="Arial,sans-serif" font-size="16" text-anchor="start" fill="#ffffff" font-weight="bold">Seen from the front</text>
+<rect x="60.0" y="100.0" width="320.0" height="240.0" rx="18.0" fill="#6f6dc7" stroke="#ffffff" stroke-width="2"/>
+<line x1="60.0" y1="366.0" x2="380.0" y2="366.0" stroke="#c8ca70" stroke-width="1.5"/>
+<polygon points="380.0,366.0 371.6,362.7 371.6,369.3" fill="#c8ca70"/>
+<polygon points="60.0,366.0 68.4,369.3 68.4,362.7" fill="#c8ca70"/>
+<text x="220.0" y="388.0" font-family="Arial,sans-serif" font-size="15" text-anchor="middle" fill="#c8ca70" font-weight="normal">screen.widthMm</text>
+<line x1="404.0" y1="100.0" x2="404.0" y2="340.0" stroke="#c8ca70" stroke-width="1.5"/>
+<polygon points="404.0,340.0 407.3,331.6 400.7,331.6" fill="#c8ca70"/>
+<polygon points="404.0,100.0 400.7,108.4 407.3,108.4" fill="#c8ca70"/>
+<text x="414.0" y="224.0" font-family="Arial,sans-serif" font-size="15" text-anchor="start" fill="#c8ca70" font-weight="normal">screen.heightMm</text>
+<text x="220.0" y="215.0" font-family="Arial,sans-serif" font-size="15" text-anchor="middle" fill="#c3c2f2" font-weight="normal">visible picture</text>
+<text x="560.0" y="76.0" font-family="Arial,sans-serif" font-size="16" text-anchor="start" fill="#ffffff" font-weight="bold">Cut across the middle, seen from above</text>
+<path d="M 578.0 244.8 A 520 520 0 0 0 1002.0 244.8 L 983.3 202.8 A 474 474 0 0 1 596.7 202.8 Z" fill="#6f6dc7" stroke="#ffffff" stroke-width="2"/>
+<path d="M 598.4 199.2 A 470 470 0 0 0 981.6 199.2" fill="none" stroke="#99db92" stroke-width="6"/>
+<text x="590.0" y="150.0" font-family="Arial,sans-serif" font-size="13" text-anchor="start" fill="#99db92" font-weight="normal">phosphor, on the inside face</text>
+<line x1="660.0" y1="156.0" x2="653.4" y2="213.0" stroke="#99db92" stroke-width="1"/>
+<circle cx="790" cy="120" r="4" fill="#c8ca70"/>
+<text x="790.0" y="108.0" font-family="Arial,sans-serif" font-size="13" text-anchor="middle" fill="#c3c2f2" font-weight="normal">centre of curvature (not to scale)</text>
+<line x1="790.0" y1="120.0" x2="973.2" y2="256.7" stroke="#c8ca70" stroke-width="1.5" stroke-dasharray="7 4"/>
+<polygon points="973.2,256.7 968.5,249.0 964.5,254.3" fill="#c8ca70"/>
+<text x="912.0" y="156.0" font-family="Arial,sans-serif" font-size="15" text-anchor="start" fill="#c8ca70" font-weight="normal">glass.radiusMm</text>
+<text x="912.0" y="174.0" font-family="Arial,sans-serif" font-size="13" text-anchor="start" fill="#c8ca70" font-weight="normal">to the FRONT face</text>
+<line x1="709.8" y1="237.2" x2="702.0" y2="282.5" stroke="#c8ca70" stroke-width="1.5"/>
+<polygon points="702.0,282.5 706.7,274.8 700.1,273.7" fill="#c8ca70"/>
+<polygon points="709.8,237.2 705.1,244.8 711.7,246.0" fill="#c8ca70"/>
+<text x="694.0" y="304.5" font-family="Arial,sans-serif" font-size="15" text-anchor="end" fill="#c8ca70" font-weight="normal">glass.thicknessMm</text>
+<line x1="790.0" y1="294.0" x2="790.0" y2="455.0" stroke="#c8ca70" stroke-width="1.5"/>
+<polygon points="790.0,455.0 793.3,446.6 786.7,446.6" fill="#c8ca70"/>
+<polygon points="790.0,294.0 786.7,302.4 793.3,302.4" fill="#c8ca70"/>
+<text x="802.0" y="400.0" font-family="Arial,sans-serif" font-size="15" text-anchor="start" fill="#c8ca70" font-weight="normal">glass.viewingDistanceMm</text>
+<text x="802.0" y="418.0" font-family="Arial,sans-serif" font-size="13" text-anchor="start" fill="#c3c2f2" font-weight="normal">eye to the middle of the front face</text>
+<ellipse cx="790" cy="468" rx="20" ry="11" fill="#37358f" stroke="#ffffff" stroke-width="2"/><circle cx="790" cy="468" r="6" fill="#ffffff"/>
+<text x="790.0" y="498.0" font-family="Arial,sans-serif" font-size="15" text-anchor="middle" fill="#c3c2f2" font-weight="normal">viewer</text>
+<text x="505.0" y="392.0" font-family="Arial,sans-serif" font-size="13" text-anchor="start" fill="#ffffff" font-weight="normal">glass.index: refractive index of the glass</text>
+<text x="505.0" y="412.0" font-family="Arial,sans-serif" font-size="13" text-anchor="start" fill="#ffffff" font-weight="normal">glass.transmission: how much the tint passes</text>
+<text x="30.0" y="450.0" font-family="Arial,sans-serif" font-size="16" text-anchor="start" fill="#c8ca70" font-weight="bold">glass.shape</text>
+<path d="M 40 490 Q 95 470 150 490 Q 164 530 150 570 Q 95 590 40 570 Q 26 530 40 490 Z" fill="#6f6dc7" stroke="#ffffff" stroke-width="2"/>
+<text x="95.0" y="612.0" font-family="Arial,sans-serif" font-size="14" text-anchor="middle" fill="#ffffff" font-weight="bold">spherical</text>
+<text x="95.0" y="630.0" font-family="Arial,sans-serif" font-size="12" text-anchor="middle" fill="#c3c2f2" font-weight="normal">curved across and down</text>
+<path d="M 205 488 Q 260 470 315 488 L 315 570 Q 260 552 205 570 Z" fill="#6f6dc7" stroke="#ffffff" stroke-width="2"/>
+<text x="260.0" y="612.0" font-family="Arial,sans-serif" font-size="14" text-anchor="middle" fill="#ffffff" font-weight="bold">cylindrical</text>
+<text x="260.0" y="630.0" font-family="Arial,sans-serif" font-size="12" text-anchor="middle" fill="#c3c2f2" font-weight="normal">curved across, straight down</text>
+<rect x="370.0" y="480.0" width="110.0" height="90.0" rx="4.0" fill="#6f6dc7" stroke="#ffffff" stroke-width="2"/>
+<text x="425.0" y="612.0" font-family="Arial,sans-serif" font-size="14" text-anchor="middle" fill="#ffffff" font-weight="bold">flat</text>
+<text x="425.0" y="630.0" font-family="Arial,sans-serif" font-size="12" text-anchor="middle" fill="#c3c2f2" font-weight="normal">no curve; radius unused</text>
+</svg>

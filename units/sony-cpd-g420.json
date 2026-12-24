@@ -1,0 +1,37 @@
+{
+  "name": "Sony CPD-G420 PC monitor",
+  "notes": "A 19-inch FD Trinitron computer monitor. It draws the source's own lines and pixels; low VGA modes, which the real monitor draws with every line twice, are not doubled here. Size and mask pitch are sourced. The beam, glass, phosphors and damper wires are assumed. At window sizes the grille is too fine to see without magnifying.",
+  "sources": {
+    "screen": "https://www.sony.jp/cat/products/CPD-G420/spec.html (352 x 264 mm picture at 4:3)",
+    "mask": "https://www.sony.jp/cat/products/CPD-G420/spec.html (aperture grille, 0.24-0.25 mm)",
+    "glass.shape": "https://crtdatabase.com/crts/sony/sony-cpd-g420s (flat FD Trinitron; the G420S variant)",
+    "inputs": "https://www.sony.jp/cat/products/CPD-G420/spec.html (analogue RGB)"
+  },
+  "screen": {
+    "widthMm": 352,
+    "heightMm": 264
+  },
+  "mask": {
+    "type": "grille",
+    "pitchMm": 0.24,
+    "stripeFill": 0.7,
+    "damperWires": 2
+  },
+  "beam": {
+    "spotDark": 0.1,
+    "spotBright": 0.15,
+    "horizontalSpot": 0.1,
+    "videoAmp": 0.06
+  },
+  "glass": {
+    "shape": "flat"
+  },
+  "inputs": [
+    "rgb"
+  ],
+  "input": "rgb",
+  "signals": [
+    "native"
+  ],
+  "signal": "native"
+}

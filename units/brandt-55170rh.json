@@ -1,0 +1,35 @@
+{
+  "name": "Brandt 55170 RH",
+  "notes": "21-inch European set (Thomson TX807 chassis), RGB through SCART. The beam's width and the video amplifier's softness are fitted to photographs of the 240p Test Suite's grid on this set; the two cannot be told apart that way, and the grid was rebuilt from the photographs. The size in millimetres, mask, glass, spot height and phosphors are assumed. A SECAM set; SECAM is not simulated.",
+  "sources": {
+    "beam.horizontalSpot": "fitted to khaz's photographs in https://www.retrogameboards.com/t/project-help-crt-4-3-circles-photo-gallery/708",
+    "beam.videoAmp": "fitted to the same",
+    "screen": "21 inches, stated in the same post; the visible size is assumed",
+    "inputs": "RGB through SCART, stated in the same post; composite and aerial are assumed"
+  },
+  "screen": {
+    "widthMm": 406,
+    "heightMm": 305
+  },
+  "mask": {
+    "type": "slot",
+    "pitchMm": 0.75,
+    "slotPitchMm": 0.82,
+    "slotRound": 0.7,
+    "stripeFill": 0.7,
+    "slotFill": 0.85
+  },
+  "beam": {
+    "horizontalSpot": 0.25,
+    "videoAmp": 0.18
+  },
+  "glass": {
+    "shape": "spherical",
+    "radiusMm": 850
+  },
+  "inputs": [
+    "rgb",
+    "composite",
+    "rf"
+  ]
+}

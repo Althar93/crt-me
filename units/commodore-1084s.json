@@ -1,11 +1,12 @@
 {
   "name": "Commodore 1084S monitor",
-  "notes": "Pitch, mask and size are sourced. The glass, beam and phosphor figures are assumed. Sources disagree on the mask of the 1084S-P variant (one says shadow mask).",
+  "notes": "Pitch, mask and size are sourced. The video amplifier's softness is chosen so that the 640 columns its manual claims over RGB can still be told apart; the spot, glass and phosphor figures are assumed. Sources disagree on the mask: one manual says in-line dot, another slotted triplet, and a database lists the 1084S-P as a shadow mask.",
   "sources": {
     "mask.type": "https://bigbookofamigahardware.com/bboah/Product.aspx?id=850",
     "mask.pitchMm": "https://bigbookofamigahardware.com/bboah/Product.aspx?id=850",
     "screen": "13 inch viewable, same page",
-    "inputs": "same page: RGB, composite, separated luma/chroma"
+    "inputs": "same page: RGB, composite, separated luma/chroma",
+    "beam.videoAmp": "inferred from https://www.manualslib.com/manual/1301572/Commodore-1084s.html?page=18 (640 lines in center, RGB mode)"
   },
   "screen": {
     "widthMm": 264,
@@ -20,7 +21,8 @@
   "beam": {
     "spotDark": 0.18,
     "spotBright": 0.27,
-    "horizontalSpot": 0.3
+    "horizontalSpot": 0.3,
+    "videoAmp": 0.15
   },
   "glass": {
     "shape": "spherical",

@@ -40,6 +40,6 @@ The size of the overlay window is yours to choose: a unit sets the proportions o
 
 ## How far to trust the supplied files
 
-They are not measurements. Makers rarely published mask pitch, and no curvature, spot size or phosphor data was found for any of these sets. Each file's `sources` lists what has a source; **treat everything else as assumed**. Corrections from a real set or a service manual are welcome.
+They are not measurements. Makers rarely published mask pitch, and no curvature, spot size or phosphor data was found for any of these sets. Each file's `sources` lists what has a source; **treat everything else as assumed**. Corrections from a real set or a service manual are welcome. [TV units: values and where they come from](../docs/08-units.md) lists every figure of every set. After changing a unit file, rebuild that page with `python tools/make_units_doc.py`. Its two drawings come from `python tools/make_units_diagrams.py`.
 
 Not modelled for any set: its own decoder, comb filter, or faults peculiar to the model.

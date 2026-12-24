@@ -1,10 +1,10 @@
 {
   "name": "Default",
-  "notes": "Not a real set: a flat-faced tube as tall as a 24-inch 16:9 LCD and as wide as the source needs, so nothing is stretched or barred. Every figure is assumed.",
+  "notes": "Not a real set: a flat-faced tube as tall as your monitor, built for whatever resolution it is fed, and as wide as the source needs, so nothing is stretched or barred. Every figure is assumed; the 13-inch size written here is arbitrary and used only where the monitor's size is not known, and by the offline render.",
   "sources": {},
   "screen": {
-    "widthMm": 531,
-    "heightMm": 299,
+    "widthMm": 264,
+    "heightMm": 198,
     "source": "match"
   },
   "mask": {

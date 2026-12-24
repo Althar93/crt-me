@@ -404,7 +404,7 @@ int unitTest(const std::wstring& reportPath)
     } while (!app.unitFile.empty() && sets < 50);
     const bool named = app.captionUntil != 0;
     run(2600);
-    const bool cycled = sets == 16 && app.tube.mask == crt::Mask::Slot && named && app.captionUntil == 0;
+    const bool cycled = sets == 18 && app.tube.mask == crt::Mask::Slot && named && app.captionUntil == 0;
     fprintf(report, "sets_cycled=%d\ncycle_and_name=%d\n", sets, cycled);
     pass = pass && cycled;
     // Reset puts changed settings and the built-in set back.
@@ -669,6 +669,17 @@ int unitTest(const std::wstring& reportPath)
     fprintf(report, "steady_no_wear=%d\nwear_after_shaking=%d\nrepaired_by_reset=%d\n", steady, worn,
         app.settings.wearPercent == 0);
     pass = pass && steady && worn > 0 && app.settings.wearPercent == 0;
+    // The Default set is as tall as the monitor it is on.
+    app.monitorWidthMm = 800;
+    chooseUnit(kDefaultUnit);
+    MONITORINFO mine{sizeof(mine)};
+    GetMonitorInfoW(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST), &mine);
+    const long longer = std::max(mine.rcMonitor.right - mine.rcMonitor.left, mine.rcMonitor.bottom - mine.rcMonitor.top);
+    const bool monitorTall = !(mine.dwFlags & MONITORINFOF_PRIMARY)
+        || std::abs(app.tube.heightMm - (mine.rcMonitor.bottom - mine.rcMonitor.top) * 800.0 / longer) < 0.5;
+    app.monitorWidthMm = 0;
+    fprintf(report, "default_monitor_height=%d\n", monitorTall);
+    pass = pass && monitorTall;
     chooseUnit(L"");
     // True size sizes the window from the set and the monitor, and can be dropped.
     chooseUnit(L"sony-kv-13tr28.json");

@@ -4,6 +4,11 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- The Commodore 1084S is sharper over RGB, enough to show the 640 columns its manual claims.
+- With the *Native* signal the electron beam now keeps its size on the screen, as with the other signals, and no longer shrinks with the source's resolution. High-resolution sources look much softer on a real set; the *Default* unit, imagined as built for the source, keeps its sharpness.
+- The *Default* unit's screen is now as tall as your monitor, not a fixed 24-inch one.
+- New TV unit, the Sony CPD-G420 PC monitor, and a page listing every unit's figures and where they come from.
+- New TV unit, the Brandt 55170 RH: a 21-inch set whose sideways sharpness is fitted to photographs of a test grid on it.
 - Removed the *Pixel-exact mask (emulated)* option and `--exact-mask`. The mask is always drawn at the set's own pitch, on the glass.
 - The picture is now brightened with a tone map (Khronos PBR Neutral, exposure 8) by default, which keeps the gaps of the mask dark. *Effects*, *Brightness (emulated)* also offers exposures 2 and 4, and off.
 - Brightness boost is gone, the tone map having taken its place, and with it `--render`'s `--boost` and `--no-boost`. `--tonemap off` renders the tube's own light.
