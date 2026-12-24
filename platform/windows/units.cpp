@@ -49,9 +49,9 @@ void shapeToSet()
     app.beforeFull = {};
 }
 
-// A matching set has no shape of its own: its screen is as tall as the file says and as wide as
-// the source's shape makes that. With separate frames the output window follows too. Returns
-// whether anything changed.
+// A matching set has no size of its own: its screen is as tall as the monitor it is on, or as the
+// file says where the monitor's size is not known, and as wide as the source's shape makes that.
+// With separate frames the output window follows too. Returns whether anything changed.
 bool matchSource()
 {
     if (app.unit.tube.fit != crt::Fit::Match || !app.hwnd || IsIconic(app.hwnd))
@@ -64,10 +64,17 @@ bool matchSource()
     if (r.right <= r.left || r.bottom <= r.top)
         return false;
     const double shape = std::clamp(double(r.right - r.left) / (r.bottom - r.top), 0.3, 4.0);
-    const float width = float(app.tube.heightMm * shape);
-    if (std::abs(width - app.tube.widthMm) < 0.5f)
+    const HMONITOR monitor = MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO info{sizeof(info)};
+    GetMonitorInfoW(monitor, &info);
+    const double scale = pixelsPerMm(monitor);
+    const float height = scale > 0 ? float((info.rcMonitor.bottom - info.rcMonitor.top) / scale)
+                                   : app.unit.tube.heightMm;
+    const float width = float(height * shape);
+    if (std::abs(width - app.tube.widthMm) < 0.5f && std::abs(height - app.tube.heightMm) < 0.5f)
         return false;
     app.tube.widthMm = width;
+    app.tube.heightMm = height;
     if (app.separateFrames)
         shapeToSet();
     return true;

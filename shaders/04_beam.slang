@@ -7,8 +7,10 @@ float3 voltage(float u, int line)
 {
     float sigma = max(spot.w, 0.01);
     int centre = int(floor(u));
+    // A fine source puts several of its pixels under the amplifier's blur.
+    int reach = clamp(int(ceil(3.0 * sigma)), 3, 8);
     float3 v = 0;
-    for (int i = centre - 3; i <= centre + 3; ++i)
+    [loop] for (int i = centre - reach; i <= centre + reach; ++i)
     {
         if (i < 0 || i >= int(picture.w))
             continue; // blanking

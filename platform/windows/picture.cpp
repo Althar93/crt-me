@@ -89,12 +89,15 @@ Signalled signalled(const View& view, const crt::Tube& tube, const crt::Settings
     const float shrink = std::min({1.0f / enlarged, kMostAcross / view.cropSize[0], kMostDown / view.cropSize[1]});
     s.settings.signalWidth = std::max(int(std::lround(view.cropSize[0] * shrink)), 64);
     s.settings.signalHeight = std::max(int(std::lround(view.cropSize[1] * shrink)), 16);
-    // Held as shares of a 320-wide, 240-line picture; make them the same in the new pixels and lines.
-    const float across = 320.0f / s.settings.signalWidth, down = 240.0f / s.settings.signalHeight;
-    s.tube.spotHorizontal *= across;
-    s.tube.videoAmp *= across;
-    s.tube.spotDark *= down;
-    s.tube.spotBright *= down;
+    // A real set's beam is the size it is, whatever it is fed. A matching set is imagined as built
+    // for the source, so its beam is as fine as the source's pixels and lines.
+    if (tube.fit == crt::Fit::Match) {
+        const float across = 320.0f / s.settings.signalWidth, down = 240.0f / s.settings.signalHeight;
+        s.tube.spotHorizontal *= across;
+        s.tube.videoAmp *= across;
+        s.tube.spotDark *= down;
+        s.tube.spotBright *= down;
+    }
     return s;
 }
 
