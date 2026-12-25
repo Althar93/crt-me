@@ -74,7 +74,7 @@ def picture(f,j):
     per_mm=dict(SCREENS)["1080p"]
     with tempfile.TemporaryDirectory() as folder:
         out=pathlib.Path(folder)/"out.png"
-        subprocess.run([str(EXE),"--render",CARD,str(out),str(round(screen["widthMm"]*per_mm)),str(round(screen["heightMm"]*per_mm)),"--room","0","--unit",str(f),"--standard",standard,"--input",connection]+([] if c64 else ["--test-card"]),check=True)
+        subprocess.run([str(EXE),"--render",CARD,str(out),str(round(screen["widthMm"]*per_mm)),str(round(screen["heightMm"]*per_mm)),"--room","0","--unit",str(f),"--caption",j["name"],"--standard",standard,"--input",connection]+([] if c64 else ["--test-card"]),check=True)
         SHOTS.mkdir(parents=True,exist_ok=True)
         full=Image.open(out).convert("RGB")
         full.resize((440,round(440*full.height/full.width)),Image.LANCZOS).save(SHOTS/f"{f.stem}.jpg",quality=90)
