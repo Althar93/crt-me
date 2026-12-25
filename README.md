@@ -121,7 +121,7 @@ Move the mouse over the picture and buttons fade in at its top corners, in the s
 | <img src="docs/images/button-folder.png" width="32" alt="Folder"> | Screenshot folder | Opens the folder screenshots are saved in. |
 | <img src="docs/images/button-magnifier.png" width="32" alt="Magnifying glass"> | Magnifying glass | On or off: a lens, 2 cm in radius on the monitor, follows the pointer and shows the CRT picture three times as large. |
 | <img src="docs/images/button-bug.png" width="32" alt="Bug"> | Benchmark | Shows or hides the frame rate and latency at the bottom right of the picture. |
-| <img src="docs/images/button-unit.png" width="32" alt="Monitor"> | TV unit | Steps through the built-in set and those in the `units` folder, showing each name on the screen for a moment. |
+| <img src="docs/images/button-unit.png" width="32" alt="Monitor"> | TV unit | Steps through the sets in the `units` folder, showing each name on the screen for a moment. |
 | <img src="docs/images/button-source.png" width="32" alt="Arrow into a box"> | Source | Drag it onto a window or video to show that in the picture. A plain click goes back to showing what is behind the window. |
 | <img src="docs/images/button-signal.png" width="32" alt="Square wave"> | Signal | Steps through the signal standards the set takes (PAL, NTSC, C64, Native), showing each on the screen for a moment. |
 | <img src="docs/images/button-input.png" width="32" alt="S-Video socket"> | Input | Steps through the inputs the set has (RGB, S-Video, composite, aerial), showing each on the screen for a moment. |
@@ -163,6 +163,7 @@ It has not been compared with a real CRT: the figures for the reference set are 
 
 - [Guide: using and building](docs/05-guide.md)
 - [Masks: every pattern, and how to set one](docs/07-masks.md)
+- [TV units: every figure and where it comes from](docs/08-units.md)
 - [How a CRT works](docs/01-crt-physics.md)
 - [Overlay architecture](docs/02-architecture.md)
 - [Reference tube](docs/03-reference-tube.md)

@@ -18,7 +18,7 @@ cmake --build build --config Release
 
 At start the picture names the TV unit, signal and input in use. It starts as a 4:3 window in the middle of the primary monitor; *Lock picture shape* in the tray keeps it the shape of the TV unit in use, or the source's for the *Default* one, whose single window can be any shape. Its controls show for a few seconds at start, and again whenever the cursor comes near an edge.
 
-A first run uses the *Default* TV unit, with RGB input and the *Native* signal: the source's own resolution, up to 1920 x 1200. For the look of a real set, pick another unit, signal or input, with the buttons or the tray icon. Pointing at the source button letters the signal's size along the bottom of the picture, and the input size it was rescaled from if that differs; with *Native* the tray's size choices are greyed. PAL reduces the source to 288 lines and NTSC to 240, so ordinary text is hard to read: that is what the tube would receive. Composite input adds colour smear and crawling dots.
+A first run uses the *Default* TV unit, with RGB input and the *Native* signal: the source's own resolution. For the look of a real set, pick another unit, signal or input, with the buttons or the tray icon. Pointing at the source button letters the signal's size along the bottom of the picture, and the input size it was rescaled from if that differs; with *Native* the tray's line choices are greyed. PAL reduces the source to 288 lines and NTSC to 240, so ordinary text is hard to read: that is what the tube would receive. Composite input adds colour smear and crawling dots.
 
 ## The buttons
 
@@ -53,7 +53,7 @@ Tray: *Frame and snapping*, then *Separate source (green) and output (yellow)*. 
 
 Snapping gives a frame the exact size of its target. In a browser or app, holding `Shift` over a video or picture takes that element, not the whole window, where the program reports its contents to Windows accessibility. A target that is not 4:3 is stretched into the 4:3 picture.
 
-If the snapped area holds enlarged pixels (an emulator at 2x, 3x and so on, without smoothing), the signal is set to the original size and a notification says what was found. Smoothed or compressed video cannot be measured this way, so your own setting stays. Turn this off with *Match enlarged pixels when snapping* in the tray.
+With PAL or NTSC the signal is as wide as the source: nothing sets the width but the picture itself. *Detect pixel size*, under *Signal* in the tray and on by default, finds enlarged pixels (an emulator at 2x, 3x and so on, without smoothing) and sends the picture at its original size. It looks whenever the frame has been moved or resized, and when a picture file is opened, and a notification says what it found on the screen. A plain picture, such as a loading screen, gives it nothing to measure, so what it found stands until the frame changes size. Smoothed or compressed pictures, and ones scaled by a fraction, cannot be measured this way and go in at the size they are, up to 1280 across; scale the source by a whole number, or not at all. Commodore 64 is always 410 across.
 
 For pixel art, set the line count to match the game (usually 240), then line the green frame up with its picture at a whole-number scale.
 
@@ -75,7 +75,7 @@ For pixel art, set the line count to match the game (usually 240), then line the
 | Pick the source | Drag the source button (arrow into a box, top right) onto a window or video and let go; from the single window this switches to separate frames. A plain click drops the source: the window shows what is behind it again, and lets clicks through |
 | Snap to a window | Hold `Shift` while moving either frame: over a title bar or border it takes the whole window, over the inside its content |
 | Keep controls up and drag from anywhere | `Ctrl+Alt+C` or the tray icon; `Esc` to leave |
-| CRT effect on/off, input, lines, width, separate frames, unlock the picture shape, exit | Tray icon |
+| CRT effect on/off, input, lines, pixel size detection, separate frames, unlock the picture shape, exit | Tray icon |
 | PAL (50 Hz, 288 or 240 lines), NTSC (60 Hz, 240 lines), Commodore 64 PAL or Native | Tray icon |
 | Colour bleed: off, typical (default), heavy. S-Video, composite and aerial only | Tray: *Effects* |
 | Rolling scan (**emulated, not simulated**), off by default | Tray: *Effects* |

@@ -250,6 +250,7 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             if (matchSource())
                 redraw();
             keepTrueSize();
+            watchSourcePixels();
             updateFrames();
             updateAbout();
             if (app.captionUntil && GetTickCount64() >= app.captionUntil) {

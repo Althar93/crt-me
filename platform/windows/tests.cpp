@@ -324,8 +324,8 @@ int unitTest(const std::wstring& reportPath)
     write(R"({"name": "test", "mask": {"type": )");
     run(2500);
     const bool kept = app.tube.mask == crt::Mask::Dot;
-    chooseUnit(L"");
-    const bool builtIn = app.tube.mask == crt::Mask::Slot;
+    chooseUnit(kGenericUnit);
+    const bool genericAgain = app.tube.mask == crt::Mask::Slot;
     std::error_code ignored;
     std::filesystem::remove(path, ignored);
     // The yellow frame shows when the frames are separated and is gone a few seconds later,
@@ -357,10 +357,10 @@ int unitTest(const std::wstring& reportPath)
         || full.right - full.left == info.rcMonitor.right - info.rcMonitor.left;
     const bool restored = EqualRect(&before, &back) != FALSE;
     fprintf(report, "fills_screen=%d\nrestored=%d\n", filled, restored);
-    bool pass = chosen && reloaded && kept && builtIn && shown == 1.0f && later == 0.0f && aboutUp
+    bool pass = chosen && reloaded && kept && genericAgain && shown == 1.0f && later == 0.0f && aboutUp
         && filled && restored;
     // A matching set takes the shape of the source: the green frame's with separate frames, and
-    // otherwise whatever the window is made. The built-in set puts the window back to 4:3.
+    // otherwise whatever the window is made. The generic set puts the window back to 4:3.
     auto shapeNow = [] {
         RECT r;
         GetWindowRect(app.hwnd, &r);
@@ -392,29 +392,29 @@ int unitTest(const std::wstring& reportPath)
     toggleFullscreen();
     fprintf(report, "filters_whole_screen=%d\n", filter);
     pass = pass && filter;
-    chooseUnit(L"");
+    chooseUnit(kGenericUnit);
     const bool narrow = std::abs(shapeNow() - 4.0 / 3.0) < 0.01;
     fprintf(report, "follows_green_frame=%d\nfollows_window=%d\nshape_restored=%d\n", wide && tall, free, narrow);
     pass = pass && wide && tall && free && narrow;
-    // The monitor button goes through every set and comes round to the built-in one, naming each.
+    // The monitor button goes through every set and comes round to the generic one, naming each.
     int sets = 0;
     do {
         nextUnit();
         ++sets;
-    } while (!app.unitFile.empty() && sets < 50);
+    } while (app.unitFile != kGenericUnit && sets < 50);
     const bool named = app.captionUntil != 0;
     run(2600);
     const bool cycled = sets == 19 && app.tube.mask == crt::Mask::Slot && named && app.captionUntil == 0;
     fprintf(report, "sets_cycled=%d\ncycle_and_name=%d\n", sets, cycled);
     pass = pass && cycled;
-    // Reset puts changed settings and the built-in set back.
+    // Reset puts changed settings and the default set back.
     app.settings.room = 2;
     app.lockAspect = false;
     resetSettings();
     run(100);
     const bool reset = app.settings.room == 0 && app.lockAspect && !app.separateFrames
         && app.unitFile == kDefaultUnit;
-    chooseUnit(L""); // what follows is about a set that keeps its shape
+    chooseUnit(kGenericUnit); // what follows is about a set that keeps its shape
     fprintf(report, "reset_to_default=%d\n", reset);
     pass = pass && reset;
     // Full screen and left alone, the surround goes black; a moment's movement brings it back.
@@ -553,7 +553,7 @@ int unitTest(const std::wstring& reportPath)
     fprintf(report, "locks=%d\nunlocks=%d\nhotkeys_parse=%d\n", locked, unlocked, parsed);
     pass = pass && locked && unlocked && parsed;
     // The cable button goes round the inputs of the set in use, and no others.
-    pickUnit(L"");
+    pickUnit(kGenericUnit);
     app.settings.connection = crt::Connection::Rgb;
     int seen = 0;
     for (int i = 0; i < 4; ++i) {
@@ -568,13 +568,13 @@ int unitTest(const std::wstring& reportPath)
     pass = pass && inputs;
     // The signal button keeps to what the set takes; picking a set that lacks the standard in use
     // switches, and leaving puts it back.
-    pickUnit(L"");
+    pickUnit(kGenericUnit);
     setStandard(crt::Standard::Pal);
     pickUnit(L"sony-kv-13tr28.json");
     const bool forced = app.settings.standard == crt::Standard::Ntsc;
     nextSignal();
     const bool only = app.settings.standard == crt::Standard::Ntsc;
-    pickUnit(L"");
+    pickUnit(kGenericUnit);
     const bool standardBack = app.settings.standard == crt::Standard::Pal;
     int met = 0;
     for (int i = 0; i < 4; ++i) {
@@ -584,7 +584,7 @@ int unitTest(const std::wstring& reportPath)
     fprintf(report, "signals_limited=%d\nsignals_cycle=%d\n", forced && only && standardBack, met == 15);
     pass = pass && forced && only && standardBack && met == 15;
     // Changing the input brings static; leaving it alone does not.
-    pickUnit(L"");
+    pickUnit(kGenericUnit);
     run(300); // a draw may wait for the screen
     app.retunedAt = -10;
     run(300);
@@ -627,13 +627,13 @@ int unitTest(const std::wstring& reportPath)
     fprintf(report, "colour_filter_delay=%d\n", late);
     pass = pass && late;
     // Picking the default set switches to RGB and Native, and leaving it puts both back.
-    pickUnit(L"");
+    pickUnit(kGenericUnit);
     app.settings.standard = crt::Standard::C64Pal;
     app.settings.connection = crt::Connection::Composite;
     pickUnit(kDefaultUnit);
     const bool toRgb = app.settings.connection == crt::Connection::Rgb
         && app.settings.standard == crt::Standard::Native;
-    pickUnit(L"");
+    pickUnit(kGenericUnit);
     const bool putBack = app.settings.connection == crt::Connection::Composite
         && app.settings.standard == crt::Standard::C64Pal;
     app.settings.standard = crt::Standard::Pal;
@@ -688,7 +688,7 @@ int unitTest(const std::wstring& reportPath)
     app.monitorWidthMm = 0;
     fprintf(report, "default_output_sized=%d\n", outputSized);
     pass = pass && outputSized;
-    chooseUnit(L"");
+    chooseUnit(kGenericUnit);
     // True size sizes the window from the set and the monitor, and can be dropped.
     chooseUnit(L"sony-kv-13tr28.json");
     app.monitorWidthMm = 800; // so that the result does not hang on the monitor here
@@ -724,7 +724,7 @@ int unitTest(const std::wstring& reportPath)
     app.monitorWidthMm = 0;
     fprintf(report, "true_size=%d\ntrue_size_dropped=%d\n", trueSized, dropped);
     pass = pass && trueSized && dropped;
-    chooseUnit(L"");
+    chooseUnit(kGenericUnit);
     // Closing switches the set off first: the window is still there part way, and gone after.
     beginExit();
     run(DWORD(crt::kPowerOffSeconds * 500)); // half way
@@ -735,8 +735,8 @@ int unitTest(const std::wstring& reportPath)
     pass = pass && switching && closed;
     fprintf(report, "about_card_shown=%d\n", aboutUp);
     fprintf(report, "yellow_frame_at_first=%.2f\nyellow_frame_later=%.2f\n", shown, later);
-    fprintf(report, "unit_chosen=%d\nreloaded_on_save=%d\nbroken_file_keeps_picture=%d\nbuilt_in_again=%d\nresult=%s\n",
-        chosen, reloaded, kept, builtIn, pass ? "PASS" : "FAIL");
+    fprintf(report, "unit_chosen=%d\nreloaded_on_save=%d\nbroken_file_keeps_picture=%d\ngeneric_again=%d\nresult=%s\n",
+        chosen, reloaded, kept, genericAgain, pass ? "PASS" : "FAIL");
     fclose(report);
     return pass ? 0 : 1;
 }

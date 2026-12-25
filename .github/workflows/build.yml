@@ -1,0 +1,56 @@
+# Builds the Windows package from the checked-in source. It publishes and signs nothing:
+# the zip is left as an artifact of the run.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SLANG_VERSION: '2025.17.2'
+  SLANG_SHA256: f2bf0786b3af5b4116d3b70a95a55dd1bded460a76ac60987a9dd7f435e7965e
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the Slang compiler
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\slang.zip"
+          Invoke-WebRequest "https://github.com/shader-slang/slang/releases/download/v$env:SLANG_VERSION/slang-$env:SLANG_VERSION-windows-x86_64.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:SLANG_SHA256) { throw 'Slang download does not match its checksum' }
+          Expand-Archive $zip "$env:RUNNER_TEMP\slang"
+
+      - name: Configure
+        shell: pwsh
+        run: cmake -S . -B build -A x64 "-DSLANGC=$env:RUNNER_TEMP\slang\bin\slangc.exe"
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Package
+        id: package
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(crt-me VERSION (\S+)').Matches[0].Groups[1].Value
+          $name = "crt-me-$version-windows-x64"
+          New-Item -ItemType Directory "package\$name" | Out-Null
+          Copy-Item build\Release\crt-me.exe, LICENSE, CHANGELOG.md "package\$name"
+          Copy-Item docs\05-guide.md "package\$name\GUIDE.md"
+          foreach ($folder in 'room', 'shaders', 'units') { Copy-Item "build\Release\$folder" "package\$name" -Recurse }
+          "name=$name" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: package
+          if-no-files-found: error

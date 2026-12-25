@@ -73,14 +73,14 @@ constexpr ULONGLONG kIntroMs = 4000; // controls stay up this long after showing
 
 enum MenuId : UINT {
     kMenuEdit = 100, kMenuAspect, kMenuExit,
-    kMenuCrt, kMenuWhite9300, kMenuWhiteD65, kMenuSignal256, kMenuSignal320, kMenuSignal410, kMenuSignal640,
+    kMenuCrt, kMenuWhite9300, kMenuWhiteD65, 
     kMenuCurved, kMenuHalation, kMenuRoomDark, kMenuRoomDim, kMenuRoomLit,
     kMenuRgb, kMenuSVideo, kMenuComposite, kMenuRf, kMenuLines240, kMenuLines288, kMenuFrames,
     kMenuPal, kMenuNtsc, kMenuC64, kMenuNative,
     kMenuIdeal, kMenuTypical, kMenuWorn, kMenuOverscan, kMenuTrails, kMenuDegauss,
     kMenuMatchPixels, kMenuShot, kMenuShotFolder, kMenuShotPng, kMenuShotJpg,
     kMenuBleedOff, kMenuBleedTypical, kMenuBleedHeavy, kMenuRollingScan,
-    kMenuUnitBuiltIn, kMenuUnitFolder, kMenuSoftEdge, kMenuAbout, kMenuDocs, kMenuReadout, kMenuTestCard, kMenuWarmUp, kMenuShutDown,
+    kMenuUnitFolder, kMenuSoftEdge, kMenuAbout, kMenuDocs, kMenuReadout, kMenuTestCard, kMenuWarmUp, kMenuShutDown,
     kMenuReset, kMenuLock, kMenuRepair, kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrainOff, kMenuGrainLow, kMenuGrainMedium, kMenuGrainHigh, kMenuBurnIn,
     kMenuTrueSize,
     kMenuBrightOff, kMenuTone2, kMenuTone4, kMenuTone8, kMenuBloom,
@@ -134,7 +134,7 @@ struct App {
     UINT taskbarCreated = 0;
     bool editMode = false;
     bool lockAspect = true;
-    bool trueSize = false;      // the output as large as the set was in life
+    bool trueSize = true;       // the output as large as the set was in life
     bool trueFull = false;      // full screen at true size: centred, black around
     bool magnify = false;       // the magnifying glass follows the pointer
     float lens[3]{};            // where it is drawn: centre and radius, 0 while it is not
@@ -174,7 +174,7 @@ struct App {
     float dimNow = 0;                 // how dark the surround is at this moment, in percent
     bool saveFailed = false;          // so that the failure is only reported once
     Unit unit;                       // the set in use
-    std::wstring unitFile;           // its file in the units folder; empty for the built-in set
+    std::wstring unitFile;           // its file in the units folder; empty while no file has been read
     std::filesystem::file_time_type unitStamp{}; // when that file was last read
     std::vector<std::wstring> unitList;          // the files offered by the open menu
     double drawnAt = 0;
@@ -186,13 +186,16 @@ struct App {
     float disturbance = 0;            // how hard, then, 0 to 1
     POINT movedFrom{};                // where the output was at its last move
 
-    // Signal size taken from enlarged pixels under a snapped frame.
+    // Signal size taken from enlarged pixels in the source.
     bool matchPixels = true;
     bool realWarmUp = true;
     bool realShutDown = true;
     bool shotJpeg = false;
     int detectedScale = 0;              // 0 while the signal size is the user's own choice
     int chosenWidth = 0, chosenHeight = 0; // what to go back to
+    RECT lookedAt{};     // the source area last searched for enlarged pixels
+    SIZE detectedSize{}; // and the size of the one they were last found in
+    int imageScale = 1;  // the enlargement found in the picture file shown
 
     // Hover controls.
     bool interactive = false; // temporarily not click-through
@@ -329,6 +332,7 @@ void nextUnit(int way = 1);
 void reloadUnit();
 void forgetDetection();
 void matchSourcePixels(bool fromFrame);
+void watchSourcePixels();
 
 // truesize.cpp
 bool trueSizeFullRect(RECT& full);

@@ -1,9 +1,13 @@
 """Writes docs/08-units.md from the unit files: run it after changing one.
+It also renders each set into docs/images/units, so it needs Pillow and a built crt-me.exe.
 
     python tools/make_units_doc.py
 
 What backs each figure is listed below, in K; anything not there is marked as assumed."""
-import json, os, re, pathlib
+import json, os, re, pathlib, subprocess, sys, tempfile
+from PIL import Image
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
+from mask_sheet import SCREENS  # common screens and their pixels to a millimetre
 os.chdir(pathlib.Path(__file__).resolve().parent.parent)
 U=pathlib.Path("units")
 S,M,F,R,W,A="Sourced","Measured from photos","Fitted to photos","From a related model","Weak: general or second-hand","Arbitrary (assumed)"
@@ -29,6 +33,7 @@ K={
  "philips-17pt1565":{"type":x(M,FORUM),"slotPitchMm":x(M,FORUM,"ratio to the pitch; rough"),"stripeFill":x(M,FORUM,"rough")},
  "philips-21pt4457":{"type":x(M,FORUM),"slotPitchMm":x(M,FORUM,"ratio to the pitch"),"stripeFill":x(F,FORUM),"slotFill":x(F,FORUM),"slotRound":x(M,FORUM,"seen, not measured")},
  "sanyo-ds13320":{"screen":x(S,MAN,"diagonal; millimetres computed at 4:3"),"type":x(R,db("sanyo/sanyo-ds13380")),"pitchMm":x(M,WACK),"inputs":x(W,MAN)},
+ "roadstar-ctv-1020":{"screen":x(W,link("https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv","retailer listing"),"diagonal; millimetres computed at 4:3"),"inputs":x(W,link("https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv","retailer listing"),"SCART and aerial; that SCART has no RGB is assumed")},
  "sony-kv-13m51":{"screen":x(R,db("sony/sony-kv-13m53")),"type":x(R,db("sony/sony-kv-13m53")),"pitchMm":x(M,WACK),"inputs":x(R,db("sony/sony-kv-13m53"))},
  "sony-kv-13tr28":{"screen":diag("sony/sony-kv-13tr28"),**three("sony/sony-kv-13tr28",["type","pitchMm","inputs"]),"shape":x(W,WG,"the Trinitron design in general"),"damperWires":x(W,WT,"one wire at 15 inches and below")},
  "sony-kv-1395":{"screen":x(R,db("sony/sony-kv-1367"),"the KV-1367; millimetres computed at 4:3"),"type":x(R,db("sony/sony-kv-1367"),"the KV-1367"),"inputs":x(R,db("sony/sony-kv-1367"),"implied: it says the KV-1367 lacks them"),"shape":x(W,WG,"the Trinitron design in general"),"damperWires":x(W,WT,"one wire at 15 inches and below")},
@@ -52,9 +57,28 @@ out=["# TV units: values and where they come from","",
 "| Confidence | Meaning |","|---|---|",
 f"| {S} | a public page states it for this model |",f"| {M} | read off public photographs of this set |",f"| {F} | chosen so that the render matches photographs of this set |",f"| {I} | a figure chosen to fit what a public specification claims; the reasoning is ours |",
 f"| {R} | stated for a sibling model |",f"| {W} | stated for the design in general, or read only as a search summary, or only part of the value is supported |",f"| {A} | no source: a plausible figure that may well be wrong |","",
-"A value marked *default* is not in the set's file and comes from the built-in set.","",
+"A value marked *default* is not in the set's file and is the program's fallback: the generic slot-mask set's, except that slot ends are square.","",
 "**Units of the beam figures:** spot height is a Gaussian sigma in lines of a 240-line picture, spot width and amplifier softness in pixels of a 320-wide picture. They are shares of the screen, so the beam is the same size in millimetres whatever signal or source resolution is used. The exception is *Default*, an invented set taken to be built for the source: with *Native*, its beam figures count the source's own pixels and lines.",""]
 index=[]; body=[]
+
+EXE=pathlib.Path("build/Release/crt-me.exe").resolve(); SHOTS=pathlib.Path("docs/images/units"); CARD="testcards/c64-pal.png"
+def picture(f,j):
+    """Renders the set showing its test card: the C64's on a Commodore monitor, else the program's
+    own for the first standard the set takes. Returns what the picture shows, for the caption."""
+    inputs=j.get("inputs",["rgb","svideo","composite","rf"])
+    connection=next(i for i in ("rgb","svideo","composite","rf") if i in inputs)
+    signals=j.get("signals",["pal","ntsc","c64","native"])
+    c64=f.stem.startswith("commodore")
+    standard="c64" if c64 else signals[0]
+    screen={"widthMm":BASE["widthMm"],"heightMm":BASE["heightMm"],**j.get("screen",{})}
+    per_mm=dict(SCREENS)["1080p"]
+    with tempfile.TemporaryDirectory() as folder:
+        out=pathlib.Path(folder)/"out.png"
+        subprocess.run([str(EXE),"--render",CARD,str(out),str(round(screen["widthMm"]*per_mm)),str(round(screen["heightMm"]*per_mm)),"--room","0","--unit",str(f),"--standard",standard,"--input",connection]+([] if c64 else ["--test-card"]),check=True)
+        SHOTS.mkdir(parents=True,exist_ok=True)
+        full=Image.open(out).convert("RGB")
+        full.resize((440,round(440*full.height/full.width)),Image.LANCZOS).save(SHOTS/f"{f.stem}.jpg",quality=90)
+    return f"{'The C64 test card' if c64 else f'The {NAMES[standard]} test card'} over {NAMES[connection]}"
 
 for f in files:
     j=json.loads(f.read_text()); stem=f.stem
@@ -77,7 +101,10 @@ for f in files:
     rows.append(("Signals","signals",", ".join(NAMES[i] for i in j.get("signals",["pal","ntsc","c64","native"])),"signals" in j))
     anchor=re.sub(r"[^a-z0-9 -]","",j["name"].lower()).replace(" ","-")
     index.append(f"- [{j['name']}](#{anchor})")
-    body+=["",f"## {j['name']}","",f"[`{f.name}`](../units/{f.name}). {j.get('notes','')}","","| Measurement | Value | Confidence | Public source |","|---|---|---|---|"]
+    shown=picture(f,j)
+    body+=["",f"## {j['name']}","",f"[`{f.name}`](../units/{f.name}). {j.get('notes','')}","",
+        f"![{shown} on the {j['name']}](images/units/{f.stem}.jpg)","",f"*{shown}, as simulated: not a photograph of the set.*","",
+        "| Measurement | Value | Confidence | Public source |","|---|---|---|---|"]
     for label,k,value,isgiven in rows:
         level,source,note=K.get(stem,{}).get(k,x(A))
         src="; ".join(t for t in (source,note) if t) or "none"

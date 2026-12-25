@@ -83,14 +83,24 @@ void keepProportions(View& view, double sourceShape, const crt::Tube& tube)
 Signalled signalled(const View& view, const crt::Tube& tube, const crt::Settings& settings)
 {
     Signalled s{settings, tube};
-    if (settings.standard != crt::Standard::Native || (view.card && !showingImage()) || view.cropSize[0] < 1 || view.cropSize[1] < 1)
+    if (settings.standard != crt::Standard::Native && view.widthGiven)
         return s;
-    constexpr float kMostAcross = 1920, kMostDown = 1200; // beyond this the cost is not worth it
+    if (settings.standard == crt::Standard::C64Pal)
+        s.settings.signalWidth = 410; // the VIC-II's pixels across the active line
+    if (settings.standard == crt::Standard::C64Pal || (view.card && !showingImage()) || view.cropSize[0] < 1
+        || view.cropSize[1] < 1)
+        return s;
     // The enlargement found on the screen is not that of a picture file.
-    const float enlarged = showingImage() ? 1.0f : float(std::max(app.detectedScale, 1));
-    const float shrink = std::min({1.0f / enlarged, kMostAcross / view.cropSize[0], kMostDown / view.cropSize[1]});
-    s.settings.signalWidth = std::max(int(std::lround(view.cropSize[0] * shrink)), 64);
-    s.settings.signalHeight = std::max(int(std::lround(view.cropSize[1] * shrink)), 16);
+    const int found = showingImage() ? app.imageScale : app.detectedScale;
+    const float enlarged = app.matchPixels ? float(std::max(found, 1)) : 1.0f;
+    // PAL and NTSC set the line count, but their width is the source's own.
+    if (settings.standard != crt::Standard::Native) {
+        constexpr float kMostSent = 1280;
+        s.settings.signalWidth = int(std::lround(std::clamp(view.cropSize[0] / enlarged, 64.0f, kMostSent)));
+        return s;
+    }
+    s.settings.signalWidth = std::max(int(std::lround(view.cropSize[0] / enlarged)), 64);
+    s.settings.signalHeight = std::max(int(std::lround(view.cropSize[1] / enlarged)), 16);
     // A real set's beam is the size it is, whatever it is fed. A matching set is imagined as built
     // for the source, so its beam is as fine as the source's pixels and lines.
     if (tube.fit == crt::Fit::Match) {
@@ -159,6 +169,8 @@ void openImage(const std::wstring& path)
         if (!image.width || !image.height)
             return;
         app.image = std::move(image);
+        app.imageScale = crt::findPixelGrid(app.image.bgra.data(), int(app.image.width), int(app.image.height),
+            int(app.image.width) * 4).scale;
         app.imageHeld = false;
         app.testCard = false;
         redraw();
@@ -409,7 +421,7 @@ void showCaption(const std::wstring& text)
 void showStartup()
 {
     constexpr const wchar_t* inputs[]{L"RGB", L"S-Video", L"Composite", L"Aerial (RF)"}; // as crt::Connection
-    showCaption((app.unitFile.empty() ? std::wstring(L"Built-in 14-inch slot mask") : app.unit.name) + L"\n"
+    showCaption((app.unitFile.empty() ? std::wstring(kGenericName) : app.unit.name) + L"\n"
         + signalName() + L", " + inputs[int(app.settings.connection)]);
     // Without the warm-up there is nothing to wait for.
     if (!app.realWarmUp)

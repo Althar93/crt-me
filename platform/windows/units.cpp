@@ -97,11 +97,13 @@ void setStandard(crt::Standard standard)
         s.signalHeight = 288;
         s.signalWidth = 410; // the VIC-II's pixels across the active line
     } else if (standard != crt::Standard::Native) {
-        if (s.signalWidth == 410)
-            s.signalWidth = 320;
+        s.signalWidth = 320;
         s.signalHeight = standard == crt::Standard::Ntsc ? 240 : 288;
     }
-    forgetDetection();
+    // The enlargement found still holds; this standard's size is what to go back to.
+    app.chosenWidth = s.signalWidth;
+    app.chosenHeight = s.signalHeight;
+    app.lookedAt = {};
 }
 
 // Puts a unit to work, moving to an input it has if it lacks the one in use.
@@ -127,7 +129,7 @@ void applyUnit(const Unit& unit)
         shapeToSet();
 }
 
-// An empty name is the built-in set. On failure the picture stays as it was.
+// An empty name leaves the program's own fallback values. On failure the picture stays as it was.
 void chooseUnit(const std::wstring& file)
 {
     Unit unit;
@@ -194,8 +196,8 @@ std::wstring choiceCaption(Button button)
     // Counted among the files offered, one that will not read keeping its number.
     const std::vector<std::wstring> choices = unitChoices();
     const size_t at = size_t(std::find(choices.begin(), choices.end(), app.unitFile) - choices.begin());
-    return L"Unit " + std::to_wstring(at + 1) + L"/" + std::to_wstring(choices.size()) + L"\n"
-        + (app.unitFile.empty() ? std::wstring(L"Built-in 14-inch slot mask") : app.unit.name);
+    return L"Unit " + std::to_wstring(at + 1) + L"/" + std::to_wstring(std::max(choices.size(), at + 1)) + L"\n"
+        + (app.unitFile.empty() ? std::wstring(kGenericName) : app.unit.name);
 }
 
 // The signal button: on to the next standard the set in use takes, saying which.
@@ -264,8 +266,7 @@ void nextInput(int way)
     }
 }
 
-// Every set in the order it is offered: the default, the built-in one (an empty name), and then
-// the other files by name.
+// Every set in the order it is offered: the default, and then the other files by name.
 std::vector<std::wstring> unitChoices()
 {
     std::vector<std::wstring> files;
@@ -274,7 +275,6 @@ std::vector<std::wstring> unitChoices()
         if (entry.path().extension() == L".json" && files.size() < 200)
             files.push_back(entry.path().filename().wstring());
     std::sort(files.begin(), files.end());
-    files.insert(files.begin(), std::wstring());
     if (const auto first = std::find(files.begin(), files.end(), kDefaultUnit); first != files.end())
         std::rotate(files.begin(), first, first + 1);
     return files;
@@ -291,7 +291,7 @@ void nextUnit(int way)
         const std::wstring& file = choices[(at + ahead) % choices.size()];
         Unit unit;
         std::wstring error;
-        if (file.empty() || readUnit(unitsFolder() / file, unit, error)) {
+        if (readUnit(unitsFolder() / file, unit, error)) {
             pickUnit(file);
             showCaption(choiceCaption(kUnitButton));
             redraw();
@@ -330,49 +330,75 @@ void forgetDetection()
     }
 }
 
-// After a Shift-snap: if the picture there has enlarged pixels, sends it at its real size.
+// The part of the screen fed to the set.
+static RECT sourceArea(bool fromFrame)
+{
+    if (fromFrame)
+        return app.source.sourceRect();
+    RECT area;
+    GetWindowRect(app.hwnd, &area);
+    return area;
+}
+
+// If the source area holds enlarged pixels, sends the picture at its real size.
 void matchSourcePixels(bool fromFrame)
 {
     if (!app.matchPixels)
         return;
     MONITORINFO info{sizeof(info)};
     GetMonitorInfoW(app.monitor, &info);
-    RECT area;
-    if (fromFrame)
-        area = app.source.sourceRect();
-    else
-        GetWindowRect(app.hwnd, &area);
+    const RECT area = sourceArea(fromFrame);
+    app.lookedAt = area;
     RECT onMonitor = area;
     OffsetRect(&onMonitor, -info.rcMonitor.left, -info.rcMonitor.top);
     const crt::PixelGrid grid = app.renderer.pixelGrid(onMonitor);
+    const SIZE size{area.right - area.left, area.bottom - area.top};
+    // A plain picture, such as a loading screen, has no pixels to measure: while the area keeps its
+    // size, what was found before stands.
+    if (grid.scale <= 1 && app.detectedScale && size.cx == app.detectedSize.cx && size.cy == app.detectedSize.cy)
+        return;
 
+    const int scaleBefore = app.detectedScale, widthBefore = app.settings.signalWidth;
     forgetDetection();
     if (grid.scale > 1) {
-        const int width = (area.right - area.left - grid.offsetX) / grid.scale;
-        const int height = (area.bottom - area.top - grid.offsetY) / grid.scale;
-        const std::wstring size = std::to_wstring(width) + L" x " + std::to_wstring(height) + L" ("
-            + std::to_wstring(grid.scale) + L"x pixels)";
+        const int width = (size.cx - grid.offsetX) / grid.scale;
+        const int height = (size.cy - grid.offsetY) / grid.scale;
         // A set of this kind draws between about 160 and 300 lines, twice that interlaced.
-        const int lines = app.settings.interlacing() ? height / 2 : height;
-        if (width >= 64 && width <= 1280 && lines >= 160 && lines <= 300) {
-            app.chosenWidth = app.settings.signalWidth;
-            app.chosenHeight = app.settings.signalHeight;
-            app.detectedScale = grid.scale;
-            app.settings.signalWidth = width;
-            app.settings.signalHeight = lines;
-            if (fromFrame) {
-                app.source.setSignal(width, height);
-                const int left = area.left + grid.offsetX, top = area.top + grid.offsetY;
-                app.source.setArea({left, top, left + width * grid.scale, top + height * grid.scale});
-            }
-            notify(L"Source detected: " + size);
-        } else {
-            notify(L"Found " + size + L", which is not a size this set can show. Keeping your setting.");
+        int lines = app.settings.interlacing() ? height / 2 : height;
+        if (lines < 160 || lines > 300)
+            lines = app.settings.signalHeight;
+        app.chosenWidth = app.settings.signalWidth;
+        app.chosenHeight = app.settings.signalHeight;
+        app.detectedScale = grid.scale;
+        app.detectedSize = size;
+        app.settings.signalWidth = std::clamp(width, 64, 1280);
+        app.settings.signalHeight = lines;
+        if (fromFrame) {
+            const int left = area.left + grid.offsetX, top = area.top + grid.offsetY;
+            app.source.setSignal(app.settings.signalWidth, app.settings.pictureLines());
+            app.source.setArea({left, top, left + width * grid.scale, top + height * grid.scale});
+            app.lookedAt = app.source.sourceRect();
+            app.detectedSize = {width * grid.scale, height * grid.scale};
         }
-    }
-    if (app.separateFrames)
+        if (grid.scale != scaleBefore || app.settings.signalWidth != widthBefore)
+            notify(L"Source detected: " + std::to_wstring(width) + L" x " + std::to_wstring(height) + L" ("
+                + std::to_wstring(grid.scale) + L"x pixels)");
+    } else if (fromFrame) {
+        // The frame stays where it was put.
         app.source.setSignal(app.settings.signalWidth, app.settings.pictureLines());
+        app.source.setArea(area);
+    }
     redraw();
+}
+
+// Looks again once the source area has moved or changed size, and stayed so.
+void watchSourcePixels()
+{
+    if (!app.matchPixels || app.sizing || app.held || app.exiting || !app.frames || app.image.width)
+        return;
+    const RECT area = sourceArea(app.separateFrames);
+    if (!EqualRect(&area, &app.lookedAt))
+        matchSourcePixels(app.separateFrames);
 }
 
 } // namespace overlay

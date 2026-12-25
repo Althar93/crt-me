@@ -6,7 +6,7 @@ Saving the file of the set in use updates the picture within about a second. If 
 
 A first run uses `default.json`, the made-up set that takes the source's shape (`"source": "match"`) and resolution (`"signal": "native"`).
 
-The easiest start is to copy `generic-14-slot.json`. Only `name` is required; anything left out keeps the built-in set's value. A misspelt setting is reported, not ignored.
+The easiest start is to copy `generic-14-slot.json`. Only `name` is required; anything left out takes the generic slot-mask set's value (except `slotRound`, then 0). A misspelt setting is reported, not ignored.
 
 | Setting | Meaning | Range |
 |---|---|---|

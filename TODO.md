@@ -13,6 +13,7 @@ Anything worth a look. Add a line; tick it or delete it when done.
 - [ ] Linux support.
 - [ ] RGB and hue controls for the set.
 - [ ] Screen glow outside the set.
+- [ ] Revisit `"source"` in unit files: `match` is a confusing name, and `keep` and `stretch` are unused. A `"followSource": true` flag may be enough.
 
 ## Left open
 

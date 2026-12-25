@@ -147,7 +147,7 @@ bool saveScreenshot(const std::wstring& folder, std::wstring& path)
     wchar_t taken[32];
     swprintf_s(taken, L"%04u%02u%02u-%02u%02u%02u-%03u", now.wYear, now.wMonth, now.wDay,
         now.wHour, now.wMinute, now.wSecond, now.wMilliseconds);
-    std::wstring name = app.unitFile.empty() ? std::wstring(L"built-in") : std::filesystem::path(app.unitFile).stem().wstring();
+    std::wstring name = app.unitFile.empty() ? std::wstring(L"generic-14-slot") : std::filesystem::path(app.unitFile).stem().wstring();
     name += L"_" + std::wstring(inputs[int(app.settings.connection)]);
     name += L"_" + std::wstring(signals[int(app.settings.standard)]);
     if (app.settings.interlacing())
@@ -210,6 +210,7 @@ void resetSettings()
     app.screenshotHotkey = fresh.screenshotHotkey;
     registerHotkeys();
     app.detectedScale = 0;
+    app.lookedAt = {};
     app.beforeFull = {};
     chooseUnit(fresh.unit);
     // The window as at a first start: in the middle of the main screen, 4:3, 60% of its height.
@@ -226,7 +227,10 @@ void restoreState()
 {
     const UserState state = loadState();
     app.settings = state.settings;
-    chooseUnit(state.unit);
+    if (app.settings.standard == crt::Standard::C64Pal)
+        app.settings.signalWidth = 410; // the green frame moves in multiples of this
+    // Earlier versions saved an empty name for the built-in set, since merged into the generic one.
+    chooseUnit(state.unit.empty() ? kGenericUnit : state.unit);
     app.lockAspect = state.lockAspect;
     app.trueSize = state.trueSize;
     app.trueFull = state.trueFull;

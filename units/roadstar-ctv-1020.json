@@ -1,0 +1,27 @@
+{
+  "name": "Roadstar CTV-1020",
+  "notes": "A 10-inch portable PAL set. No manufacturer specification was found: the size, PAL and the SCART and aerial sockets come from a retailer's listing. That SCART carries composite only is assumed, as are the mask, pitch, glass and beam figures.",
+  "sources": {
+    "screen": "https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv (10 inch, about 23.5 cm, 4:3)",
+    "inputs": "https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv (SCART and aerial; RGB not stated)"
+  },
+  "screen": {
+    "widthMm": 188,
+    "heightMm": 141
+  },
+  "mask": {
+    "type": "slot",
+    "pitchMm": 0.6,
+    "slotPitchMm": 0.7,
+    "slotRound": 0.7
+  },
+  "glass": {
+    "shape": "spherical",
+    "radiusMm": 400
+  },
+  "signals": ["pal"],
+  "inputs": [
+    "composite",
+    "rf"
+  ]
+}

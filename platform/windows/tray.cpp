@@ -56,10 +56,6 @@ void showTrayMenu()
     app.unitList.clear();
     group(L"TV unit", [&] {
         for (const std::wstring& file : unitChoices()) {
-            if (file.empty()) {
-                item(kMenuUnitBuiltIn, L"Built-in 14-inch slot mask", app.unitFile.empty());
-                continue;
-            }
             Unit unit;
             std::wstring error, label;
             const bool good = readUnit(unitsFolder() / file, unit, error);
@@ -79,7 +75,7 @@ void showTrayMenu()
         item(kMenuNative, L"Native: the source's resolution (not a broadcast signal)",
             s.standard == crt::Standard::Native, (app.unit.signals & 8) != 0);
         line();
-        // Native takes its size from the source, so there is none to choose.
+        // Native takes its line count from the source, so there is none to choose.
         const bool sized = s.standard != crt::Standard::Native;
         const bool pal = s.standard == crt::Standard::Pal, woven = s.interlacing();
         item(kMenuLines240, L"240 lines (progressive)", sized && !woven && s.signalHeight == 240, sized);
@@ -87,10 +83,12 @@ void showTrayMenu()
         item(kMenuLines480, L"480 lines (NTSC, interlaced)", woven && ntsc, ntsc);
         item(kMenuLines576, L"576 lines (PAL, interlaced)", woven && pal, pal);
         line();
-        item(kMenuSignal256, L"256 pixels across", sized && s.signalWidth == 256, sized);
-        item(kMenuSignal320, L"320 pixels across", sized && s.signalWidth == 320, sized);
-        item(kMenuSignal410, L"410 pixels across (C64 PAL with border)", sized && s.signalWidth == 410, sized);
-        item(kMenuSignal640, L"640 pixels across", sized && s.signalWidth == 640, sized);
+        item(kMenuMatchPixels, L"Detect pixel size (shows enlarged pixels at their original size)", app.matchPixels);
+        const int found = app.image.width ? app.imageScale : app.detectedScale;
+        if (app.matchPixels && found > 1) {
+            const std::wstring text = L"Detected: " + std::to_wstring(found) + L"x pixels";
+            item(0, text.c_str(), false, false);
+        }
     });
     group(L"Input", [&] {
         item(kMenuRgb, L"RGB", rgb, (app.unit.inputs & 1) != 0);
@@ -157,12 +155,6 @@ void showTrayMenu()
         item(kMenuAspect, L"Lock picture shape", app.lockAspect);
         item(kMenuTrueSize, trueSizeLabel().c_str(), app.trueSize, app.unit.tube.fit != crt::Fit::Match);
         item(kMenuFrames, L"Separate source (green) and output (yellow)", app.separateFrames);
-        item(kMenuMatchPixels, L"Match enlarged pixels when snapping", app.matchPixels);
-        if (app.detectedScale) {
-            const std::wstring found = L"Detected: " + std::to_wstring(s.signalWidth) + L" x "
-                + std::to_wstring(s.signalHeight) + L" (" + std::to_wstring(app.detectedScale) + L"x)";
-            item(0, found.c_str(), false, false);
-        }
     });
     line();
     item(kMenuLock, (L"Lock: leave the mouse alone\t" + app.lockHotkey).c_str(), app.locked);
@@ -202,15 +194,9 @@ void showTrayMenu()
 // What a choice from the menu, or a button that stands for one, does.
 void menuCommand(UINT id)
 {
-    // Choosing a size or standard by hand ends the detected one.
-    if ((id >= kMenuSignal256 && id <= kMenuSignal640)
-        || (id >= kMenuLines240 && id <= kMenuLines288)
-        || (id >= kMenuPal && id <= kMenuNative))
-        forgetDetection();
     if (id >= kMenuUnitFirst && id - kMenuUnitFirst < app.unitList.size())
         pickUnit(app.unitList[id - kMenuUnitFirst]);
     switch (id) {
-    case kMenuUnitBuiltIn: pickUnit(L""); break;
     case kMenuUnitFolder:
         ShellExecuteW(nullptr, L"open", unitsFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         break;
@@ -225,6 +211,7 @@ void menuCommand(UINT id)
         app.matchPixels = !app.matchPixels;
         if (!app.matchPixels)
             forgetDetection();
+        app.lookedAt = {};
         break;
     case kMenuEdit: setEditMode(!app.editMode); break;
     case kMenuLock: setLocked(!app.locked); break;
@@ -289,10 +276,6 @@ void menuCommand(UINT id)
         break;
     case kMenuWhite9300: app.settings.white9300K = true; break;
     case kMenuWhiteD65: app.settings.white9300K = false; break;
-    case kMenuSignal256: app.settings.signalWidth = 256; break;
-    case kMenuSignal320: app.settings.signalWidth = 320; break;
-    case kMenuSignal410: app.settings.signalWidth = 410; break;
-    case kMenuSignal640: app.settings.signalWidth = 640; break;
     case kMenuCurved: app.settings.curved = !app.settings.curved; break;
     case kMenuHalation: app.settings.halation = !app.settings.halation; break;
     case kMenuRoomDark: app.settings.room = 0; break;
@@ -325,6 +308,8 @@ void menuCommand(UINT id)
     case kMenuWarmUp: app.realWarmUp = !app.realWarmUp; break;
     case kMenuShutDown: app.realShutDown = !app.realShutDown; break;
     }
+    if (id == kMenuLines240 || id == kMenuLines288 || id == kMenuLines480 || id == kMenuLines576)
+        app.chosenHeight = app.settings.signalHeight;
     if (app.separateFrames)
         app.source.setSignal(app.settings.signalWidth, app.settings.pictureLines());
     redraw();

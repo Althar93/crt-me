@@ -8,6 +8,9 @@
 // What is remembered from one run to the next, kept as JSON beside the program.
 // The set a first run starts with, and the first in the menu: the one that takes the source's shape.
 inline constexpr const wchar_t* kDefaultUnit = L"default.json";
+inline constexpr const wchar_t* kGenericUnit = L"generic-14-slot.json";
+// What the program's own fallback values are called, should no unit file be read.
+inline constexpr const wchar_t* kGenericName = L"Generic 14-inch slot mask";
 
 struct UserState {
     // A first run starts on the default set, with the signal picking it would choose.
@@ -19,7 +22,7 @@ struct UserState {
     }();
     bool lockAspect = true;
     bool separateFrames = false;
-    bool trueSize = false; // the output as large as the set was in life
+    bool trueSize = true;  // the output as large as the set was in life
     bool trueFull = false; // full screen at true size
     int monitorWidthMm = 0; // of the main monitor, where it says it wrongly; 0 to believe it
     bool matchPixels = true;
@@ -32,7 +35,7 @@ struct UserState {
     RECT source{};        // the area inside the green frame; empty if not recorded
     int sourceScale = 2;  // its whole multiple of the signal ...
     bool sourceExact = false; // ... unless it was snapped to an exact size
-    std::wstring unit = kDefaultUnit; // file name in the units folder; empty for the built-in set
+    std::wstring unit = kDefaultUnit; // file name in the units folder; empty: the generic set
     std::wstring lockHotkey = L"Ctrl+Alt+L"; // locks out the mouse and unlocks again
     std::wstring screenshotHotkey = L"Ctrl+Alt+P";
 };

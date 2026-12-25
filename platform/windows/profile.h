@@ -7,7 +7,7 @@
 
 struct Unit {
     std::wstring name;
-    crt::Tube tube;       // anything the file leaves out keeps the built-in set's value
+    crt::Tube tube;       // anything the file leaves out keeps the value in core/tube.h
     unsigned inputs = 15; // a bit for each crt::Connection the set has
     unsigned signals = 15; // a bit for each crt::Standard the set takes
     int picks = -1;       // the crt::Connection switched to when the set is picked; -1 for none

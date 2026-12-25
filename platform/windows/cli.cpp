@@ -161,7 +161,7 @@ int renderStill(int argc, wchar_t** argv)
     int lines = 0, across = 0;
     bool about = false, testCard = false, framed = false; // framed: with the yellow frame and close button
     std::wstring caption;
-    Unit unit; // the built-in set unless --unit names a file
+    Unit unit; // the program's fallback values unless --unit names a file
     bool snow = false;
     std::wstring corner;
     int hovered = 0, sized = 1;
@@ -278,6 +278,7 @@ int renderStill(int argc, wchar_t** argv)
     renderer.setSourcePixels(input.bgra, input.width, input.height);
 
     View view;
+    view.widthGiven = true; // --signal, or the standard's own: a render does not follow its source
     view.snow = snow ? 1.0f : 0.0f;
     view.cropSize[0] = float(input.width);
     view.cropSize[1] = float(input.height);

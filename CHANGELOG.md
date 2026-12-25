@@ -4,6 +4,12 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- *Native* now takes the input at its own size, however large: it is no longer held to 1920 x 1200.
+- *True size* is now on by default, for units with a size of their own. Saved settings keep their own choice.
+- A new unit, the Roadstar CTV-1020 10-inch PAL portable; most of its figures are assumed.
+- The built-in set is merged into *Generic 14-inch slot mask*, with its rounded slots.
+- Removed the tray's *pixels across* choices: with PAL or NTSC the signal is now as wide as the source (the C64 stays at 410).
+- *Detect pixel size* is now under *Signal* in the tray menu, on by default. It looks whenever the frame is moved or resized, not only on a Shift-snap, and at picture files too.
 - Units can give their white brightness, `phosphor.whiteNits` (100, assumed, if not given), and the tone map goes by it; `--render`'s `--nits` reports the figures.
 - A picture file now fills the set as the live source does, rather than being letterboxed.
 - Interlaced signals: *Signal* in the tray menu offers 480 lines on NTSC and 576 on PAL, drawn as two fields half a line apart. Progressive stays the default. The *Source* lettering says which, as in 320 x 480i.

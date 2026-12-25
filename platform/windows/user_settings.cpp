@@ -23,7 +23,6 @@ void visit(UserState& s, Flag flag, Number number, Rect rect)
     number(L"input", t.connection, 0, 3);      // RGB, S-Video, composite, aerial
     number(L"linesPerField", t.signalHeight, 16, 1280);
     flag(L"interlaced", t.interlaced);
-    number(L"pixelsAcross", t.signalWidth, 64, 1280);
     number(L"setCondition", t.condition, 0, 2);
     number(L"colourBleed", t.bleed, 0, 2);
     number(L"room", t.room, 0, 2);             // dark, dim, lit
