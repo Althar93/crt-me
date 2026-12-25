@@ -2,7 +2,7 @@
 
 CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork.
 
-## Unreleased
+## 0.7.0 (25 December 2026)
 
 - *Native* now takes the input at its own size, however large: it is no longer held to 1920 x 1200.
 - *True size* is now on by default, for units with a size of their own. Saved settings keep their own choice.

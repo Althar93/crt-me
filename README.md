@@ -157,7 +157,7 @@ To build it yourself, and for every control, see the [guide](docs/05-guide.md).
 
 ## How close is it?
 
-It has not been compared with a real CRT: the figures for the reference set are assumed. It does not yet do interlace or HDR. See [known limits](CHANGELOG.md).
+It has not been compared with a real CRT: the figures for the reference set are assumed. It does not yet do HDR. See [known limits](CHANGELOG.md).
 
 ## Read more
 
