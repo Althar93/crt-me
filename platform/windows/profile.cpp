@@ -183,6 +183,7 @@ bool parseUnit(const std::string& text, Unit& unit, std::wstring& error)
                 t.phosphor[c] = {xy[0], xy[1]};
         }
         s.number(L"reflectance", t.phosphorAlbedo, 0.0, 0.9);
+        s.number(L"whiteNits", t.whiteNits, 30, 500);
         s.numbers(L"persistence", t.persistence, 3, 0.0, 0.95);
     });
     if (json.HasKey(L"inputs")) {

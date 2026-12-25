@@ -67,6 +67,65 @@ void saveLinear(const wchar_t* path, const Image& image)
         throw winrt::hresult_error(E_FAIL);
 }
 
+// The average and the brightest (all but one in a thousand) luminance over the middle half of a
+// picture, across and down: of floats from a reference render, else of sRGB bytes.
+std::pair<double, double> luminance(const Image& image, bool linear)
+{
+    auto light = [](std::uint8_t v) {
+        const double s = v / 255.0;
+        return s <= 0.04045 ? s / 12.92 : std::pow((s + 0.055) / 1.055, 2.4);
+    };
+    std::vector<float> all;
+    double sum = 0;
+    for (UINT y = image.height / 4; y < image.height * 3 / 4; ++y)
+        for (UINT x = image.width / 4; x < image.width * 3 / 4; ++x) {
+            const size_t at = (size_t(y) * image.width + x) * 4;
+            double r, g, b;
+            if (linear) {
+                const float* p = reinterpret_cast<const float*>(image.bgra.data()) + at;
+                r = p[0], g = p[1], b = p[2];
+            } else {
+                b = light(image.bgra[at]), g = light(image.bgra[at + 1]), r = light(image.bgra[at + 2]);
+            }
+            all.push_back(float(0.2126 * r + 0.7152 * g + 0.0722 * b));
+            sum += all.back();
+        }
+    const size_t nearTop = all.size() * 999 / 1000;
+    std::nth_element(all.begin(), all.begin() + nearTop, all.end());
+    return {sum / all.size(), all[nearTop]};
+}
+
+// What the set's light comes to in nits, from a white screen rendered both ways: as it is, and as
+// the tone map shows it on a monitor whose white is displayNits.
+void reportNits(FILE* report, Renderer& renderer, View view, const crt::Tube& tube, crt::Settings settings,
+    UINT width, UINT height, double displayNits, double& gpuMs)
+{
+    constexpr UINT kAcross = 64, kDown = 48;
+    renderer.setCard(std::vector<std::uint8_t>(size_t(kAcross) * kDown * 4, 255), kAcross, kDown);
+    view.card = true;
+    view.caption = false;
+    view.cropOrigin[0] = view.cropOrigin[1] = 0;
+    view.cropSize[0] = float(kAcross);
+    view.cropSize[1] = float(kDown);
+    view.kept[0] = view.kept[1] = 1;
+    settings.room = 0;
+    const Image shown{width, height, renderer.drawImage(width, height, view, tube, settings, gpuMs, true)};
+    view.linear = true;
+    settings.exposure = 1;
+    settings.toneExposure = 0;
+    const Image raw{width, height, renderer.drawImage(width, height, view, tube, settings, gpuMs, true)};
+
+    const auto [average, peak] = luminance(raw, true);
+    if (average <= 0)
+        return;
+    fprintf(report, "set_white_nits=%.0f\n", tube.whiteNits);
+    fprintf(report, "set_white_peak_nits=%.0f\n", tube.whiteNits * peak / average);
+    fprintf(report, "display_white_nits=%.0f\n", displayNits);
+    fprintf(report, "tonemapped_white_nits=%.0f\n", displayNits * luminance(shown, false).first);
+    // Without any compression, the exposure at which the monitor would give the set's own nits.
+    fprintf(report, "matching_exposure=%.2f\n", tube.whiteNits / (displayNits * average));
+}
+
 } // namespace
 
 // The average of two fields' light, which is what the eye makes of them: floats in a reference
@@ -111,6 +170,7 @@ int renderStill(int argc, wchar_t** argv)
     float lens[3]{};      // magnifying glass: centre and radius in pixels
     float toneWhite = -1; // tone mapped, see View
     bool oneField = false;
+    double displayNits = 0; // the monitor's white, to report nits against; 0 for no report
     for (int i = 6; i < argc; ++i) {
         const std::wstring option = argv[i];
         if (option == L"--exposure" && i + 1 < argc)
@@ -154,6 +214,7 @@ int renderStill(int argc, wchar_t** argv)
         }
         else if (option == L"--interlaced") settings.interlaced = true; // both fields, as the eye adds them
         else if (option == L"--one-field") oneField = true;             // only the one --field names
+        else if (option == L"--nits" && i + 1 < argc) displayNits = std::max(_wtof(argv[++i]), 1.0);
         else if (option == L"--d65") settings.white9300K = false;
         else if (option == L"--off") settings.enabled = false;
         else if (option == L"--input" && i + 1 < argc) {
@@ -299,6 +360,8 @@ int renderStill(int argc, wchar_t** argv)
         fprintf(report, "gpu_ms_per_frame=%.3f\n", gpuMs);
         fprintf(report, "halation_fraction=%.4f\n", renderer.halationTotal());
         fprintf(report, "halation_beyond_kernel=%.4f\n", renderer.halationTruncated());
+        if (displayNits > 0)
+            reportNits(report, renderer, view, as.tube, as.settings, output.width, output.height, displayNits, gpuMs);
         fclose(report);
     }
     return 0;

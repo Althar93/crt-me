@@ -42,7 +42,7 @@ K={
 }
 BASE={"widthMm":270,"heightMm":203,"type":"slot","pitchMm":0.6,"slotPitchMm":0.7,"stripeFill":0.7,"slotFill":0.85,"slotRound":0,"damperWires":0,
  "spotDark":0.2,"spotBright":0.3,"horizontalSpot":0.35,"videoAmp":0.3,"shape":"spherical","radiusMm":600,"thicknessMm":11,"index":1.53,"transmission":0.6,"viewingDistanceMm":700,
- "red":[0.63,0.34],"green":[0.31,0.595],"blue":[0.155,0.07],"reflectance":0.35,"persistence":[0.008,0.003,0.002]}
+ "red":[0.63,0.34],"green":[0.31,0.595],"blue":[0.155,0.07],"reflectance":0.35,"whiteNits":100,"persistence":[0.008,0.003,0.002]}
 m=re.search(r"kTrail\[3\]\s*=\s*\{([^}]*)\}",open("core/tube.h").read())
 if m: BASE["persistence"]=[float(v.strip().rstrip("f")) for v in m.group(1).split(",")]
 NAMES={"rgb":"RGB","svideo":"S-Video","composite":"composite","rf":"aerial","pal":"PAL","ntsc":"NTSC","c64":"C64","native":"Native"}
@@ -72,7 +72,7 @@ for f in files:
     if flat["shape"]!="flat": rows.append(("Face radius","radiusMm",f"{flat['radiusMm']} mm","radiusMm" in given))
     for label,k,unit in (("Glass thickness","thicknessMm"," mm"),("Refractive index","index",""),("Glass transmission","transmission",""),("Viewing distance","viewingDistanceMm"," mm")): rows.append((label,k,f"{flat[k]}{unit}",k in given))
     ph="; ".join(f"{c} {flat[c][0]}, {flat[c][1]}" for c in ("red","green","blue"))
-    rows+=[("Phosphor colours (CIE x, y)","phosphor",ph,"red" in given),("Screen reflectance","reflectance",str(flat["reflectance"]),"reflectance" in given),("Phosphor trail (R, G, B)","persistence",", ".join(str(v) for v in flat["persistence"]),"persistence" in given)]
+    rows+=[("Phosphor colours (CIE x, y)","phosphor",ph,"red" in given),("Screen reflectance","reflectance",str(flat["reflectance"]),"reflectance" in given),("White brightness, whole screen","whiteNits",f"{flat['whiteNits']} cd/m²","whiteNits" in given),("Phosphor trail (R, G, B)","persistence",", ".join(str(v) for v in flat["persistence"]),"persistence" in given)]
     rows.append(("Inputs","inputs",", ".join(NAMES[i] for i in j.get("inputs",["rgb","svideo","composite","rf"])),"inputs" in j))
     rows.append(("Signals","signals",", ".join(NAMES[i] for i in j.get("signals",["pal","ntsc","c64","native"])),"signals" in j))
     anchor=re.sub(r"[^a-z0-9 -]","",j["name"].lower()).replace(" ","-")

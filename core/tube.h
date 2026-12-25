@@ -47,6 +47,9 @@ struct Tube {
     float transmission = 0.60f;   // tint, straight through
     float phosphorAlbedo = 0.35f; // light the screen scatters back (stripes and black matrix)
     float viewingDistanceMm = 700.0f;
+    // Light from the whole screen showing white, cd/m2. Assumed: no figure was found for any set
+    // here. 100 sits between studio aims of about 80 (EBU) and 120 (SMPTE RP 166).
+    float whiteNits = 100.0f;
 
     Chromaticity phosphor[3] = {kSmpteC[0], kSmpteC[1], kSmpteC[2]};
     // Emulated trails: light left over from one field to the next, red, green, blue.

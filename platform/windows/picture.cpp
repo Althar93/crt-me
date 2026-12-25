@@ -125,7 +125,8 @@ View currentView()
     view.field = currentField();
     view.time = seconds();
     view.power = powerState(view.time);
-    // A picture file goes through the set in place of the screen, its shape kept by black bars.
+    // A picture file goes through the set in place of the screen. It is the signal as it arrives, so
+    // it fills the screen as the live source does.
     if (showingImage()) {
         if (!app.imageHeld) {
             app.renderer.setCard(app.image.bgra, app.image.width, app.image.height);
@@ -136,8 +137,10 @@ View currentView()
         view.cropOrigin[0] = view.cropOrigin[1] = 0;
         view.cropSize[0] = float(app.image.width);
         view.cropSize[1] = float(app.image.height);
+        // The Default set is imagined to suit its source, so there the picture's shape is kept.
         crt::Tube drawn = app.tube;
-        drawn.fit = crt::Fit::Keep;
+        if (drawn.fit == crt::Fit::Match)
+            drawn.fit = crt::Fit::Keep;
         keepProportions(view, double(app.image.width) / app.image.height, drawn);
     }
     return view;

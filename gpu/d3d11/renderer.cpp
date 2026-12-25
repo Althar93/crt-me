@@ -303,7 +303,8 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
             tube.stripeFill, tube.slotFill},
         {tube.spotDark * lineScale, tube.spotBright * lineScale,
             tube.spotHorizontal * lineSamples, tube.videoAmp * lineSamples},
-        {settings.exposure * (mapped ? settings.toneExposure : 1.0f),
+        // The tone map's exposure was chosen by eye for a set of 100 nits; others go by their own.
+        {settings.exposure * (mapped ? settings.toneExposure * tube.whiteNits / 100.0f : 1.0f),
             // Interlaced: how far this field's lines lie below where progressive ones would.
             settings.interlacing() ? (view.field % 2 ? 0.25f : -0.25f) : 0.0f,
             // Rolling scan (emulated): depth, and one sweep every two seconds. Kept far below the

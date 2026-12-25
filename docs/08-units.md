@@ -69,6 +69,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 1000 mm | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | RGB, S-Video, composite, aerial | Arbitrary (assumed) | none |
 | Signals | PAL, NTSC, C64, Native *(default)* | Arbitrary (assumed) | none |
@@ -95,6 +96,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | RGB, composite | Arbitrary (assumed) | none |
 | Signals | PAL, NTSC, C64, Native *(default)* | Arbitrary (assumed) | none |
@@ -124,6 +126,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 | Arbitrary (assumed) | none |
 | Inputs | RGB, S-Video, composite, aerial | Arbitrary (assumed) | none |
 | Signals | PAL, NTSC, C64, Native *(default)* | Arbitrary (assumed) | none |
@@ -153,6 +156,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | RGB, composite, aerial | Weak: general or second-hand | [khaz's post](https://www.retrogameboards.com/t/project-help-crt-4-3-circles-photo-gallery/708); RGB stated; composite and aerial assumed |
 | Signals | PAL, NTSC, C64, Native *(default)* | Arbitrary (assumed) | none |
@@ -182,6 +186,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | RGB, S-Video, composite | Sourced | [Big Book of Amiga Hardware](https://bigbookofamigahardware.com/bboah/Product.aspx?id=850) |
 | Signals | PAL, NTSC, C64, Native *(default)* | Arbitrary (assumed) | none |
@@ -211,6 +216,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | S-Video, composite | Sourced | [CRT Database](https://crtdatabase.com/crts/commodore/commodore-1702a) |
 | Signals | PAL, NTSC, C64, Native *(default)* | Arbitrary (assumed) | none |
@@ -240,6 +246,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | RGB, composite, aerial | Arbitrary (assumed) | none |
 | Signals | PAL, C64 | Arbitrary (assumed) | none |
@@ -269,6 +276,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | RGB, composite, aerial | Arbitrary (assumed) | none |
 | Signals | PAL, C64 | Arbitrary (assumed) | none |
@@ -298,6 +306,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | composite, aerial | Weak: general or second-hand | [manual (read as a search summary)](https://www.manualslib.com/manual/148557/Sanyo-Ds13320-Ds19310.html) |
 | Signals | NTSC | Arbitrary (assumed) | none |
@@ -324,6 +333,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | RGB | Sourced | [Sony specification page](https://www.sony.jp/cat/products/CPD-G420/spec.html) |
 | Signals | Native | Arbitrary (assumed) | none |
@@ -351,6 +361,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | composite, aerial | From a related model | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-1367); implied: it says the KV-1367 lacks them |
 | Signals | NTSC | Arbitrary (assumed) | none |
@@ -378,6 +389,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | composite, aerial | From a related model | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-13m53) |
 | Signals | NTSC | Arbitrary (assumed) | none |
@@ -405,6 +417,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | composite, aerial | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-13tr28) |
 | Signals | NTSC | Arbitrary (assumed) | none |
@@ -431,6 +444,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | RGB, S-Video, composite, aerial | Weak: general or second-hand | [Sony press release (read as a search summary)](https://www.sony.co.jp/SonyInfo/News/Press_Archive/199903/99-032/) |
 | Signals | NTSC | Arbitrary (assumed) | none |
@@ -457,6 +471,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | composite, aerial | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-20fs100) |
 | Signals | NTSC | Arbitrary (assumed) | none |
@@ -483,6 +498,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 1600 mm | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | S-Video, composite, aerial | Arbitrary (assumed) | none |
 | Signals | NTSC | Arbitrary (assumed) | none |
@@ -510,6 +526,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | S-Video, composite, aerial | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-27s42) |
 | Signals | NTSC | Arbitrary (assumed) | none |
@@ -537,6 +554,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | RGB, S-Video, composite | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-pvm-14m4u) |
 | Signals | PAL, NTSC, C64, Native *(default)* | Arbitrary (assumed) | none |

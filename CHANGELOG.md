@@ -4,6 +4,8 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- Units can give their white brightness, `phosphor.whiteNits` (100, assumed, if not given), and the tone map goes by it; `--render`'s `--nits` reports the figures.
+- A picture file now fills the set as the live source does, rather than being letterboxed.
 - Interlaced signals: *Signal* in the tray menu offers 480 lines on NTSC and 576 on PAL, drawn as two fields half a line apart. Progressive stays the default. The *Source* lettering says which, as in 320 x 480i.
 - Pointing at the TV unit button letters the unit alone, without the signal.
 - A picture file can be shown in place of the screen: drag it onto the output, or use *Open image...* in the tray menu.
