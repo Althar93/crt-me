@@ -8,6 +8,11 @@ Anything worth a look. Add a line; tick it or delete it when done.
 - [ ] Profile and optimise performance in full screen.
 - [ ] Add and test HDR output.
 - [ ] Formalise the unit tests.
+- [ ] Headless API, for Godot or another host.
+- [ ] Vulkan support.
+- [ ] Linux support.
+- [ ] RGB and hue controls for the set.
+- [ ] Screen glow outside the set.
 
 ## Left open
 
