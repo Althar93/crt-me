@@ -8,6 +8,7 @@
 #include <psapi.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <commdlg.h>
 #include <winrt/base.h>
 
 #include <algorithm>
@@ -83,6 +84,7 @@ enum MenuId : UINT {
     kMenuReset, kMenuLock, kMenuRepair, kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrainOff, kMenuGrainLow, kMenuGrainMedium, kMenuGrainHigh, kMenuBurnIn,
     kMenuTrueSize,
     kMenuBrightOff, kMenuTone2, kMenuTone4, kMenuTone8, kMenuBloom,
+    kMenuOpenImage, kMenuCloseImage, kMenuLines480, kMenuLines576,
     kMenuUnitFirst = 1000, // one for each file in the units folder
 };
 
@@ -140,6 +142,10 @@ struct App {
     bool testPattern = false;
     bool testCard = false;             // shown in place of the source
     std::array<int, 3> testCardHeld{}; // width, height and NTSC of the card the renderer holds
+    Image image;             // a picture file shown in place of the source; empty for none
+    bool imageHeld = false;  // the renderer's card holds it
+    bool buttonHeld = false;    // a mouse button was down when last looked
+    bool heldFromOutside = false; // and went down away from the output: it may be bringing a file
     bool ready = false;
     bool dirty = false; // a redraw is waiting for the screen
     long long drawnField = -1;
@@ -233,6 +239,10 @@ bool animating();
 void keepProportions(View& view, double sourceShape, const crt::Tube& tube);
 Signalled signalled(const View& view, const crt::Tube& tube, const crt::Settings& settings);
 View currentView();
+void addFields(std::vector<std::uint8_t>& one, const std::vector<std::uint8_t>& other, bool linear);
+bool showingImage();
+void openImage(const std::wstring& path);
+void closeImage();
 int aboutWidth();
 void redraw();
 void followMonitor();
@@ -310,6 +320,7 @@ void applyUnit(const Unit& unit);
 void chooseUnit(const std::wstring& file);
 std::wstring placeAmong(unsigned offered, int chosen);
 void nextSignal(int way = 1); // -1 steps back
+std::wstring signalName();
 std::wstring choiceCaption(Button button);
 void pickUnit(const std::wstring& file);
 void nextInput(int way = 1);

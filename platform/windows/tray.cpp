@@ -79,13 +79,18 @@ void showTrayMenu()
         item(kMenuNative, L"Native: the source's resolution (not a broadcast signal)",
             s.standard == crt::Standard::Native, (app.unit.signals & 8) != 0);
         line();
-        item(kMenuLines240, L"240 lines", s.signalHeight == 240);
-        item(kMenuLines288, L"288 lines (PAL)", s.signalHeight == 288, !ntsc);
+        // Native takes its size from the source, so there is none to choose.
+        const bool sized = s.standard != crt::Standard::Native;
+        const bool pal = s.standard == crt::Standard::Pal, woven = s.interlacing();
+        item(kMenuLines240, L"240 lines (progressive)", sized && !woven && s.signalHeight == 240, sized);
+        item(kMenuLines288, L"288 lines (PAL, progressive)", sized && !woven && s.signalHeight == 288, sized && !ntsc);
+        item(kMenuLines480, L"480 lines (NTSC, interlaced)", woven && ntsc, ntsc);
+        item(kMenuLines576, L"576 lines (PAL, interlaced)", woven && pal, pal);
         line();
-        item(kMenuSignal256, L"256 pixels across", s.signalWidth == 256);
-        item(kMenuSignal320, L"320 pixels across", s.signalWidth == 320);
-        item(kMenuSignal410, L"410 pixels across (C64 PAL with border)", s.signalWidth == 410);
-        item(kMenuSignal640, L"640 pixels across", s.signalWidth == 640);
+        item(kMenuSignal256, L"256 pixels across", sized && s.signalWidth == 256, sized);
+        item(kMenuSignal320, L"320 pixels across", sized && s.signalWidth == 320, sized);
+        item(kMenuSignal410, L"410 pixels across (C64 PAL with border)", sized && s.signalWidth == 410, sized);
+        item(kMenuSignal640, L"640 pixels across", sized && s.signalWidth == 640, sized);
     });
     group(L"Input", [&] {
         item(kMenuRgb, L"RGB", rgb, (app.unit.inputs & 1) != 0);
@@ -167,6 +172,9 @@ void showTrayMenu()
     item(kMenuDocs, L"Documentation", false);
     item(kMenuAbout, L"About", app.aboutSince != 0);
     line();
+    item(kMenuOpenImage, L"Open image...", false);
+    if (app.image.width)
+        item(kMenuCloseImage, L"Back to the screen\tEsc", false);
     group(L"Screenshots", [&] {
         item(kMenuShot, (L"Save screenshot\t" + app.screenshotHotkey).c_str(), false);
         item(kMenuShotFolder, L"Open screenshots folder", false);
@@ -255,6 +263,19 @@ void menuCommand(UINT id)
     case kMenuBurnIn: app.settings.burnIn = !app.settings.burnIn; break;
     case kMenuReadout: setReadout(!app.readout); break;
     case kMenuTestCard: app.testCard = !app.testCard; break;
+    case kMenuOpenImage: {
+        wchar_t path[32768]{};
+        OPENFILENAMEW open{sizeof(open)};
+        open.hwndOwner = app.hwnd;
+        open.lpstrFilter = L"Pictures\0*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff;*.webp\0All files\0*.*\0";
+        open.lpstrFile = path;
+        open.nMaxFile = DWORD(std::size(path));
+        open.Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+        if (GetOpenFileNameW(&open))
+            openImage(path);
+        break;
+    }
+    case kMenuCloseImage: closeImage(); break;
     case kMenuDocs:
         ShellExecuteW(nullptr, L"open", L"https://github.com/Althar93/crt-me", nullptr, nullptr, SW_SHOWNORMAL);
         break;
@@ -281,8 +302,14 @@ void menuCommand(UINT id)
     case kMenuSVideo: app.settings.connection = crt::Connection::SVideo; break;
     case kMenuComposite: app.settings.connection = crt::Connection::Composite; break;
     case kMenuRf: app.settings.connection = crt::Connection::Rf; break;
-    case kMenuLines240: app.settings.signalHeight = 240; break;
-    case kMenuLines288: app.settings.signalHeight = 288; break;
+    case kMenuLines240:
+    case kMenuLines288:
+    case kMenuLines480:
+    case kMenuLines576:
+        app.settings.interlaced = id == kMenuLines480 || id == kMenuLines576;
+        app.settings.signalHeight = id == kMenuLines240 || id == kMenuLines480 ? 240 : 288;
+        showCaption(choiceCaption(kSourceButton));
+        break;
     case kMenuC64: setStandard(crt::Standard::C64Pal); break;
     case kMenuNative: setStandard(crt::Standard::Native); break;
     case kMenuPal: setStandard(crt::Standard::Pal); break;
@@ -299,7 +326,7 @@ void menuCommand(UINT id)
     case kMenuShutDown: app.realShutDown = !app.realShutDown; break;
     }
     if (app.separateFrames)
-        app.source.setSignal(app.settings.signalWidth, app.settings.signalHeight);
+        app.source.setSignal(app.settings.signalWidth, app.settings.pictureLines());
     redraw();
 }
 

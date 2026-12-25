@@ -1,0 +1,16 @@
+# TODO
+
+Anything worth a look. Add a line; tick it or delete it when done.
+
+## To look at
+
+- [ ] Review shader implementation.
+- [ ] Profile and optimise performance in full screen.
+- [ ] Add and test HDR output.
+- [ ] Formalise the unit tests.
+
+## Left open
+
+- [ ] White brightness in nits per unit, peak and average in the offline renderer, the LDR exposure derived from them, then HDR output.
+- [ ] Run the unit test with the mouse left alone: `crt-me.exe --unittest report.txt`, ending `result=PASS`.
+- [ ] Try in the running app: dropping a picture file, *Open image...*, and 480i flicker.

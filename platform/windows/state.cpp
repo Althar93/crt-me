@@ -131,14 +131,30 @@ bool saveScreenshot(const std::wstring& folder, std::wstring& path)
         return false;
     const Signalled as = signalled(view, app.tube, app.settings);
     image.bgra = app.renderer.drawImage(image.width, image.height, view, as.tube, as.settings, gpuMs, true);
+    if (as.settings.interlacing()) { // both fields, as the eye sees them
+        ++view.field;
+        addFields(image.bgra,
+            app.renderer.drawImage(image.width, image.height, view, as.tube, as.settings, gpuMs, true), false);
+    }
     for (size_t i = 3; i < image.bgra.size(); i += 4)
         image.bgra[i] = 255; // as it looks over black
 
     SYSTEMTIME now;
     GetLocalTime(&now);
-    wchar_t name[64];
-    swprintf_s(name, L"crt-%04u%02u%02u-%02u%02u%02u-%03u.%ls", now.wYear, now.wMonth, now.wDay,
-        now.wHour, now.wMinute, now.wSecond, now.wMilliseconds, app.shotJpeg ? L"jpg" : L"png");
+    // The set and what it was fed (its unit file, input and signal), then when.
+    constexpr const wchar_t* inputs[]{L"rgb", L"svideo", L"composite", L"rf"}; // as crt::Connection
+    constexpr const wchar_t* signals[]{L"pal", L"ntsc", L"c64", L"native"};    // as crt::Standard
+    wchar_t taken[32];
+    swprintf_s(taken, L"%04u%02u%02u-%02u%02u%02u-%03u", now.wYear, now.wMonth, now.wDay,
+        now.wHour, now.wMinute, now.wSecond, now.wMilliseconds);
+    std::wstring name = app.unitFile.empty() ? std::wstring(L"built-in") : std::filesystem::path(app.unitFile).stem().wstring();
+    name += L"_" + std::wstring(inputs[int(app.settings.connection)]);
+    name += L"_" + std::wstring(signals[int(app.settings.standard)]);
+    if (app.settings.interlacing())
+        name += app.settings.standard == crt::Standard::Ntsc ? L"-480i" : L"-576i";
+    if (!app.settings.enabled)
+        name += L"_effect-off";
+    name += L"_" + std::wstring(taken) + (app.shotJpeg ? L".jpg" : L".png");
     path = (std::filesystem::path(folder) / name).wstring();
     saveImage(path, image);
     return true;

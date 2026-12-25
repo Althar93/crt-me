@@ -88,6 +88,9 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             const int way = app.backwards ? -1 : 1;
             ReleaseCapture();
             if (button == kSourceButton) {
+                // Clicked or dragged onto a window, it is the screen that is wanted, not a file.
+                if (app.image.width && (chosen || app.sourceDragged))
+                    closeImage();
                 // Just clicked: no source of its own, the window shows what is behind it again.
                 if (chosen && !app.sourceDragged) {
                     if (app.separateFrames)
@@ -270,9 +273,22 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
         }
         return 0;
     case WM_KEYDOWN:
-        if (wparam == VK_ESCAPE && app.editMode)
+        if (wparam == VK_ESCAPE && app.image.width)
+            closeImage();
+        else if (wparam == VK_ESCAPE && app.editMode)
             setEditMode(false);
         return 0;
+    case WM_DROPFILES: { // only reaches the window while it takes the mouse, as in move / resize
+        const HDROP drop = reinterpret_cast<HDROP>(wparam);
+        std::wstring path(32768, L'\0');
+        path.resize(DragQueryFileW(drop, 0, path.data(), UINT(path.size())));
+        DragFinish(drop);
+        if (!path.empty()) {
+            SetForegroundWindow(hwnd); // so that Esc works
+            openImage(path);
+        }
+        return 0;
+    }
     case WM_HOTKEY:
         if (wparam == kHotkeyEdit)
             setEditMode(!app.editMode);
@@ -476,6 +492,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
 
         app.taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
         trayIcon(NIM_ADD);
+        DragAcceptFiles(app.hwnd, TRUE);
         RegisterHotKey(app.hwnd, kHotkeyEdit, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'C');
         registerHotkeys(); // after the settings have been read
         app.introUntil = GetTickCount64() + kIntroMs;

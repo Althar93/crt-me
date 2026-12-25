@@ -62,7 +62,7 @@ float3 tube(float2 uv, float2 footprint)
 
     float2 size = footprint * (1.0 - 2.0 * supply.y) / max(power.xy, 0.001);
     float height = size.y * sizes.w; // scanlines covered by this screen pixel
-    float3 y = v * sizes.w;          // line n is centred at n + 0.5
+    float3 y = v * sizes.w - light.y; // line n is centred at n + 0.5
     int nearest = int(floor(y.g));
     float widen = (1.0 + faults.y * corner) * (1.0 + 4.0 * faults.z * current);
 

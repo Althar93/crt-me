@@ -69,6 +69,28 @@ void saveLinear(const wchar_t* path, const Image& image)
 
 } // namespace
 
+// The average of two fields' light, which is what the eye makes of them: floats in a reference
+// render, sRGB bytes otherwise.
+void addFields(std::vector<std::uint8_t>& one, const std::vector<std::uint8_t>& other, bool linear)
+{
+    if (linear) {
+        float* into = reinterpret_cast<float*>(one.data());
+        const float* from = reinterpret_cast<const float*>(other.data());
+        for (size_t i = 0; i < one.size() / sizeof(float); ++i)
+            into[i] = 0.5f * (into[i] + from[i]);
+        return;
+    }
+    auto light = [](std::uint8_t v) {
+        const double s = v / 255.0;
+        return s <= 0.04045 ? s / 12.92 : std::pow((s + 0.055) / 1.055, 2.4);
+    };
+    for (size_t i = 0; i < one.size(); ++i) {
+        const double sum = 0.5 * (light(one[i]) + light(other[i]));
+        const double s = sum <= 0.0031308 ? sum * 12.92 : 1.055 * std::pow(sum, 1 / 2.4) - 0.055;
+        one[i] = i % 4 == 3 ? std::uint8_t((one[i] + other[i]) / 2) : std::uint8_t(std::lround(s * 255));
+    }
+}
+
 // Runs the tube on a still image: crt-me --render in.png out.png width height [options]
 // An out.exr instead gets the reference render, in linear light.
 int renderStill(int argc, wchar_t** argv)
@@ -88,6 +110,7 @@ int renderStill(int argc, wchar_t** argv)
     bool full = false;    // drawn as when filling the screen
     float lens[3]{};      // magnifying glass: centre and radius in pixels
     float toneWhite = -1; // tone mapped, see View
+    bool oneField = false;
     for (int i = 6; i < argc; ++i) {
         const std::wstring option = argv[i];
         if (option == L"--exposure" && i + 1 < argc)
@@ -129,6 +152,8 @@ int renderStill(int argc, wchar_t** argv)
             caption = argv[++i];
             std::replace(caption.begin(), caption.end(), L'|', L'\n'); // further lines
         }
+        else if (option == L"--interlaced") settings.interlaced = true; // both fields, as the eye adds them
+        else if (option == L"--one-field") oneField = true;             // only the one --field names
         else if (option == L"--d65") settings.white9300K = false;
         else if (option == L"--off") settings.enabled = false;
         else if (option == L"--input" && i + 1 < argc) {
@@ -252,9 +277,18 @@ int renderStill(int argc, wchar_t** argv)
     Image output{UINT(width), UINT(height), {}};
     if (view.buttons > 0 && hovered > 0 && hovered <= kTrueButton)
         nameButton(renderer, view, Button(hovered), int(output.width), view.uiScale);
+    // Only broadcast PAL and NTSC interlace.
+    if (settings.interlaced && settings.standard != crt::Standard::Pal && !ntsc)
+        return 2;
     const Signalled as = signalled(view, unit.tube, settings);
     output.bgra = renderer.drawImage(output.width, output.height, view, as.tube, as.settings, gpuMs,
         !previous.empty());
+    if (settings.interlaced && !oneField) {
+        ++view.field;
+        const std::vector<std::uint8_t> other = renderer.drawImage(output.width, output.height, view, as.tube,
+            as.settings, gpuMs, !previous.empty());
+        addFields(output.bgra, other, view.linear);
+    }
     if (view.linear)
         saveLinear(argv[3], output);
     else

@@ -144,11 +144,13 @@ float4 screenPixel(float4 position, bool magnified)
         return float4(linearToSrgb(colour) * alpha, alpha); // premultiplied
     }
 
-    // CRT off: show the source region, scaled to the window.
+    // CRT off: show the source region, scaled to the window, with any lettering over it.
     float2 at = crop.xy + position.xy / target.xy * crop.zw;
-    if (any(at < 0.0) || any(at >= sizes.xy) || any(abs(at - crop.xy - 0.5 * crop.zw) > 0.5 * crop.zw * edge.zw))
-        return float4(0, 0, 0, 1);
-    return float4(source.SampleLevel(linearClamp, at / sizes.xy, 0).rgb, 1);
+    float3 shown = 0;
+    if (!(any(at < 0.0) || any(at >= sizes.xy) || any(abs(at - crop.xy - 0.5 * crop.zw) > 0.5 * crop.zw * edge.zw)))
+        shown = source.SampleLevel(linearClamp, at / sizes.xy, 0).rgb;
+    float4 lettering = caption.SampleLevel(linearClamp, position.xy / target.xy, 0);
+    return float4(lerp(shown, lettering.rgb, lettering.a), 1);
 }
 
 // The buttons along the top, coming and going with the mouse: from the right, close, full screen, true size and help;

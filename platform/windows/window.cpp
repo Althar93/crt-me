@@ -302,7 +302,7 @@ void setSeparateFrames(bool separate)
         GetWindowRect(app.hwnd, &output);
         MONITORINFO info{sizeof(info)};
         GetMonitorInfoW(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST), &info);
-        app.source.setSignal(app.settings.signalWidth, app.settings.signalHeight);
+        app.source.setSignal(app.settings.signalWidth, app.settings.pictureLines());
         // Beside the output if there is room, otherwise in the monitor's top-left corner.
         const int width = app.settings.signalWidth * 2, margin = scaled(32);
         const bool beside = output.left - info.rcWork.left >= width + 2 * margin;

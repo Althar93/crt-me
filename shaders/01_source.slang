@@ -8,6 +8,12 @@ float4 signalMain(float4 position : SV_Position) : SV_Target
     float2 step = crop.zw / sizes.zw;
     float2 lo = crop.xy + floor(position.xy) * step;
     float2 hi = lo + step;
+    // Interlaced, a field takes every other row of a picture with twice the lines.
+    if (light.y != 0.0)
+    {
+        lo.y += (light.y + 0.25) * step.y;
+        hi.y = lo.y + 0.5 * step.y;
+    }
     // Beyond the source itself there is black, not whatever else is on the desktop.
     float2 centre = crop.xy + 0.5 * crop.zw, reach = 0.5 * crop.zw * edge.zw;
     lo = max(lo, centre - reach);
@@ -28,6 +34,6 @@ float4 signalMain(float4 position : SV_Position) : SV_Target
         }
     }
     // Stored as the voltage a video source would send.
-    float3 voltage = linearToSrgb(sum / (step.x * step.y)) * (1.0 - tuning.y);
+    float3 voltage = linearToSrgb(sum / (step.x * step.y * (light.y != 0.0 ? 0.5 : 1.0))) * (1.0 - tuning.y);
     return float4(lerp(voltage, lettering.rgb, lettering.a), 1);
 }

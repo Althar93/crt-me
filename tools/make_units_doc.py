@@ -31,6 +31,7 @@ K={
  "sanyo-ds13320":{"screen":x(S,MAN,"diagonal; millimetres computed at 4:3"),"type":x(R,db("sanyo/sanyo-ds13380")),"pitchMm":x(M,WACK),"inputs":x(W,MAN)},
  "sony-kv-13m51":{"screen":x(R,db("sony/sony-kv-13m53")),"type":x(R,db("sony/sony-kv-13m53")),"pitchMm":x(M,WACK),"inputs":x(R,db("sony/sony-kv-13m53"))},
  "sony-kv-13tr28":{"screen":diag("sony/sony-kv-13tr28"),**three("sony/sony-kv-13tr28",["type","pitchMm","inputs"]),"shape":x(W,WG,"the Trinitron design in general"),"damperWires":x(W,WT,"one wire at 15 inches and below")},
+ "sony-kv-1395":{"screen":x(R,db("sony/sony-kv-1367"),"the KV-1367; millimetres computed at 4:3"),"type":x(R,db("sony/sony-kv-1367"),"the KV-1367"),"inputs":x(R,db("sony/sony-kv-1367"),"implied: it says the KV-1367 lacks them"),"shape":x(W,WG,"the Trinitron design in general"),"damperWires":x(W,WT,"one wire at 15 inches and below")},
  "sony-kv-14af1":{"pitchMm":x(M,WACK),"shape":x(W,JP),"inputs":x(W,JP)},
  "sony-kv-20fs100":{"screen":diag("sony/sony-kv-20fs100"),**three("sony/sony-kv-20fs100",["type","inputs"])},
  "sony-kv-27fs100":{"type":x(W,WEGA,"the model line"),"shape":x(W,WEGA,"the model line"),"damperWires":x(W,WT,"two wires above 15 inches")},
@@ -45,7 +46,7 @@ BASE={"widthMm":270,"heightMm":203,"type":"slot","pitchMm":0.6,"slotPitchMm":0.7
 m=re.search(r"kTrail\[3\]\s*=\s*\{([^}]*)\}",open("core/tube.h").read())
 if m: BASE["persistence"]=[float(v.strip().rstrip("f")) for v in m.group(1).split(",")]
 NAMES={"rgb":"RGB","svideo":"S-Video","composite":"composite","rf":"aerial","pal":"PAL","ntsc":"NTSC","c64":"C64","native":"Native"}
-files=sorted(U.glob("*.json"),key=lambda f:(f.stem not in("default","generic-14-slot","example-dot-mask"),f.stem))
+files=sorted(U.glob("*.json"),key=lambda f:(f.stem not in("default","generic-14-slot","generic-14-dot"),f.stem))
 out=["# TV units: values and where they come from","",
 "Every set CRT-me ships with, each figure it uses, and how far to trust it. The values are those of the files in [`units`](../units). Sources are those recorded in the files; most pages were not re-read when this table was made.","",
 "| Confidence | Meaning |","|---|---|",

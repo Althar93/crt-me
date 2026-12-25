@@ -27,7 +27,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 ## Units
 
 - [Default](#default)
-- [Example dot-mask monitor](#example-dot-mask-monitor)
+- [Generic 14-inch dot mask](#generic-14-inch-dot-mask)
 - [Generic 14-inch slot mask](#generic-14-inch-slot-mask)
 - [Brandt 55170 RH](#brandt-55170-rh)
 - [Commodore 1084S monitor](#commodore-1084s-monitor)
@@ -36,6 +36,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 - [Philips 21PT4457](#philips-21pt4457)
 - [Sanyo DS13320](#sanyo-ds13320)
 - [Sony CPD-G420 PC monitor](#sony-cpd-g420-pc-monitor)
+- [Sony Trinitron KV-1395](#sony-trinitron-kv-1395)
 - [Sony Trinitron KV-13M51](#sony-trinitron-kv-13m51)
 - [Sony Trinitron KV-13TR28](#sony-trinitron-kv-13tr28)
 - [Sony FD Trinitron KV-14AF1](#sony-fd-trinitron-kv-14af1)
@@ -46,7 +47,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 
 ## Default
 
-[`default.json`](../units/default.json). Not a real set: a flat-faced tube as tall as your monitor, built for whatever resolution it is fed, and as wide as the source needs, so nothing is stretched or barred. Every figure is assumed; the 13-inch size written here is arbitrary and used only where the monitor's size is not known, and by the offline render.
+[`default.json`](../units/default.json). Not a real set: a flat-faced tube exactly as large as its picture is on your monitor, built for whatever resolution it is fed, and the source's shape, so nothing is stretched or barred. Every figure is assumed; the 13-inch size written here is arbitrary and used only where the monitor's size is not known, and by the offline render.
 
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
@@ -72,9 +73,9 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Inputs | RGB, S-Video, composite, aerial | Arbitrary (assumed) | none |
 | Signals | PAL, NTSC, C64, Native *(default)* | Arbitrary (assumed) | none |
 
-## Example dot-mask monitor
+## Generic 14-inch dot mask
 
-[`example-dot-mask.json`](../units/example-dot-mask.json). Not a real model: it shows the dot mask. Every figure is invented.
+[`generic-14-dot.json`](../units/generic-14-dot.json). Not a real model: it shows the dot mask. Every figure is invented.
 
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
@@ -326,6 +327,33 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | RGB | Sourced | [Sony specification page](https://www.sony.jp/cat/products/CPD-G420/spec.html) |
 | Signals | Native | Arbitrary (assumed) | none |
+
+## Sony Trinitron KV-1395
+
+[`sony-kv-1395.json`](../units/sony-kv-1395.json). No specification for this model was found. CRT Database calls the 13-inch KV-1367 (1986) similar to it, but without its remote control and A/V inputs: the grille, size and inputs come from that remark. The mask pitch, face radius, beam, phosphor and damper wire figures are assumed. An NTSC set.
+
+| Measurement | Value | Confidence | Public source |
+|---|---|---|---|
+| Picture size | 264 × 198 mm | From a related model | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-1367); the KV-1367; millimetres computed at 4:3 |
+| Mask type | aperture grille | From a related model | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-1367); the KV-1367 |
+| Mask pitch | 0.6 mm | Arbitrary (assumed) | none |
+| Stripe fill | 0.7 | Arbitrary (assumed) | none |
+| Damper wires | 1 | Weak: general or second-hand | [Wikipedia: Trinitron](https://en.wikipedia.org/wiki/Trinitron); one wire at 15 inches and below |
+| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
+| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot width | 0.35 *(default)* | Arbitrary (assumed) | none |
+| Amplifier softness | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Face shape | cylindrical | Weak: general or second-hand | [Wikipedia: Aperture grille](https://en.wikipedia.org/wiki/Aperture_grille); the Trinitron design in general |
+| Face radius | 500 mm | Arbitrary (assumed) | none |
+| Glass thickness | 11 mm *(default)* | Arbitrary (assumed) | none |
+| Refractive index | 1.53 *(default)* | Arbitrary (assumed) | none |
+| Glass transmission | 0.6 *(default)* | Arbitrary (assumed) | none |
+| Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
+| Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
+| Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
+| Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
+| Inputs | composite, aerial | From a related model | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-1367); implied: it says the KV-1367 lacks them |
+| Signals | NTSC | Arbitrary (assumed) | none |
 
 ## Sony Trinitron KV-13M51
 

@@ -40,10 +40,11 @@ void updateNaming()
     const bool may = app.ready && !app.locked && !app.pressed && !app.sizing && app.outputFrame > 0.1f
         && !app.ignorePointer && GetCursorPos(&cursor);
     const Button on = may ? buttonAt(cursor) : kNoButton;
-    // On a button that steps through choices, the one in use is lettered on the picture.
-    const bool chooses = on == kUnitButton || on == kInputButton || on == kSignalButton;
+    // What a button steps through, or the source button takes in, is lettered on the picture.
+    const bool chooses = on == kUnitButton || on == kInputButton || on == kSignalButton || on == kSourceButton;
     if (on != app.hovered) {
-        const bool chose = app.hovered == kUnitButton || app.hovered == kInputButton || app.hovered == kSignalButton;
+        const bool chose = app.hovered == kUnitButton || app.hovered == kInputButton || app.hovered == kSignalButton
+            || app.hovered == kSourceButton;
         app.hovered = on;
         if (chooses)
             showCaption(choiceCaption(on));
@@ -76,7 +77,12 @@ void updateHover()
         // Do not grab a drag that started in the window underneath.
         const bool buttonDown = GetAsyncKeyState(VK_LBUTTON) < 0 || GetAsyncKeyState(VK_RBUTTON) < 0;
         const bool onButton = app.outputFrame > 0.1f && buttonAt(cursor);
-        const bool interactive = app.pressed || ((zone || onButton) && (app.interactive || !buttonDown));
+        // A drag from elsewhere is taken, so that a picture file can be dropped on the output.
+        if (buttonDown && !app.buttonHeld)
+            app.heldFromOutside = !PtInRect(&window, cursor);
+        app.buttonHeld = buttonDown;
+        const bool arriving = buttonDown && app.heldFromOutside && PtInRect(&window, cursor);
+        const bool interactive = app.pressed || arriving || ((zone || onButton) && (app.interactive || !buttonDown));
         if (interactive != app.interactive) {
             app.interactive = interactive;
             setClickThrough(!interactive);

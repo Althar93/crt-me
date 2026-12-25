@@ -49,35 +49,37 @@ void shapeToSet()
     app.beforeFull = {};
 }
 
-// A matching set has no size of its own: its screen is as tall as the monitor it is on, or as the
-// file says where the monitor's size is not known, and as wide as the source's shape makes that.
-// With separate frames the output window follows too. Returns whether anything changed.
+// A matching set has no size of its own: its screen is exactly as large as its picture is on the
+// monitor, so it is always at true size, and as the source's shape makes it. Where the monitor's
+// size is not known it is as tall as the file says. With separate frames the output window follows
+// the source's shape. Returns whether anything changed.
 bool matchSource()
 {
     if (app.unit.tube.fit != crt::Fit::Match || !app.hwnd || IsIconic(app.hwnd))
         return false;
-    RECT r;
+    RECT output, r;
+    GetWindowRect(app.hwnd, &output);
+    r = output;
     if (app.separateFrames)
         r = app.source.sourceRect();
-    else
-        GetWindowRect(app.hwnd, &r);
     if (r.right <= r.left || r.bottom <= r.top)
         return false;
     const double shape = std::clamp(double(r.right - r.left) / (r.bottom - r.top), 0.3, 4.0);
-    const HMONITOR monitor = MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO info{sizeof(info)};
-    GetMonitorInfoW(monitor, &info);
-    const double scale = pixelsPerMm(monitor);
-    const float height = scale > 0 ? float((info.rcMonitor.bottom - info.rcMonitor.top) / scale)
-                                   : app.unit.tube.heightMm;
-    const float width = float(height * shape);
-    if (std::abs(width - app.tube.widthMm) < 0.5f && std::abs(height - app.tube.heightMm) < 0.5f)
-        return false;
-    app.tube.widthMm = width;
-    app.tube.heightMm = height;
-    if (app.separateFrames)
+    const bool reshaped = std::abs(app.tube.widthMm / app.tube.heightMm - shape) > 0.002;
+    app.tube.widthMm = float(app.tube.heightMm * shape);
+    if (reshaped && app.separateFrames) {
         shapeToSet();
-    return true;
+        GetWindowRect(app.hwnd, &output);
+    }
+    const double scale = pixelsPerMm(MonitorFromWindow(app.hwnd, MONITOR_DEFAULTTONEAREST));
+    // Full screen need not be the source's shape: the picture is then the largest that fits.
+    const double tall = std::min(double(output.bottom - output.top), (output.right - output.left) / shape);
+    const float height = scale > 0 ? float(tall / scale) : app.unit.tube.heightMm;
+    const bool resized = std::abs(height - app.tube.heightMm) >= 0.5f;
+    if (resized)
+        app.tube.heightMm = height;
+    app.tube.widthMm = float(app.tube.heightMm * shape);
+    return reshaped || resized;
 }
 
 // The single window of a matching set is itself the source, so it can be any shape.
@@ -148,25 +150,52 @@ std::wstring placeAmong(unsigned offered, int chosen)
         + std::to_wstring(std::popcount(offered & 15u));
 }
 
+// The standard's name. Its lines are the source's business, and are told there.
+std::wstring signalName()
+{
+    constexpr const wchar_t* signals[]{L"PAL", L"NTSC", L"C64 PAL", L"Native"}; // as crt::Standard
+    return signals[int(app.settings.standard)];
+}
+
 // What is chosen now, as the lettering on the picture puts it, for the button that changes it.
 // Empty for any other button.
 std::wstring choiceCaption(Button button)
 {
-    constexpr const wchar_t* signals[]{L"PAL", L"NTSC", L"C64 PAL", L"Native"};          // as crt::Standard
     constexpr const wchar_t* inputs[]{L"RGB", L"S-Video", L"Composite", L"Aerial (RF)"}; // as crt::Connection
     const int standard = int(app.settings.standard), input = int(app.settings.connection);
     if (button == kSignalButton)
-        return L"Signal " + placeAmong(app.unit.signals, standard) + L"\n" + signals[standard];
+        return L"Signal " + placeAmong(app.unit.signals, standard) + L"\n" + signalName();
     if (button == kInputButton)
         return L"Input " + placeAmong(app.unit.inputs, input) + L"\n" + inputs[input];
+    if (button == kSourceButton) {
+        // The pixels the set is sent and, where the input has another number, what they came from.
+        // With the effect off no signal is made, so the input's own are all there is.
+        RECT in;
+        if (app.separateFrames)
+            in = app.source.sourceRect();
+        else
+            GetWindowRect(app.hwnd, &in);
+        const bool file = showingImage();
+        const int across = file ? int(app.image.width) : in.right - in.left;
+        const int down = file ? int(app.image.height) : in.bottom - in.top;
+        const std::wstring input = std::to_wstring(across) + L" x " + std::to_wstring(down);
+        const crt::Settings sent = signalled(currentView(), app.tube, app.settings).settings;
+        if (!app.settings.enabled)
+            return L"Source\n" + input;
+        // Interlaced lines are marked as such: 480i.
+        std::wstring text = L"Source\n" + std::to_wstring(sent.signalWidth) + L" x "
+            + std::to_wstring(sent.pictureLines()) + (sent.interlacing() ? L"i" : L"");
+        if (sent.signalWidth != across || sent.pictureLines() != down)
+            text += L"\nRescaled from " + input;
+        return text;
+    }
     if (button != kUnitButton)
         return {};
     // Counted among the files offered, one that will not read keeping its number.
     const std::vector<std::wstring> choices = unitChoices();
     const size_t at = size_t(std::find(choices.begin(), choices.end(), app.unitFile) - choices.begin());
     return L"Unit " + std::to_wstring(at + 1) + L"/" + std::to_wstring(choices.size()) + L"\n"
-        + (app.unitFile.empty() ? std::wstring(L"Built-in 14-inch slot mask") : app.unit.name) + L"\n"
-        + signals[standard];
+        + (app.unitFile.empty() ? std::wstring(L"Built-in 14-inch slot mask") : app.unit.name);
 }
 
 // The signal button: on to the next standard the set in use takes, saying which.
@@ -323,13 +352,14 @@ void matchSourcePixels(bool fromFrame)
         const int height = (area.bottom - area.top - grid.offsetY) / grid.scale;
         const std::wstring size = std::to_wstring(width) + L" x " + std::to_wstring(height) + L" ("
             + std::to_wstring(grid.scale) + L"x pixels)";
-        // A set of this kind draws between about 160 and 300 lines.
-        if (width >= 64 && width <= 1280 && height >= 160 && height <= 300) {
+        // A set of this kind draws between about 160 and 300 lines, twice that interlaced.
+        const int lines = app.settings.interlacing() ? height / 2 : height;
+        if (width >= 64 && width <= 1280 && lines >= 160 && lines <= 300) {
             app.chosenWidth = app.settings.signalWidth;
             app.chosenHeight = app.settings.signalHeight;
             app.detectedScale = grid.scale;
             app.settings.signalWidth = width;
-            app.settings.signalHeight = height;
+            app.settings.signalHeight = lines;
             if (fromFrame) {
                 app.source.setSignal(width, height);
                 const int left = area.left + grid.offsetX, top = area.top + grid.offsetY;
@@ -341,7 +371,7 @@ void matchSourcePixels(bool fromFrame)
         }
     }
     if (app.separateFrames)
-        app.source.setSignal(app.settings.signalWidth, app.settings.signalHeight);
+        app.source.setSignal(app.settings.signalWidth, app.settings.pictureLines());
     redraw();
 }
 

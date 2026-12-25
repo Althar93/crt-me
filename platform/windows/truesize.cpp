@@ -108,7 +108,7 @@ std::wstring trueSizeLabel()
     SIZE window{};
     double share = 1;
     if (app.unit.tube.fit == crt::Fit::Match)
-        return L"True size (this unit has no size of its own)";
+        return L"True size (this unit is always true size)";
     if (!trueSizeWindow(window, share))
         return L"True size (the monitor's size is not known)";
     if (share < 1)

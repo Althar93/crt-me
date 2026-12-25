@@ -18,7 +18,7 @@ cmake --build build --config Release
 
 At start the picture names the TV unit, signal and input in use. It starts as a 4:3 window in the middle of the primary monitor; *Lock picture shape* in the tray keeps it the shape of the TV unit in use, or the source's for the *Default* one, whose single window can be any shape. Its controls show for a few seconds at start, and again whenever the cursor comes near an edge.
 
-A first run uses the *Default* TV unit, with RGB input and the *Native* signal: the source's own resolution, up to 1920 x 1200. For the look of a real set, pick another unit, signal or input, with the buttons or the tray icon. PAL reduces the source to 288 lines and NTSC to 240, so ordinary text is hard to read: that is what the tube would receive. Composite input adds colour smear and crawling dots.
+A first run uses the *Default* TV unit, with RGB input and the *Native* signal: the source's own resolution, up to 1920 x 1200. For the look of a real set, pick another unit, signal or input, with the buttons or the tray icon. Pointing at the source button letters the signal's size along the bottom of the picture, and the input size it was rescaled from if that differs; with *Native* the tray's size choices are greyed. PAL reduces the source to 288 lines and NTSC to 240, so ordinary text is hard to read: that is what the tube would receive. Composite input adds colour smear and crawling dots.
 
 ## The buttons
 
@@ -40,6 +40,8 @@ Move the pointer over the picture to show them, and rest it on one to see its na
 
 ![The magnifying glass over the test card's lettering](images/magnifier.jpg)
 
+With PAL or NTSC, *Signal* in the tray menu also offers interlaced lines (576i, 480i): twice the lines, drawn as alternate fields, so thin horizontal edges flicker as on a real set.
+
 Pointing at the TV unit, input or signal button also letters the choice in use at the bottom of the picture, as pressing it does.
 
 ## Separate source and output
@@ -59,7 +61,8 @@ For pixel art, set the line count to match the game (usually 240), then line the
 |---|---|
 | Move | Drag the grip at the top centre. A quick movement makes the picture ripple, more the faster it is (emulated) |
 | Resize | Drag an edge or corner (the outer 12 px) |
-| Save a screenshot | `Ctrl+Alt+P` (from any program; [`screenshotHotkey`](#settings) changes it), the tray menu or the camera button at the output's top left; the folder button beside it opens where they go; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
+| Show a picture file | Drag it onto the output from outside it, or *Open image...* in the tray menu. It goes through the set in place of the screen, its shape kept. `Esc`, *Back to the screen* or the source button returns |
+| Save a screenshot | `Ctrl+Alt+P` (from any program; [`screenshotHotkey`](#settings) changes it), the tray menu or the camera button at the output's top left; the folder button beside it opens where they go; each name gives the TV unit, input, signal and time, as in `sony-kv-13tr28_composite_ntsc_20261224-153000-000.png`; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
 | Fill the screen, and back | The full screen button, or double-click the output. The picture ripples as it settles (emulated). In the single window, double-click its top grip, or anywhere in move / resize mode |
 | Close the program | The power button at the output's top right, shown when the pointer moves over it; or *Exit* in the tray menu. The set switches off before the window goes; asking twice closes at once |
 | Documentation | Tray: *Documentation* opens the project page in your browser |
@@ -107,7 +110,7 @@ Runs the same tube on a picture file, without any capture, and writes the GPU ti
 .\build\Release\crt-me.exe --render in.png out.png 1920 1440
 ```
 
-Options: `--standard pal|ntsc|c64|native`, `--unit file.json`, `--snow`, `--frame`, `--buttons`, `--full`, `--lens X Y RADIUS`, `--hover N`, `--caption text`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--field N`, `--tonemap off`, `--no-bloom`, `--grain 0|1|2|3`, `--exposure 2.5` (scales the light, to match a photograph), `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
+Options: `--standard pal|ntsc|c64|native`, `--unit file.json`, `--snow`, `--frame`, `--buttons`, `--full`, `--lens X Y RADIUS`, `--hover N`, `--caption text`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--lines 240|288`, `--interlaced` (480i or 576i, both fields averaged; `--one-field` for one), `--field N`, `--tonemap off`, `--no-bloom`, `--grain 0|1|2|3`, `--exposure 2.5` (scales the light, to match a photograph), `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
 
 **Reference render:** name the output `.exr` (OpenEXR, uncompressed) and it holds the set's light as it is, to measure or to set against photographs: linear, red green and blue as floats, nothing clipped, encoded or tone mapped. `--exposure` scales it; at 1, a fully lit phosphor is about the monitor's white. Buttons, frame and shadow are left out.
 
@@ -121,7 +124,7 @@ The overlay is left out of screenshots and of screen or window capture, so that 
 
 `testcards/c64-pal.png` holds the 16 VIC-II colours, brightness-ordered bars, one-pixel stripes, checkerboards and text, with the border. Colours follow [Pepto's VIC-II model](https://www.pepto.de/projects/colorvic/). Regenerate it with `python tools/make_c64_card.py`.
 
-Show it full size in an image viewer, Shift-snap the green frame onto it, and choose *Commodore 64, PAL* (which sets 288 lines and 410 pixels across). S-Video corresponds to a monitor with separate luma and chroma inputs; composite to the single-cable connection.
+The picture is at the machine's own resolution, 410 x 288. Enlarge it in an image viewer by a whole number without smoothing, Shift-snap the green frame onto it, and choose *Commodore 64, PAL* (which sets 288 lines and 410 pixels across). S-Video corresponds to a monitor with separate luma and chroma inputs; composite to the single-cable connection.
 
 The *Commodore 64* option uses the machine's own timing: 283.5 colour cycles per line and about 50.12 Hz, so its dot pattern stands still instead of crawling. Still approximated: the chip's colour waveform is treated as an ideal PAL encoder's, and quirks that differ between chip revisions and boards are not modelled.
 
@@ -153,7 +156,7 @@ python tools/regress.py
 
 `fullscreenDimPercent`, 100 by default, is how dark the surround goes in full screen once the cursor and frames have gone; 0 leaves it as it was. A separate output has to be selected for this.
 
-*Frame and snapping*, then *True size*, or the **1:1** button beside full screen (lit a brighter yellow while on, grey for a unit with no size of its own), sizes the output so that the picture is as large on your monitor as it was on the set, and keeps it so when you change TV unit or monitor. A set bigger than the screen is shrunk to 95% of it, and the menu says what share of true size that is. Sizing the window by hand turns it off. Full screen (the button or a double-click) keeps the true size and centres it on the monitor, the rest going black as usual. The *Default* unit has no size of its own. Seen at true size the mask is fine, often under three screen pixels to a repeat, so it shows faintly. The monitor's size is what the monitor reports; if a ruler disagrees, put the width of your main monitor's picture in millimetres as `monitorWidthMm` in `crt-me.settings.json`.
+*Frame and snapping*, then *True size*, or the **1:1** button beside full screen (lit a brighter yellow while on, grey for the *Default* unit, which is always true size), sizes the output so that the picture is as large on your monitor as it was on the set, and keeps it so when you change TV unit or monitor. A set bigger than the screen is shrunk to 95% of it, and the menu says what share of true size that is. Sizing the window by hand turns it off. Full screen (the button or a double-click) keeps the true size and centres it on the monitor, the rest going black as usual. The *Default* unit is always at true size: its set is as large as its picture, whatever size you make the window. Seen at true size the mask is fine, often under three screen pixels to a repeat, so it shows faintly. The monitor's size is what the monitor reports; if a ruler disagrees, put the width of your main monitor's picture in millimetres as `monitorWidthMm` in `crt-me.settings.json`.
 
 `backgroundDimPercent` in `crt-me.settings.json` sets how dark the screen goes around a selected full-screen output: 0 to 100, 75 by default. It has no menu entry; save the file and it applies within a second or so.
 

@@ -9,7 +9,7 @@ cbuffer Params : register(b0)
     float4 ui;     // show controls, active zone, DPI scale, CRT enabled
     float4 mask;   // triads across, slot periods down, stripe fill, slot fill
     float4 spot;   // dark sigma, bright sigma (lines); horizontal, amp sigma (input samples)
-    float4 light;  // gain, unused, rolling scan depth, its position down the picture
+    float4 light;  // gain, field's offset (lines, 0 when progressive), rolling scan depth, its position
     float4 toRed, toGreen, toBlue; // phosphor light to linear sRGB
     float4 view;    // apparent picture size on the front plane (mm).xy, eye distance, face radius
     float4 glass;   // thickness, refractive index, curved, halation

@@ -1,0 +1,30 @@
+{
+  "name": "Sony Trinitron KV-1395",
+  "notes": "No specification for this model was found. CRT Database calls the 13-inch KV-1367 (1986) similar to it, but without its remote control and A/V inputs: the grille, size and inputs come from that remark. The mask pitch, face radius, beam, phosphor and damper wire figures are assumed. An NTSC set.",
+  "sources": {
+    "mask": "https://crtdatabase.com/crts/sony/sony-kv-1367 (the related KV-1367)",
+    "screen": "https://crtdatabase.com/crts/sony/sony-kv-1367 (the related KV-1367, 13 inch viewable)",
+    "inputs": "https://crtdatabase.com/crts/sony/sony-kv-1367 (says the KV-1367 lacks the A/V inputs of the KV-1395)",
+    "glass.shape": "https://en.wikipedia.org/wiki/Aperture_grille",
+    "mask.damperWires": "https://en.wikipedia.org/wiki/Trinitron (one wire at 15 inches and below)"
+  },
+  "screen": {
+    "widthMm": 264,
+    "heightMm": 198
+  },
+  "mask": {
+    "type": "grille",
+    "pitchMm": 0.6,
+    "stripeFill": 0.7,
+    "damperWires": 1
+  },
+  "glass": {
+    "shape": "cylindrical",
+    "radiusMm": 500
+  },
+  "signals": ["ntsc"],
+  "inputs": [
+    "composite",
+    "rf"
+  ]
+}

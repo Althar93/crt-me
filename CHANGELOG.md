@@ -4,9 +4,18 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- Interlaced signals: *Signal* in the tray menu offers 480 lines on NTSC and 576 on PAL, drawn as two fields half a line apart. Progressive stays the default. The *Source* lettering says which, as in 320 x 480i.
+- Pointing at the TV unit button letters the unit alone, without the signal.
+- A picture file can be shown in place of the screen: drag it onto the output, or use *Open image...* in the tray menu.
+- New TV unit, the Sony KV-1395: a 13-inch Trinitron of the mid-1980s, its figures mostly taken from a related model or assumed.
+- The C64 test card is now saved at its own 410 x 288, not four times that.
+- Lettering on the picture now shows with the CRT effect off too.
+- Screenshot names now give the TV unit, input and signal, then the date and time.
+- Pointing at the source button letters the signal's size along the bottom of the picture, and the input size it was rescaled from if that differs, and the tray's size choices are greyed with *Native*, which takes the source's.
+- The About card lists the three shortcuts together.
 - The Commodore 1084S is sharper over RGB, enough to show the 640 columns its manual claims.
 - With the *Native* signal the electron beam now keeps its size on the screen, as with the other signals, and no longer shrinks with the source's resolution. High-resolution sources look much softer on a real set; the *Default* unit, imagined as built for the source, keeps its sharpness.
-- The *Default* unit's screen is now as tall as your monitor, not a fixed 24-inch one.
+- The *Default* unit's screen is now as large as its window on your monitor, not a fixed 24-inch one, so it is always at true size.
 - New TV unit, the Sony CPD-G420 PC monitor, and a page listing every unit's figures and where they come from.
 - New TV unit, the Brandt 55170 RH: a 21-inch set whose sideways sharpness is fitted to photographs of a test grid on it.
 - Removed the *Pixel-exact mask (emulated)* option and `--exact-mask`. The mask is always drawn at the set's own pitch, on the glass.

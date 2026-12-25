@@ -14,7 +14,7 @@ import pathlib
 import struct
 import zlib
 
-WIDTH, HEIGHT, SCALE = 410, 288, 4
+WIDTH, HEIGHT = 410, 288
 LEFT, TOP = 45, 44  # of the 320 x 200 screen inside the border
 
 NAMES = ["black", "white", "red", "cyan", "purple", "green", "blue", "yellow",
@@ -102,12 +102,11 @@ def chunk(kind, data):
 palette = [colour(i) for i in range(16)]
 rows = bytearray()
 for line in canvas:
-    pixels = b"".join(palette[i] * SCALE for i in line)
-    rows += (b"\x00" + pixels) * SCALE
+    rows += b"\x00" + b"".join(palette[i] for i in line)
 out = pathlib.Path(__file__).resolve().parent.parent / "testcards" / "c64-pal.png"
 out.parent.mkdir(exist_ok=True)
 out.write_bytes(b"\x89PNG\r\n\x1a\n"
-                + chunk(b"IHDR", struct.pack(">IIBBBBB", WIDTH * SCALE, HEIGHT * SCALE, 8, 2, 0, 0, 0))
+                + chunk(b"IHDR", struct.pack(">IIBBBBB", WIDTH, HEIGHT, 8, 2, 0, 0, 0))
                 + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
 for name, rgb in zip(NAMES, palette):
     print(f"{name:12} {rgb.hex()}")

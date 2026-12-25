@@ -123,6 +123,10 @@ struct Settings {
     Connection connection = Connection::Composite;
     Standard standard = Standard::Pal;
     int signalWidth = 320, signalHeight = 288; // NTSC has 240 lines
+    bool interlaced = false; // two fields of signalHeight lines, half a line apart: 480i, 576i
+    // Only broadcast PAL and NTSC interlace: whatever was chosen, the rest are progressive.
+    bool interlacing() const { return interlaced && (standard == Standard::Pal || standard == Standard::Ntsc); }
+    int pictureLines() const { return interlacing() ? 2 * signalHeight : signalHeight; }
     bool white9300K = true;
     int wearPercent = 0;          // emulated: built up by shaking the window; not saved
     bool softEdge = true;         // emulated: the black around the picture fades out onto the desktop

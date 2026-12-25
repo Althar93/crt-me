@@ -54,7 +54,8 @@ bool animating()
         return false;
     if (now - app.disturbedAt < kJoltSeconds + 0.1)
         return true;
-    return app.settings.connection == crt::Connection::Composite
+    return app.settings.interlacing() // the other field is due even on a still picture
+        || app.settings.connection == crt::Connection::Composite
         || app.settings.connection == crt::Connection::Rf
         || app.settings.condition != crt::Condition::Ideal || app.settings.trails || app.settings.wearPercent
         || app.settings.faintTail || app.settings.doming || app.settings.burnIn
@@ -82,10 +83,11 @@ void keepProportions(View& view, double sourceShape, const crt::Tube& tube)
 Signalled signalled(const View& view, const crt::Tube& tube, const crt::Settings& settings)
 {
     Signalled s{settings, tube};
-    if (settings.standard != crt::Standard::Native || view.card || view.cropSize[0] < 1 || view.cropSize[1] < 1)
+    if (settings.standard != crt::Standard::Native || (view.card && !showingImage()) || view.cropSize[0] < 1 || view.cropSize[1] < 1)
         return s;
     constexpr float kMostAcross = 1920, kMostDown = 1200; // beyond this the cost is not worth it
-    const float enlarged = float(std::max(app.detectedScale, 1));
+    // The enlargement found on the screen is not that of a picture file.
+    const float enlarged = showingImage() ? 1.0f : float(std::max(app.detectedScale, 1));
     const float shrink = std::min({1.0f / enlarged, kMostAcross / view.cropSize[0], kMostDown / view.cropSize[1]});
     s.settings.signalWidth = std::max(int(std::lround(view.cropSize[0] * shrink)), 64);
     s.settings.signalHeight = std::max(int(std::lround(view.cropSize[1] * shrink)), 16);
@@ -123,7 +125,52 @@ View currentView()
     view.field = currentField();
     view.time = seconds();
     view.power = powerState(view.time);
+    // A picture file goes through the set in place of the screen, its shape kept by black bars.
+    if (showingImage()) {
+        if (!app.imageHeld) {
+            app.renderer.setCard(app.image.bgra, app.image.width, app.image.height);
+            app.imageHeld = true;
+            app.testCardHeld = {};
+        }
+        view.card = true;
+        view.cropOrigin[0] = view.cropOrigin[1] = 0;
+        view.cropSize[0] = float(app.image.width);
+        view.cropSize[1] = float(app.image.height);
+        crt::Tube drawn = app.tube;
+        drawn.fit = crt::Fit::Keep;
+        keepProportions(view, double(app.image.width) / app.image.height, drawn);
+    }
     return view;
+}
+
+// The About and test cards come first: they share the renderer's card with the picture file.
+bool showingImage()
+{
+    return app.image.width && !app.aboutSince && !app.testCard;
+}
+
+void openImage(const std::wstring& path)
+{
+    try {
+        Image image = loadImage(path);
+        if (!image.width || !image.height)
+            return;
+        app.image = std::move(image);
+        app.imageHeld = false;
+        app.testCard = false;
+        redraw();
+    } catch (const winrt::hresult_error&) {
+        notify(L"That file could not be opened as a picture.");
+    } catch (const std::exception&) {
+        notify(L"That file could not be opened as a picture.");
+    }
+}
+
+void closeImage()
+{
+    app.image = {};
+    app.imageHeld = false;
+    redraw();
 }
 
 // The card is drawn dot for dot at the signal's width where its text fits that way.
@@ -141,6 +188,7 @@ void holdTestCard(int width, int height)
         return;
     app.renderer.setCard(crt::testCard(width, height, ntsc), UINT(width), UINT(height));
     app.testCardHeld = wanted;
+    app.imageHeld = false;
 }
 
 void redraw()
@@ -270,6 +318,7 @@ void showAbout(bool show)
             app.screenshotHotkey),
             UINT(aboutWidth()), UINT(app.settings.signalHeight));
         app.testCardHeld = {}; // the two share the renderer's card
+        app.imageHeld = false;
         app.aboutSince = GetTickCount64();
         app.aboutButton = true; // the click that chose it does not count
         if (!app.powered) {
@@ -356,10 +405,9 @@ void showCaption(const std::wstring& text)
 // the tube has warmed up.
 void showStartup()
 {
-    constexpr const wchar_t* signals[]{L"PAL", L"NTSC", L"C64 PAL", L"Native"};       // as crt::Standard
     constexpr const wchar_t* inputs[]{L"RGB", L"S-Video", L"Composite", L"Aerial (RF)"}; // as crt::Connection
     showCaption((app.unitFile.empty() ? std::wstring(L"Built-in 14-inch slot mask") : app.unit.name) + L"\n"
-        + signals[int(app.settings.standard)] + L", " + inputs[int(app.settings.connection)]);
+        + signalName() + L", " + inputs[int(app.settings.connection)]);
     // Without the warm-up there is nothing to wait for.
     if (!app.realWarmUp)
         app.switchedAt = seconds() - crt::kPowerOnSeconds;

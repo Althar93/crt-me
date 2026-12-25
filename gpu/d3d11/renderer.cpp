@@ -274,7 +274,10 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
     const crt::Connection connection = view.snow > 0 ? crt::Connection::Rf : settings.connection;
     const bool encoded = connection != crt::Connection::Rgb;
     // Samples along each line as they reach the video amplifier.
-    const crt::Signal signal = crt::signalFor(settings.standard);
+    crt::Signal signal = crt::signalFor(settings.standard);
+    // Interlaced PAL has 312.5 lines a field, which moves its colour phase on differently.
+    if (settings.interlacing() && signal.pal)
+        signal.fieldPhaseStep = 0.375;
     const UINT lineSamples = encoded ? signal.samplesPerLine : settings.signalWidth;
     const float lineScale = float(settings.signalHeight) / 240.0f;
     const crt::Rf rf;
@@ -300,7 +303,9 @@ void Renderer::render(ID3D11RenderTargetView* output, UINT width, UINT height, c
             tube.stripeFill, tube.slotFill},
         {tube.spotDark * lineScale, tube.spotBright * lineScale,
             tube.spotHorizontal * lineSamples, tube.videoAmp * lineSamples},
-        {settings.exposure * (mapped ? settings.toneExposure : 1.0f), 0.0f,
+        {settings.exposure * (mapped ? settings.toneExposure : 1.0f),
+            // Interlaced: how far this field's lines lie below where progressive ones would.
+            settings.interlacing() ? (view.field % 2 ? 0.25f : -0.25f) : 0.0f,
             // Rolling scan (emulated): depth, and one sweep every two seconds. Kept far below the
             // 3 flashes a second that can trouble people with photosensitive epilepsy.
             settings.rollingScan ? 0.35f : 0.0f, float(std::fmod(view.time * 0.5, 1.0))},

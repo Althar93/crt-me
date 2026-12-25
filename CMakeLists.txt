@@ -39,7 +39,7 @@ add_executable(crt-me WIN32
 target_include_directories(crt-me PRIVATE .)
 target_compile_definitions(crt-me PRIVATE CRTME_VERSION=L"${PROJECT_VERSION}" UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(crt-me PRIVATE /W4 /permissive- /utf-8 "/d1trimfile:${SOURCE_ROOT}")
-target_link_libraries(crt-me PRIVATE d3d11 dxgi dcomp windowsapp windowscodecs ole32 oleaut32 dwmapi user32 shell32 magnification)
+target_link_libraries(crt-me PRIVATE d3d11 dxgi dcomp windowsapp windowscodecs ole32 oleaut32 dwmapi user32 shell32 comdlg32 magnification)
 
 set(SHADER_SRC "${CMAKE_SOURCE_DIR}/shaders/crt.slang")
 # Every part is included by crt.slang, so a change to any of them rebuilds all entry points.

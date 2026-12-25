@@ -39,9 +39,10 @@ std::vector<std::uint8_t> drawAboutCard(int width, int height, const std::wstrin
             L"",
             L"CTRL+ALT+C  MOVE / RESIZE",
             shot.c_str(),
+            lock.c_str(),
+            L"",
             L"SHIFT+DRAG  SNAP TO WINDOW",
             L"DBL CLICK   FULL SCREEN",
-            lock.c_str(),
             L"ESC         LEAVE OUTPUT OR",
             L"            MOVE MODE",
             L"TRAY ICON   ALL SETTINGS",
@@ -51,7 +52,7 @@ std::vector<std::uint8_t> drawAboutCard(int width, int height, const std::wstrin
             L"ESC OR CLICK TO CLOSE",
         };
         // Set as one block in the middle, clear of anything overscan would cut off.
-        constexpr int rows = int(std::size(lines)), spacing = 14, columns = 27;
+        constexpr int rows = int(std::size(lines)), spacing = 13, columns = 27;
         const int left = (width - columns * 8) / 2, top = (height - rows * spacing) / 2;
         for (int i = 0; i < rows; ++i) {
             SetTextColor(dc, i == 0 ? RGB(255, 255, 110) : RGB(235, 235, 255));
