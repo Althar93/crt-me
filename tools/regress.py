@@ -19,6 +19,25 @@ BASELINE, RESULTS = LOCAL / "baseline", LOCAL / "results"
 SYSTEMS = ["nes", "snes", "megadrive", "psx"]
 WIDTH, HEIGHT = 960, 720
 TOLERANCE = 2  # 8-bit levels; rounding may differ between drivers
+FEATURES = {
+    "buttons and frame": "--frame --true-size 2",
+    "buttons alone": "--buttons --full --true-size 0",
+    "hovered button": "--frame --hover 6",
+    "lens": "--buttons --lens 480 360 120",
+    "lens over the edge": "--frame --lens 930 40 100",
+    "lens no bloom": "--lens 300 300 90 --no-bloom",
+    "lettering": "--caption TV|unit --readout --buttons",
+    "about card": "--about",
+    "test card": "--test-card",
+    "static": "--snow",
+    "switching on": "--power-on 3.5",
+    "switching off": "--power-off 0.1",
+    "flat, lit room": "--flat --room 2",
+    "worn, burn-in": "--condition worn --burn-in --rolling",
+    "effect off": "--off --buttons --caption off",
+    "no tone map": "--tonemap off --overscan",
+    "reinhard": "--tonemap 2",
+}
 
 
 def cases():
@@ -38,6 +57,9 @@ def cases():
     c64 = ROOT / "testcards" / "c64-pal.png"
     for connection in ("composite", "svideo"):
         yield f"c64 [{connection}]", c64, ["--standard", "c64", "--input", connection]
+    # What is drawn over and around the picture, and the parts of the tube no card above reaches.
+    for name, options in FEATURES.items():
+        yield f"c64 [{name}]", c64, ["--standard", "c64", "--input", "composite", *options.split()]
 
 
 def load(path):

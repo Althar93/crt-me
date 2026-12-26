@@ -138,4 +138,11 @@ inline double apparentHalfSize(const Tube& tube, double halfMm, bool flat = fals
     return 0.5 * (lo + hi);
 }
 
+// How far the black around the picture reaches beyond it as it fades out, in mm on the face of the
+// set. The output's shader and the window's shadow share it, so that the two meet without a seam.
+inline float shadowWidthMm(const Tube& tube)
+{
+    return tube.heightMm / 14;
+}
+
 } // namespace crt

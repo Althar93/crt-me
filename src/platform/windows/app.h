@@ -25,7 +25,7 @@
 
 #include "core/signal.h"
 #include "core/testcard.h"
-#include "gpu/d3d11/renderer.h"
+#include "platform/windows/screen_renderer.h"
 #include "platform/windows/about.h"
 #include "platform/windows/profile.h"
 #include "platform/windows/shadow.h"

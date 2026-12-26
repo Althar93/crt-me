@@ -1,156 +1,68 @@
-// The final pass: what each pixel of the window shows.
+// What the program draws over the tube's picture: the move and resize handles, the frames, the
+// corner buttons, the hovered button's name and the magnifying glass's rim. Nothing to do with the
+// simulated tube. It is blended on top, so everything here is premultiplied.
 
-// How solid the black around the picture still is: it clears with the distance from the face,
-// worked out on the glass so that it follows the curve. As platform/windows/shadow.cpp, which
-// carries it on beyond the window.
-float shadowAlpha(float2 uv)
+// Layout must match UiParams in platform/windows/ui_pass.cpp.
+cbuffer UiParams : register(b0)
 {
-    if (edge.x <= 0.0)
-        return 1.0;
-    float2 outside = max(abs(uv - 0.5) - 0.5, 0.0) * picture.xy; // mm
-    return 1.0 - smoothstep(0.0, edge.x, length(outside));
+    float4 target; // output.xy, border width, self-test pattern
+    float4 style;  // outline opacity, active zone, DPI scale, separate frames
+    float4 state;  // the frame's opacity, the buttons', filling the screen, true size: 0 not to be had, 1 off, 2 on
+    float4 lens;   // magnifying glass: centre.xy (output pixels), radius (0: none to show), its button is on
+    float4 label;  // the hovered button's name: left, top, width, height (output pixels); width 0 for none
+    float4 flags;  // benchmark figures on
+};
+
+Texture2D<float4> labelText : register(t0); // the hovered button's name
+
+[shader("vertex")]
+float4 vsOverlay(uint id : SV_VertexID) : SV_Position
+{
+    float2 uv = float2((id << 1) & 2, id & 2);
+    return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
 }
 
-// Khronos PBR Neutral tone mapper, from github.com/KhronosGroup/ToneMapping (Apache-2.0 licence),
-// rewritten from GLSL. Linear Rec. 709 in, 0 to 1 out.
-float3 pbrNeutral(float3 colour)
+// Move / resize controls. The grip position must match main.cpp.
+bool controls(float2 p, out float3 colour)
 {
-    const float startCompression = 0.8 - 0.04;
-    const float desaturation = 0.15;
-    float low = min(colour.r, min(colour.g, colour.b));
-    colour -= low < 0.08 ? low - 6.25 * low * low : 0.04;
-    float peak = max(colour.r, max(colour.g, colour.b));
-    if (peak < startCompression)
-        return colour;
-    const float d = 1.0 - startCompression;
-    float newPeak = 1.0 - d * d / (peak + d - startCompression);
-    colour *= newPeak / peak;
-    float g = 1.0 - 1.0 / (desaturation * (peak - newPeak) + 1.0);
-    return lerp(colour, newPeak.xxx, g);
-}
+    // With a separate source frame (green), this output frame is yellow.
+    const float3 orange = style.w > 0.5 ? float3(1.0, 0.9, 0.0) : float3(1.0, 0.6, 0.0);
+    const float3 active = float3(1.0, 0.95, 0.6);
+    float2 size = target.xy;
+    float s = style.z;
+    int zone = int(style.y);
+    float2 edge = min(p, size - p);
+    float2 fromMiddle = abs(p - size * 0.5);
+    float nearest = min(edge.x, edge.y);
+    colour = orange;
 
-// The light leaving the face at a point of it: phosphors, then the room on the glass.
-float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal)
-{
-    bool curved = glass.z > 0.5;
-    bool onPicture = all(uv >= 0.0) && all(uv <= 1.0);
-    float3 e = 0;
-    if (power.z > 0.0)
+    if (((zone & 1) != 0 && p.x < 6 * s) || ((zone & 2) != 0 && p.x > size.x - 6 * s) ||
+        ((zone & 4) != 0 && p.y < 6 * s) || ((zone & 8) != 0 && p.y > size.y - 6 * s))
     {
-        e = tube(uv, footprint);
-        if (glass.w > 0.5 && onPicture)
-            e += second.SampleLevel(linearClamp, uv, 0).rgb;
-        e = impurity(e * screenGain(uv) * rollingScanGain(uv), uv);
-    }
-    if (collapse.x > 0.0)
-        e += afterglow(uv) * slotMask(uv, footprint) * light.x;
-    float3 colour = float3(dot(toRed.rgb, e), dot(toGreen.rgb, e), dot(toBlue.rgb, e));
-
-    // Room light: diffusely off the screen (in and out through the tint) ...
-    if (onPicture)
-        colour += room.x * room.w * room.z * room.z;
-    // ... and mirrored by the front surface.
-    float cosIn = saturate(-dot(incoming, normal));
-    float f0 = pow((glass.y - 1.0) / (glass.y + 1.0), 2.0);
-    float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosIn, 5.0);
-    float3 mirrored = curved ? reflect(incoming, normal) : reflect(incoming, float3(0, 0, 1));
-    colour += fresnel * roomRadiance(mirrored);
-    return colour;
-}
-
-// Bloom (emulated): the glow of a camera lens or an eye around bright spots, which fills the gaps
-// of the mask before the tone curve, so that the curve works on something nearer the colour seen.
-// Its size is set by the program (tone.w) and its share is assumed.
-static const float bloomShare = 0.5;
-
-[shader("fragment")]
-float4 faceMain(float4 position : SV_Position) : SV_Target
-{
-    float3 incoming, normal;
-    float2 traced = phosphorPoint(position.xy, incoming, normal);
-    bool curved = glass.z > 0.5;
-    float2 uv = curved ? traced : position.xy / target.xy;
-    float2 footprint = curved ? max(abs(ddx(traced)) + abs(ddy(traced)), 1e-5) : 1.0 / target.xy;
-    return float4(faceColour(uv, footprint, incoming, normal), 1.0);
-}
-
-// One direction of a Gaussian, tone.w pixels in sigma.
-float4 blurred(float2 position, int2 along)
-{
-    int reach = min(int(ceil(2.5 * tone.w)), 32);
-    int2 size = int2(target.xy);
-    float3 sum = 0;
-    float total = 0;
-    for (int i = -reach; i <= reach; ++i)
-    {
-        float weight = exp(-0.5 * float(i * i) / (tone.w * tone.w));
-        sum += weight * source.Load(int3(clamp(int2(position) + i * along, int2(0, 0), size - 1), 0)).rgb;
-        total += weight;
-    }
-    return float4(sum / total, 1.0);
-}
-
-[shader("fragment")]
-float4 bloomAcrossMain(float4 position : SV_Position) : SV_Target
-{
-    return blurred(position.xy, int2(1, 0));
-}
-
-[shader("fragment")]
-float4 bloomDownMain(float4 position : SV_Position) : SV_Target
-{
-    return blurred(position.xy, int2(0, 1));
-}
-
-float4 screenPixel(float4 position, bool magnified)
-{
-    // Traced before any branch, because the derivatives need every pixel.
-    float3 incoming, normal;
-    float2 traced = phosphorPoint(position.xy, incoming, normal);
-    bool curved = glass.z > 0.5;
-    float2 uv = curved ? traced : position.xy / target.xy;
-    float2 footprint = curved ? max(abs(ddx(traced)) + abs(ddy(traced)), 1e-5) : 1.0 / target.xy;
-
-    if (target.w > 0.5)
-        return float4(1, 0, 1, 1);
-
-    float2 inset = min(position.xy, target.xy - position.xy);
-    if (min(inset.x, inset.y) < target.z)
-        return float4(1.0, 0.6, 0.0, 1);
-    if (ui.w > 0.5)
-    {
-        // With bloom the face has been worked out already, for the blur to be taken from. Only
-        // under the magnifying glass is it worked out afresh, to come out sharp.
-        float3 colour;
-        if (tone.w <= 0.0)
-            colour = faceColour(uv, footprint, incoming, normal);
-        else
-        {
-            colour = magnified ? faceColour(uv, footprint, incoming, normal) : face.Load(int3(position.xy, 0)).rgb;
-            colour = lerp(colour, spread.SampleLevel(linearClamp, position.xy / target.xy, 0).rgb, bloomShare);
-        }
-        if (tone.x > 0.5)
-            return float4(colour, 1.0);
-        if (tone.y > 1.5)
-            colour = pbrNeutral(max(colour, 0.0));
-        else if (tone.y > 0.5)
-        {
-            // Reinhard's curve, taken from the brightest channel and applied to all three, so that
-            // the hue stays as it was. tone.z is one over the square of the white point.
-            float high = max(max(colour.r, colour.g), colour.b);
-            colour *= (1.0 + high * tone.z) / (1.0 + max(high, 0.0));
-        }
-        float alpha = shadowAlpha(uv);
-        return float4(linearToSrgb(colour) * alpha, alpha); // premultiplied
+        colour = active;
+        return true;
     }
 
-    // CRT off: show the source region, scaled to the window, with any lettering over it.
-    float2 at = crop.xy + position.xy / target.xy * crop.zw;
-    float3 shown = 0;
-    if (!(any(at < 0.0) || any(at >= sizes.xy) || any(abs(at - crop.xy - 0.5 * crop.zw) > 0.5 * crop.zw * edge.zw)))
-        shown = source.SampleLevel(linearClamp, at / sizes.xy, 0).rgb;
-    float4 lettering = caption.SampleLevel(linearClamp, position.xy / target.xy, 0);
-    return float4(lerp(shown, lettering.rgb, lettering.a), 1);
+    // Move grip: a tab near the top with three rows of dots.
+    float2 grip = float2(fromMiddle.x, abs(p.y - 26 * s));
+    if (grip.x < 48 * s && grip.y < 12 * s)
+    {
+        colour = (zone & 16) != 0 ? active : orange;
+        bool dot = grip.x < 24 * s && grip.y < 7 * s &&
+                   fmod(grip.x, 8 * s) < 3 * s && fmod(grip.y, 5 * s) < 2 * s;
+        if (dot || grip.x > 46 * s || grip.y > 10 * s)
+            colour = float3(0, 0, 0);
+        return true;
+    }
+
+    bool corner = nearest < 6 * s && max(edge.x, edge.y) < 36 * s;
+    bool bar = (edge.x < 6 * s && fromMiddle.y < 24 * s) || (edge.y < 6 * s && fromMiddle.x < 24 * s);
+    if (corner || bar || nearest < 2 * s)
+        return true;
+
+    // A dark line inside the outline keeps it visible on orange content.
+    colour = float3(0, 0, 0);
+    return nearest < 3 * s;
 }
 
 // The buttons along the top, coming and going with the mouse: from the right, close, full screen, true size and help;
@@ -278,7 +190,7 @@ float folderSymbol(float2 p, float scale)
 float fullSymbol(float2 p, float scale)
 {
     float2 q = abs(p); // one corner drawn, all four had
-    bool leaving = trail.w > 0.5;
+    bool leaving = state.z > 0.5;
     float2 corner = leaving ? float2(3.0, 3.0) : float2(7.0, 7.0);
     float2 along = leaving ? float2(5.0, 3.0) : float2(5.0, 7.0);
     float level = plugBox(q, along, float2(3.0, 1.0), scale);
@@ -301,7 +213,7 @@ float trueSymbol(float2 p, float scale)
 
 float4 cornerButtons(float2 position, float4 pixel)
 {
-    float scale = ui.z;
+    float scale = style.z;
     for (int i = 0; i < 12; ++i)
     {
         // Eight count in from the right; camera, folder, magnifying glass and bug from the left.
@@ -320,16 +232,16 @@ float4 cornerButtons(float2 position, float4 pixel)
             : i == 10 ? lensSymbol(p, scale) : bugSymbol(p, scale);
         float3 ink = float3(1.0, 0.9, 0.0);
         float3 back = float3(0.06, 0.06, 0.06);
-        if (i == 2 && tuning.w < 0.5) // true size: grey when there is none to be had,
+        if (i == 2 && state.w < 0.5) // true size: grey when there is none to be had,
             ink = float3(0.3, 0.3, 0.3);
         // True size, full screen, the magnifying glass and the bug are lit while on.
-        if ((i == 2 && tuning.w > 1.5) || (i == 1 && trail.w > 0.5) || (i == 10 && lens.w > 0.5) || (i == 11 && colourError.w > 0.5))
+        if ((i == 2 && state.w > 1.5) || (i == 1 && state.z > 0.5) || (i == 10 && lens.w > 0.5) || (i == 11 && flags.x > 0.5))
         {
             ink = float3(1.0, 1.0, 0.6);
             back = float3(0.42, 0.36, 0.0);
         }
         float3 colour = lerp(back, ink, mark);
-        pixel = lerp(pixel, float4(colour, 1.0), disc * edge.y);
+        pixel = lerp(pixel, float4(colour, 1.0), disc * state.y);
     }
     // The name of the button under the pointer, its dots kept square and sharp.
     float2 at = position - label.xy;
@@ -338,31 +250,36 @@ float4 cornerButtons(float2 position, float4 pixel)
         uint w, h;
         labelText.GetDimensions(w, h);
         float3 colour = labelText.Load(int3(at / label.zw * float2(w, h), 0)).rgb;
-        pixel = lerp(pixel, float4(colour, 1.0), edge.y);
+        pixel = lerp(pixel, float4(colour, 1.0), state.y);
     }
     return pixel;
 }
 
-// The picture, with the yellow output frame laid over its edge when the frames are separate.
 [shader("fragment")]
-float4 tubeMain(float4 position : SV_Position) : SV_Target
+float4 overlayMain(float4 position : SV_Position) : SV_Target
 {
-    // Under the magnifying glass each pixel shows what is a third as far from its middle. The
-    // picture is worked out there afresh, so mask and lines come out sharp.
+    // The test pattern and the move mode's border belong to the picture, so under the glass they
+    // are magnified with it.
     float fromLens = length(position.xy - lens.xy);
-    float4 shown = position;
-    if (fromLens < lens.z)
-        shown.xy = lens.xy + (position.xy - lens.xy) / 3.0;
-    float4 pixel = screenPixel(shown, fromLens < lens.z);
-    if (lens.z > 0.0 && target.w < 0.5) // its rim
-        pixel = lerp(pixel, float4(1.0, 0.9, 0.0, 1.0), saturate(1.5 * ui.z - abs(fromLens - lens.z) + 0.5));
+    float2 shown = fromLens < lens.z ? lens.xy + (position.xy - lens.xy) / 3.0 : position.xy;
+    float4 pixel = 0; // nothing drawn yet
+    float2 inset = min(shown, target.xy - shown);
+    if (target.w > 0.5)
+        pixel = float4(1, 0, 1, 1);
+    else if (min(inset.x, inset.y) < target.z)
+        pixel = float4(1.0, 0.6, 0.0, 1);
+    if (target.w > 0.5)
+        return pixel;
+
+    if (lens.z > 0.0) // the glass's rim
+        pixel = lerp(pixel, float4(1.0, 0.9, 0.0, 1.0), saturate(1.5 * style.z - abs(fromLens - lens.z) + 0.5));
     float3 control = float3(0, 0, 0);
-    if (ui.x > 0.0 && target.w < 0.5 && controls(position.xy, control))
-        pixel = lerp(pixel, float4(control, 1.0), ui.x);
-    float2 inset = min(position.xy, target.xy - position.xy);
-    if (bands.z > 0.5 && min(inset.x, inset.y) < 2.0 * ui.z && target.w < 0.5)
-        pixel = lerp(pixel, float4(1.0, 0.9, 0.0, 1.0), bands.w);
-    if (edge.y > 0.0 && target.w < 0.5)
+    if (style.x > 0.0 && controls(position.xy, control))
+        pixel = lerp(pixel, float4(control, 1.0), style.x);
+    inset = min(position.xy, target.xy - position.xy);
+    if (style.w > 0.5 && min(inset.x, inset.y) < 2.0 * style.z)
+        pixel = lerp(pixel, float4(1.0, 0.9, 0.0, 1.0), state.x);
+    if (state.y > 0.0)
         pixel = cornerButtons(position.xy, pixel);
     return pixel;
 }

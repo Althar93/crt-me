@@ -3,14 +3,14 @@
 //
 //   desktop -> signal -> cable (PAL/NTSC) -> electron beam -> phosphor screen -> glass -> you
 //
-// Passes, in the order the program runs them (gpu/d3d11/renderer.cpp):
+// Passes, in the order the program runs them (renderer/d3d11/tube_renderer.cpp):
 //   signalMain                  01_source
 //   encodeMain, decodeMain      02_encode, 03_decode   (not on RGB input)
 //   linesMain                   04_beam
 //   trailMain, supplyMain, domeMain, burnMain       06_supply
 //   haloEmissionMain, haloMain  08_halation
 //   faceMain, bloomAcrossMain, bloomDownMain    13_output   (with bloom only)
-//   tubeMain                    13_output, which calls 05, 07, 09, 10, 11 and 12
+//   tubeMain                    13_output, which calls 05, 07, 09, 10 and 11
 // A part may only use what is included above it.
 
 #include "params.slang"
@@ -26,5 +26,4 @@
 #include "09_glass.slang"
 #include "10_screen.slang"
 #include "11_effects.slang"
-#include "12_controls.slang"
 #include "13_output.slang"

@@ -23,7 +23,7 @@ from mask_sheet import SCREENS  # common screens and their pixels to a millimetr
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXE = ROOT / "build" / "Release" / "crt-me.exe"
 SIZE = (1920, 1440)
-UNIT_BUTTON = 5  # as the Button enum in platform/windows/app.h
+UNIT_BUTTON = 5  # as the Button enum in src/platform/windows/app.h
 FULL_BUTTON = 9
 HEROES = [("hero.jpg", "commodore-1702.json", "svideo", []),
           ("hero-sharp.jpg", "sony-pvm-14m4u.json", "rgb", ["--condition", "faultless"])]
@@ -61,7 +61,7 @@ def caption(unit):
     """The lettering the program puts up for this unit: its place among those offered, and its name."""
     files = sorted(path.name for path in (ROOT / "units").glob("*.json"))
     files.remove("default.json")
-    choices = ["default.json", "", *files]  # as unitChoices() in platform/windows/units.cpp
+    choices = ["default.json", "", *files]  # as unitChoices() in src/platform/windows/units.cpp
     name = json.loads((ROOT / "units" / unit).read_text(encoding="utf-8"))["name"]
     return f"Unit {choices.index(unit) + 1}/{len(choices)}\n{name}\nC64 PAL"
 

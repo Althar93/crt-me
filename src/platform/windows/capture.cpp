@@ -1,5 +1,5 @@
 #include "platform/windows/capture.h"
-#include "gpu/d3d11/renderer.h"
+#include "platform/windows/screen_renderer.h"
 
 #include <windows.graphics.capture.interop.h>
 #include <windows.graphics.directx.direct3d11.interop.h>

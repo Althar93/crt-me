@@ -68,7 +68,7 @@ Source: Christian Bauer, [The MOS 6567/6569 video controller](https://www.cebix.
 
 ## Colour bleed
 
-The set's colour circuits, modelled as analogue filters in the decoder and applied to colour only: a tuned band-pass ahead of the demodulator, a second-order low-pass behind it, and a brightness delay line that does not quite make up for their delay. Their combined response is worked out in `core/chroma.h`. All values are assumed.
+The set's colour circuits, modelled as analogue filters in the decoder and applied to colour only: a tuned band-pass ahead of the demodulator, a second-order low-pass behind it, and a brightness delay line that does not quite make up for their delay. Their combined response is worked out in `src/core/chroma.h`. All values are assumed.
 
 | Setting | Band-pass, either side of the subcarrier (-3 dB) | Low-pass | Low-pass Q | Colour behind brightness |
 |---|---|---|---|---|

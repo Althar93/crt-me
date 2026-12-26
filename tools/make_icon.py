@@ -1,4 +1,4 @@
-"""Writes platform/windows/crt-me.ico: a small CRT showing colour bars, on a C64 blue tile.
+"""Writes src/platform/windows/crt-me.ico: a small CRT showing colour bars, on a C64 blue tile.
 
 Each size is drawn separately, so that small ones can drop detail that would turn to mush.
 Run `python tools/make_icon.py [preview.png]`.

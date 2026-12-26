@@ -48,7 +48,7 @@ K={
 BASE={"widthMm":270,"heightMm":203,"overscanAcrossPercent":5,"overscanDownPercent":5,"type":"slot","pitchMm":0.6,"slotPitchMm":0.7,"stripeFill":0.7,"slotFill":0.85,"slotRound":0,"damperWires":0,
  "spotDark":0.14,"spotBright":0.21,"horizontalSpot":0.35,"videoAmp":0.3,"shape":"spherical","radiusMm":600,"thicknessMm":11,"index":1.53,"transmission":0.6,"viewingDistanceMm":700,
  "red":[0.63,0.34],"green":[0.31,0.595],"blue":[0.155,0.07],"reflectance":0.35,"whiteNits":100,"persistence":[0.008,0.003,0.002]}
-m=re.search(r"kTrail\[3\]\s*=\s*\{([^}]*)\}",open("core/tube.h").read())
+m=re.search(r"kTrail\[3\]\s*=\s*\{([^}]*)\}",open("src/core/tube.h").read())
 if m: BASE["persistence"]=[float(v.strip().rstrip("f")) for v in m.group(1).split(",")]
 NAMES={"rgb":"RGB","svideo":"S-Video","composite":"composite","rf":"aerial","pal":"PAL","ntsc":"NTSC","c64":"C64","native":"Native"}
 files=sorted(U.glob("*.json"),key=lambda f:(f.stem not in("default","generic-14-slot","generic-14-dot"),f.stem))

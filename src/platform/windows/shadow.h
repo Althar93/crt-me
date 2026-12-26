@@ -5,17 +5,10 @@
 
 #include <array>
 
-#include "core/tube.h"
+#include "core/glass.h"
 
 namespace crt
 {
-
-// How far the fade reaches beyond the picture, in mm on the face of the set. The output's own
-// shader uses the same, so that the two meet without a seam.
-inline float shadowWidthMm(const crt::Tube& tube)
-{
-    return tube.heightMm / 14;
-}
 
 class Shadow
 {

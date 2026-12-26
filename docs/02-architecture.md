@@ -72,15 +72,18 @@ Open issues to prototype early: the real mouse cursor is drawn on top of the ove
 Alternatives: Vulkan everywhere means one renderer but needs D3D11 interop on Windows and MoltenVK on macOS. Qt covers tray and UI but not the hard parts. SDL3 GPU and Rust/wgpu are pleasant renderers, but importing capture textures into them is extra work.
 
 ```
-core/       CRT model, parameters, presets (no OS code)
-shaders/    Slang
-gpu/        thin interface + d3d11/
-platform/   windows/  (capture, overlay window, tray)
-tools/      glass ray tracer, calibration
-tests/      image tests on still inputs
+src/
+  core/            CRT model, parameters and the shader constants (no OS or GPU code)
+  shaders/         Slang: the tube; ui/ holds what the program draws over it
+  renderer/d3d11/  the tube on the GPU: a texture in, a render target out
+  platform/        windows/  (capture, overlay window, tray)
+tools/             glass ray tracer, calibration, regression tests
+assets/, units/, testcards/   data
 ```
 
-The Windows program, in `platform/windows/`, shares one `App` (`app.h`) between these files:
+Each layer sees only those above it in this list, which CMake enforces for `core` and `renderer`. The renderer is to move to Vulkan, with D3D11 left only as the Windows capture and presentation bridge ([prototype](../prototypes/vulkan-bridge/main.cpp)), and a plain C API (`src/api/`) is to make it a library.
+
+The Windows program, in `src/platform/windows/`, shares one `App` (`app.h`) between these files:
 
 | File | What is in it |
 |---|---|
@@ -92,6 +95,8 @@ The Windows program, in `platform/windows/`, shares one `App` (`app.h`) between 
 | `state.cpp` | settings and screenshot files |
 | `tray.cpp` | tray icon and menu |
 | `tests.cpp`, `cli.cpp` | command line checks and still rendering |
+| `screen_renderer.cpp` | the captured screen through the tube, to the window or to memory |
+| `presenter.cpp`, `ui_pass.cpp` | the see-through swap chain; the program's marks over the picture |
 
 The renderer must run on a still image without any capture, so accuracy can be tested against photos.
 

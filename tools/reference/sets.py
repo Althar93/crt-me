@@ -39,7 +39,7 @@ class Tube:
 
 
 @dataclasses.dataclass
-class Faults:  # as core/defects.h
+class Faults:  # as src/core/defects.h
     convergence_mm: float = 0.0  # red against blue, at the corners
     defocus: float = 0.0  # spot growth at the corners
     breathing: float = 0.0  # picture growth from black to full white
