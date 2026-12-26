@@ -379,13 +379,17 @@ int unitTest(const std::wstring& reportPath)
     const bool aboutUp = app.aboutSince != 0;
     showAbout(false);
     run(100);
-    // A double-click fills the screen in the same shape; another puts it back.
+    // With true size off, a double-click fills the screen in the same shape; another puts it back.
+    // (With it on, the set stays its real size: see true_size_full_screen below.)
+    const bool trueSizeWas = app.trueSize;
+    app.trueSize = false;
     RECT before, full, back;
     GetWindowRect(app.hwnd, &before);
     toggleFullscreen();
     GetWindowRect(app.hwnd, &full);
     toggleFullscreen();
     GetWindowRect(app.hwnd, &back);
+    app.trueSize = trueSizeWas;
     MONITORINFO info{sizeof(info)};
     GetMonitorInfoW(MonitorFromRect(&full, MONITOR_DEFAULTTONEAREST), &info);
     const bool filled =
