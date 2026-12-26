@@ -5,6 +5,9 @@
 
 #include "core/tube.h"
 
+namespace crt
+{
+
 // What is remembered from one run to the next, kept as JSON beside the program.
 // The set a first run starts with, and the first in the menu: the one that takes the source's shape.
 inline constexpr const wchar_t* kDefaultUnit = L"default.json";
@@ -12,9 +15,11 @@ inline constexpr const wchar_t* kGenericUnit = L"generic-14-slot.json";
 // What the program's own fallback values are called, should no unit file be read.
 inline constexpr const wchar_t* kGenericName = L"Generic 14-inch slot mask";
 
-struct UserState {
+struct UserState
+{
     // A first run starts on the default set, with the signal picking it would choose.
-    crt::Settings settings = [] {
+    crt::Settings settings = []
+    {
         crt::Settings s;
         s.connection = crt::Connection::Rgb;
         s.standard = crt::Standard::Native;
@@ -22,20 +27,20 @@ struct UserState {
     }();
     bool lockAspect = true;
     bool separateFrames = false;
-    bool trueSize = true;  // the output as large as the set was in life
-    bool trueFull = false; // full screen at true size
+    bool trueSize = true;   // the output as large as the set was in life
+    bool trueFull = false;  // full screen at true size
     int monitorWidthMm = 0; // of the main monitor, where it says it wrongly; 0 to believe it
     bool matchPixels = true;
-    bool jpeg = false;    // screenshots
-    bool realWarmUp = true; // off: the picture is there as soon as the set is switched on
-    bool realShutDown = true; // off: the picture goes as soon as it is switched off
-    int dimPercent = 75;  // how dark the screen goes around a selected output; 0 for not at all
-    int fullscreenDimPercent = 100; // ... and in full screen, once the pointer and frames have gone
-    RECT output{};        // the overlay window; empty if not recorded
-    RECT source{};        // the area inside the green frame; empty if not recorded
-    int sourceScale = 2;  // its whole multiple of the signal ...
-    bool sourceExact = false; // ... unless it was snapped to an exact size
-    std::wstring unit = kDefaultUnit; // file name in the units folder; empty: the generic set
+    bool jpeg = false;                       // screenshots
+    bool realWarmUp = true;                  // off: the picture is there as soon as the set is switched on
+    bool realShutDown = true;                // off: the picture goes as soon as it is switched off
+    int dimPercent = 75;                     // how dark the screen goes around a selected output; 0 for not at all
+    int fullscreenDimPercent = 100;          // ... and in full screen, once the pointer and frames have gone
+    RECT output{};                           // the overlay window; empty if not recorded
+    RECT source{};                           // the area inside the green frame; empty if not recorded
+    int sourceScale = 2;                     // its whole multiple of the signal ...
+    bool sourceExact = false;                // ... unless it was snapped to an exact size
+    std::wstring unit = kDefaultUnit;        // file name in the units folder; empty: the generic set
     std::wstring lockHotkey = L"Ctrl+Alt+L"; // locks out the mouse and unlocks again
     std::wstring screenshotHotkey = L"Ctrl+Alt+P";
 };
@@ -47,3 +52,5 @@ bool parseHotkey(const std::wstring& text, UINT& modifiers, UINT& key);
 std::string toJson(const UserState& state);
 // Changes only what the text holds, within sensible limits. False if it is not JSON.
 bool fromJson(const std::string& text, UserState& state);
+
+} // namespace crt

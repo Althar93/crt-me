@@ -7,14 +7,17 @@
 #include <cstdlib>
 #include <vector>
 
-namespace crt {
+namespace crt
+{
 
-struct PixelGrid {
-    int scale = 1;              // screen pixels per source pixel; 1 when no grid was found
+struct PixelGrid
+{
+    int scale = 1;                // screen pixels per source pixel; 1 when no grid was found
     int offsetX = 0, offsetY = 0; // of the first whole source pixel
 };
 
-namespace detail {
+namespace detail
+{
 
 constexpr int kLargestScale = 8;
 
@@ -25,7 +28,8 @@ inline bool alignment(const std::vector<int>& edges, int k, int& offset)
     std::array<long long, kLargestScale> sum{};
     long long total = 0;
     int places = 0;
-    for (int i = 1; i < int(edges.size()); ++i) {
+    for (int i = 1; i < int(edges.size()); ++i)
+    {
         sum[i % k] += edges[i];
         total += edges[i];
         places += edges[i] > 0;
@@ -42,26 +46,36 @@ inline PixelGrid findPixelGrid(const std::uint8_t* bgra, int width, int height, 
 {
     PixelGrid grid;
     if (width < 32 || height < 32)
+    {
         return grid;
+    }
     std::vector<int> columns(width), rows(height);
-    auto differs = [](const std::uint8_t* a, const std::uint8_t* b) {
-        return std::abs(a[0] - b[0]) > 12 || std::abs(a[1] - b[1]) > 12 || std::abs(a[2] - b[2]) > 12;
-    };
-    for (int y = 0; y < height; ++y) {
+    auto differs = [](const std::uint8_t* a, const std::uint8_t* b)
+    { return std::abs(a[0] - b[0]) > 12 || std::abs(a[1] - b[1]) > 12 || std::abs(a[2] - b[2]) > 12; };
+    for (int y = 0; y < height; ++y)
+    {
         const std::uint8_t* row = bgra + std::size_t(y) * stride;
-        for (int x = 0; x < width; ++x) {
+        for (int x = 0; x < width; ++x)
+        {
             const std::uint8_t* pixel = row + x * 4;
             if (x && differs(pixel, pixel - 4))
+            {
                 ++columns[x];
+            }
             if (y && differs(pixel, pixel - stride))
+            {
                 ++rows[y];
+            }
         }
     }
     // Largest first: a picture enlarged four times also lines up on every second position.
-    for (int k = detail::kLargestScale; k >= 2; --k) {
+    for (int k = detail::kLargestScale; k >= 2; --k)
+    {
         int x = 0, y = 0;
         if (detail::alignment(columns, k, x) && detail::alignment(rows, k, y))
+        {
             return {k, x, y};
+        }
     }
     return grid;
 }

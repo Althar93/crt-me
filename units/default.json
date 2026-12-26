@@ -3,6 +3,8 @@
   "notes": "Not a real set: a flat-faced tube exactly as large as its picture is on your monitor, built for whatever resolution it is fed, and the source's shape, so nothing is stretched or barred. Every figure is assumed; the 13-inch size written here is arbitrary and used only where the monitor's size is not known, and by the offline render.",
   "sources": {},
   "screen": {
+    "overscanAcrossPercent": 0,
+    "overscanDownPercent": 0,
     "widthMm": 264,
     "heightMm": 198,
     "source": "match"

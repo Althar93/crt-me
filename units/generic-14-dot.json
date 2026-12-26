@@ -3,6 +3,8 @@
   "notes": "Not a real model: it shows the dot mask. Every figure is invented.",
   "sources": {},
   "screen": {
+    "overscanAcrossPercent": 5,
+    "overscanDownPercent": 5,
     "widthMm": 264,
     "heightMm": 198
   },

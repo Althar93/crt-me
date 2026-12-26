@@ -6,9 +6,11 @@
 #include <cstdint>
 #include <vector>
 
-namespace crt {
+namespace crt
+{
 
-struct CardColour {
+struct CardColour
+{
     int r, g, b;
 };
 
@@ -16,23 +18,36 @@ struct CardColour {
 // three black-level strips the one meant to be below it is plain black.
 inline CardColour smpteBars(float x, float y)
 {
-    constexpr CardColour grey{191, 191, 191}, yellow{191, 191, 0}, cyan{0, 191, 191}, green{0, 191, 0},
-        magenta{191, 0, 191}, red{191, 0, 0}, blue{0, 0, 191}, black{0, 0, 0};
+    constexpr CardColour grey{191, 191, 191}, yellow{191, 191, 0}, cyan{0, 191, 191}, green{0, 191, 0}, magenta{191, 0, 191}, red{191, 0, 0}, blue{0, 0, 191},
+        black{0, 0, 0};
     const int bar = int(x * 7);
-    if (y < 0.67f) {
+    if (y < 0.67f)
+    {
         constexpr CardColour top[7]{grey, yellow, cyan, green, magenta, red, blue};
         return top[bar];
     }
-    if (y < 0.75f) {
+    if (y < 0.75f)
+    {
         constexpr CardColour middle[7]{blue, black, magenta, black, cyan, black, grey};
         return middle[bar];
     }
     const float along = x * 7;
-    if (along < 1.25f) return {0, 33, 76};     // -I
-    if (along < 2.5f) return {255, 255, 255};
-    if (along < 3.75f) return {50, 0, 106};    // +Q
+    if (along < 1.25f)
+    {
+        return {0, 33, 76}; // -I
+    }
+    if (along < 2.5f)
+    {
+        return {255, 255, 255};
+    }
+    if (along < 3.75f)
+    {
+        return {50, 0, 106}; // +Q
+    }
     if (along >= 5 && along < 6)
+    {
         return along < 5 + 2.0f / 3 ? black : CardColour{10, 10, 10};
+    }
     return black;
 }
 
@@ -41,7 +56,8 @@ inline CardColour palCard(float x, float y, int column)
 {
     constexpr CardColour white{255, 255, 255}, black{0, 0, 0};
     const float fromX = (x - 0.5f) * 4 / 3, fromY = y - 0.5f; // in picture heights
-    if (std::sqrt(fromX * fromX + fromY * fromY) > 0.45f) {
+    if (std::sqrt(fromX * fromX + fromY * fromY) > 0.45f)
+    {
         // A grid of squares, 16 by 12, on grey.
         const float cellX = x * 16, cellY = y * 12;
         const bool line = std::abs(cellX - std::round(cellX)) < 0.05f || std::abs(cellY - std::round(cellY)) < 0.05f;
@@ -49,17 +65,21 @@ inline CardColour palCard(float x, float y, int column)
     }
     const float across = (fromX + 0.45f) / 0.9f; // 0 to 1 over the circle's width
     if (y < 0.2f)
+    {
         return std::abs(x - 0.5f) < 0.004f ? black : white;
-    if (y < 0.45f) {
-        constexpr CardColour bars[8]{{255, 255, 255}, {191, 191, 0}, {0, 191, 191}, {0, 191, 0},
-            {191, 0, 191}, {191, 0, 0}, {0, 0, 191}, {0, 0, 0}};
+    }
+    if (y < 0.45f)
+    {
+        constexpr CardColour bars[8]{{255, 255, 255}, {191, 191, 0}, {0, 191, 191}, {0, 191, 0}, {191, 0, 191}, {191, 0, 0}, {0, 0, 191}, {0, 0, 0}};
         return bars[int(across * 8) & 7];
     }
-    if (y < 0.6f) {
+    if (y < 0.6f)
+    {
         const int level = int(across * 6) * 51;
         return {level, level, level};
     }
-    if (y < 0.76f) {
+    if (y < 0.76f)
+    {
         // Stripes ever finer, to show what the input still resolves.
         constexpr int periods[5]{8, 6, 4, 3, 2};
         const int period = periods[int(across * 5) % 5];
@@ -72,8 +92,10 @@ inline CardColour palCard(float x, float y, int column)
 inline std::vector<std::uint8_t> testCard(int width, int height, bool ntsc)
 {
     std::vector<std::uint8_t> pixels(size_t(width) * height * 4, 255);
-    for (int row = 0; row < height; ++row) {
-        for (int column = 0; column < width; ++column) {
+    for (int row = 0; row < height; ++row)
+    {
+        for (int column = 0; column < width; ++column)
+        {
             const float x = (column + 0.5f) / width, y = (row + 0.5f) / height;
             const CardColour c = ntsc ? smpteBars(x, y) : palCard(x, y, column);
             std::uint8_t* at = &pixels[(size_t(row) * width + column) * 4];

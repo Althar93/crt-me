@@ -7,6 +7,8 @@
     "mask.damperWires": "https://en.wikipedia.org/wiki/Trinitron (two wires above 15 inches)"
   },
   "screen": {
+    "overscanAcrossPercent": 5,
+    "overscanDownPercent": 5,
     "widthMm": 528,
     "heightMm": 396
   },

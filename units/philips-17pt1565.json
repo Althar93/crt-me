@@ -6,6 +6,8 @@
     "mask.stripeFill": "measured from the same (rough)"
   },
   "screen": {
+    "overscanAcrossPercent": 5,
+    "overscanDownPercent": 5,
     "widthMm": 325,
     "heightMm": 244
   },

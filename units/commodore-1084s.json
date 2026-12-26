@@ -9,6 +9,8 @@
     "beam.videoAmp": "inferred from https://www.manualslib.com/manual/1301572/Commodore-1084s.html?page=18 (640 lines in center, RGB mode)"
   },
   "screen": {
+    "overscanAcrossPercent": 5,
+    "overscanDownPercent": 5,
     "widthMm": 264,
     "heightMm": 198
   },

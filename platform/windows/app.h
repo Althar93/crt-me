@@ -35,7 +35,8 @@
 #include "platform/windows/user_settings.h"
 #include "platform/windows/window_snap.h"
 
-namespace overlay {
+namespace crt::overlay
+{
 
 constexpr UINT kTrayMessage = WM_APP + 1;
 
@@ -58,12 +59,34 @@ constexpr UINT kOutputSnapped = WM_APP + 5;
 constexpr int kSmallestWidth = 480;
 constexpr double kLensRadiusMm = 20; // of the magnifying glass, on the monitor
 
-enum Button { kNoButton, kPowerButton, kHelpButton, kSourceButton, kShotButton, kUnitButton, kInputButton, kSignalButton, kFolderButton, kFullButton, kTrueButton, kLensButton, kBugButton }; // along the output's top
+enum Button
+{
+    kNoButton,
+    kPowerButton,
+    kHelpButton,
+    kSourceButton,
+    kShotButton,
+    kUnitButton,
+    kInputButton,
+    kSignalButton,
+    kFolderButton,
+    kFullButton,
+    kTrueButton,
+    kLensButton,
+    kBugButton
+}; // along the output's top
 
-enum Zone : int { kZoneLeft = 1, kZoneRight = 2, kZoneTop = 4, kZoneBottom = 8, kZoneMove = 16 };
+enum Zone : int
+{
+    kZoneLeft = 1,
+    kZoneRight = 2,
+    kZoneTop = 4,
+    kZoneBottom = 8,
+    kZoneMove = 16
+};
 
 // Sizes at 100% scaling. The grip position must match the shader.
-constexpr int kGrabBand = 12;       // grabbable strip inside each edge
+constexpr int kGrabBand = 12; // grabbable strip inside each edge
 
 constexpr int kRevealDistance = 48; // controls appear this close to an edge
 
@@ -71,41 +94,97 @@ constexpr int kGripHalfWidth = 48, kGripTop = 14, kGripBottom = 38;
 
 constexpr ULONGLONG kIntroMs = 4000; // controls stay up this long after showing
 
-enum MenuId : UINT {
-    kMenuEdit = 100, kMenuAspect, kMenuExit,
-    kMenuCrt, kMenuWhite9300, kMenuWhiteD65, 
-    kMenuCurved, kMenuHalation, kMenuRoomDark, kMenuRoomDim, kMenuRoomLit,
-    kMenuRgb, kMenuSVideo, kMenuComposite, kMenuRf, kMenuLines240, kMenuLines288, kMenuFrames,
-    kMenuPal, kMenuNtsc, kMenuC64, kMenuNative,
-    kMenuIdeal, kMenuTypical, kMenuWorn, kMenuOverscan, kMenuTrails, kMenuDegauss,
-    kMenuMatchPixels, kMenuShot, kMenuShotFolder, kMenuShotPng, kMenuShotJpg,
-    kMenuBleedOff, kMenuBleedTypical, kMenuBleedHeavy, kMenuRollingScan,
-    kMenuUnitFolder, kMenuSoftEdge, kMenuAbout, kMenuDocs, kMenuReadout, kMenuTestCard, kMenuWarmUp, kMenuShutDown,
-    kMenuReset, kMenuLock, kMenuRepair, kMenuSaturation, kMenuScatter, kMenuDoming, kMenuTail, kMenuGrainOff, kMenuGrainLow, kMenuGrainMedium, kMenuGrainHigh, kMenuBurnIn,
+enum MenuId : UINT
+{
+    kMenuEdit = 100,
+    kMenuAspect,
+    kMenuExit,
+    kMenuCrt,
+    kMenuWhite9300,
+    kMenuWhiteD65,
+    kMenuCurved,
+    kMenuHalation,
+    kMenuRoomDark,
+    kMenuRoomDim,
+    kMenuRoomLit,
+    kMenuRgb,
+    kMenuSVideo,
+    kMenuComposite,
+    kMenuRf,
+    kMenuLines240,
+    kMenuLines288,
+    kMenuFrames,
+    kMenuPal,
+    kMenuNtsc,
+    kMenuC64,
+    kMenuNative,
+    kMenuIdeal,
+    kMenuTypical,
+    kMenuWorn,
+    kMenuOverscan,
+    kMenuTrails,
+    kMenuDegauss,
+    kMenuMatchPixels,
+    kMenuShot,
+    kMenuShotFolder,
+    kMenuShotPng,
+    kMenuShotJpg,
+    kMenuBleedOff,
+    kMenuBleedTypical,
+    kMenuBleedHeavy,
+    kMenuRollingScan,
+    kMenuUnitFolder,
+    kMenuSoftEdge,
+    kMenuAbout,
+    kMenuDocs,
+    kMenuReadout,
+    kMenuTestCard,
+    kMenuWarmUp,
+    kMenuShutDown,
+    kMenuReset,
+    kMenuLock,
+    kMenuRepair,
+    kMenuSaturation,
+    kMenuScatter,
+    kMenuDoming,
+    kMenuTail,
+    kMenuGrainOff,
+    kMenuGrainLow,
+    kMenuGrainMedium,
+    kMenuGrainHigh,
+    kMenuBurnIn,
     kMenuTrueSize,
-    kMenuBrightOff, kMenuTone2, kMenuTone4, kMenuTone8, kMenuBloom,
-    kMenuOpenImage, kMenuCloseImage, kMenuLines480, kMenuLines576,
+    kMenuBrightOff,
+    kMenuExposure,
+    kMenuBloom,
+    kMenuDrive,
+    kMenuOpenImage,
+    kMenuCloseImage,
+    kMenuLines480,
+    kMenuLines576,
     kMenuUnitFirst = 1000, // one for each file in the units folder
 };
 
 // The times one captured frame passed each stage, in seconds on the performance counter.
-struct Sample {
+struct Sample
+{
     double captured, arrived, drawStart, drawEnd, shown;
     UINT present;
 };
 
-struct App {
+struct App
+{
     Shadow shadow;
-    HWND dim = nullptr;         // darkens everything behind a selected output (separate frames)
+    HWND dim = nullptr; // darkens everything behind a selected output (separate frames)
     RECT dimOver{};
     bool dimmed = false;
-    bool raised = false;              // a selected separate output, held over other windows
+    bool raised = false;         // a selected separate output, held over other windows
     float outputFrame = 1;       // opacity of the yellow frame
     float outline = 0;           // opacity of the orange move and resize outline
     ULONGLONG outlineWanted = 0; // when it was last called for
     // The output is "selected" for the eye only: the keyboard stays with whatever had it.
     bool selected = false;
-    bool menuOpen = false;       // the tray menu takes the focus for a moment
+    bool menuOpen = false; // the tray menu takes the focus for a moment
     bool buttonWasDown = false;
     ULONGLONG insideClickAt = 0; // last click on the output or in the source area
     HWND lastOther = nullptr;    // the last focused application: not us, not the taskbar
@@ -113,7 +192,7 @@ struct App {
     bool remember = false;       // a normal run: keep the settings file up to date
     std::string savedState;      // what that file holds
     ULONGLONG savedWhen = 0;
-    bool held = false;           // the separate output is being dragged or resized by us
+    bool held = false; // the separate output is being dragged or resized by us
     int heldZone = 0;
     POINT heldFrom{};
     RECT heldRect{};
@@ -134,68 +213,68 @@ struct App {
     UINT taskbarCreated = 0;
     bool editMode = false;
     bool lockAspect = true;
-    bool trueSize = true;       // the output as large as the set was in life
-    bool trueFull = false;      // full screen at true size: centred, black around
-    bool magnify = false;       // the magnifying glass follows the pointer
-    float lens[3]{};            // where it is drawn: centre and radius, 0 while it is not
-    int monitorWidthMm = 0;     // from the settings file; 0 to go by what the monitor says
+    bool trueSize = true;   // the output as large as the set was in life
+    bool trueFull = false;  // full screen at true size: centred, black around
+    bool magnify = false;   // the magnifying glass follows the pointer
+    float lens[3]{};        // where it is drawn: centre and radius, 0 while it is not
+    int monitorWidthMm = 0; // from the settings file; 0 to go by what the monitor says
     bool testPattern = false;
     bool testCard = false;             // shown in place of the source
     std::array<int, 3> testCardHeld{}; // width, height and NTSC of the card the renderer holds
-    Image image;             // a picture file shown in place of the source; empty for none
-    bool imageHeld = false;  // the renderer's card holds it
-    bool buttonHeld = false;    // a mouse button was down when last looked
-    bool heldFromOutside = false; // and went down away from the output: it may be bringing a file
+    Image image;                       // a picture file shown in place of the source; empty for none
+    bool imageHeld = false;            // the renderer's card holds it
+    bool buttonHeld = false;           // a mouse button was down when last looked
+    bool heldFromOutside = false;      // and went down away from the output: it may be bringing a file
     bool ready = false;
     bool dirty = false; // a redraw is waiting for the screen
     long long drawnField = -1;
-    ULONGLONG aboutSince = 0;         // when the About card went up; 0 while it is down
+    ULONGLONG aboutSince = 0; // when the About card went up; 0 while it is down
     crt::ShakeMeter shake;
-    int inputBefore = -1;             // in use before a set switched it, to be put back
-    int standardBefore = -1;          // likewise
-    int standardForced = -1;          // and what the set switched it to
-    int tunedTo = -1;                 // input and standard last drawn
-    std::wstring tunedUnit;           // and the TV unit
-    bool showsStatic = false;         // the change in hand brings static, not a blank
-    bool readout = false;             // frames a second and latency, on the picture
+    int inputBefore = -1;     // in use before a set switched it, to be put back
+    int standardBefore = -1;  // likewise
+    int standardForced = -1;  // and what the set switched it to
+    int tunedTo = -1;         // input and standard last drawn
+    std::wstring tunedUnit;   // and the TV unit
+    bool showsStatic = false; // the change in hand brings static, not a blank
+    bool readout = false;     // frames a second and latency, on the picture
     std::wstring readoutText, captionText;
-    double readoutSince = 0;          // when the figures now being gathered began
+    double readoutSince = 0; // when the figures now being gathered began
     int readoutDraws = 0;
-    double retunedAt = -10;           // when any of those last changed
-    Button hovered = kNoButton;       // the button the pointer is on, which is named
-    bool locked = false;              // the mouse is left to whatever is being used beneath
+    double retunedAt = -10;     // when any of those last changed
+    Button hovered = kNoButton; // the button the pointer is on, which is named
+    bool locked = false;        // the mouse is left to whatever is being used beneath
     std::wstring lockHotkey = L"Ctrl+Alt+L";
     std::wstring screenshotHotkey = L"Ctrl+Alt+P";
-    ULONGLONG captionUntil = 0;       // on-screen lettering is up until then; 0 while there is none
+    ULONGLONG captionUntil = 0; // on-screen lettering is up until then; 0 while there is none
     bool aboutButton = false;
-    int dimPercent = 75;              // from the settings file, which may be edited while running
+    int dimPercent = 75; // from the settings file, which may be edited while running
     std::filesystem::file_time_type settingsStamp{};
     int fullDimPercent = 100;
-    float dimNow = 0;                 // how dark the surround is at this moment, in percent
-    bool saveFailed = false;          // so that the failure is only reported once
-    Unit unit;                       // the set in use
-    std::wstring unitFile;           // its file in the units folder; empty while no file has been read
+    float dimNow = 0;                            // how dark the surround is at this moment, in percent
+    bool saveFailed = false;                     // so that the failure is only reported once
+    Unit unit;                                   // the set in use
+    std::wstring unitFile;                       // its file in the units folder; empty while no file has been read
     std::filesystem::file_time_type unitStamp{}; // when that file was last read
     std::vector<std::wstring> unitList;          // the files offered by the open menu
     double drawnAt = 0;
     bool powered = true;
-    double switchedAt = 0;  // when the power last changed
-    double warmedFor = 0;   // how long the cathode had been heating when it was switched off
+    double switchedAt = 0; // when the power last changed
+    double warmedFor = 0;  // how long the cathode had been heating when it was switched off
     double degaussedAt = -100;
-    double disturbedAt = -100;        // when the picture was last knocked: moved, or full screen
-    float disturbance = 0;            // how hard, then, 0 to 1
-    POINT movedFrom{};                // where the output was at its last move
+    double disturbedAt = -100; // when the picture was last knocked: moved, or full screen
+    float disturbance = 0;     // how hard, then, 0 to 1
+    POINT movedFrom{};         // where the output was at its last move
 
     // Signal size taken from enlarged pixels in the source.
     bool matchPixels = true;
     bool realWarmUp = true;
     bool realShutDown = true;
     bool shotJpeg = false;
-    int detectedScale = 0;              // 0 while the signal size is the user's own choice
+    int detectedScale = 0;                 // 0 while the signal size is the user's own choice
     int chosenWidth = 0, chosenHeight = 0; // what to go back to
-    RECT lookedAt{};     // the source area last searched for enlarged pixels
-    SIZE detectedSize{}; // and the size of the one they were last found in
-    int imageScale = 1;  // the enlargement found in the picture file shown
+    RECT lookedAt{};                       // the source area last searched for enlarged pixels
+    SIZE detectedSize{};                   // and the size of the one they were last found in
+    int imageScale = 1;                    // the enlargement found in the picture file shown
 
     // Hover controls.
     bool interactive = false; // temporarily not click-through
@@ -213,9 +292,9 @@ struct App {
     ULONGLONG pressedAt = 0;    // the last press on a separate output, to tell a double one
     POINT pressedWhere{};
     POINT cursorAt{};           // where the pointer last was, and when it got there
-    bool pointerHidden = false;       // the system pointer, put away while locked
+    bool pointerHidden = false; // the system pointer, put away while locked
     ULONGLONG cursorMoved = 0;
-    ULONGLONG frameWanted = 0;  // when the yellow frame was last asked for
+    ULONGLONG frameWanted = 0; // when the yellow frame was last asked for
 
     // Self-test statistics.
     int frames = 0;
@@ -229,7 +308,8 @@ constexpr double kSnowSeconds = 0.35; // of static or blank when the set changes
 // The Native signal has the source's resolution: a pixel for each of the source's and a line for
 // each of its lines (of the original ones, where it was found enlarged), up to a limit. The beam
 // is scaled with it, so that spot and scanline keep their proportions.
-struct Signalled {
+struct Signalled
+{
     crt::Settings settings;
     crt::Tube tube;
 };
@@ -242,7 +322,8 @@ bool animating();
 void keepProportions(View& view, double sourceShape, const crt::Tube& tube);
 Signalled signalled(const View& view, const crt::Tube& tube, const crt::Settings& settings);
 View currentView();
-void addFields(std::vector<std::uint8_t>& one, const std::vector<std::uint8_t>& other, bool linear);
+// The average of several fields' pictures, in linear light.
+std::vector<std::uint8_t> blendFields(const std::vector<std::vector<std::uint8_t>>& fields, bool linear);
 bool showingImage();
 void openImage(const std::wstring& path);
 void closeImage();
@@ -355,6 +436,10 @@ void openScreenshotFolder();
 void resetSettings();
 void restoreState();
 
+// sliders.cpp
+void showExposureSlider();
+void showDriveSliders();
+
 // tray.cpp
 void notify(const std::wstring& text);
 void trayIcon(DWORD action);
@@ -376,4 +461,4 @@ int renderStill(int argc, wchar_t** argv);
 LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
 bool run(DWORD durationMs);
 
-} // namespace overlay
+} // namespace crt::overlay

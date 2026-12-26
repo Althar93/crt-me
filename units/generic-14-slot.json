@@ -3,6 +3,8 @@
   "notes": "Not a real set: an ordinary slot-mask TV, and a starting point for your own. Every figure is assumed.",
   "sources": {},
   "screen": {
+    "overscanAcrossPercent": 5,
+    "overscanDownPercent": 5,
     "widthMm": 270,
     "heightMm": 203
   },
@@ -15,8 +17,8 @@
     "slotFill": 0.85
   },
   "beam": {
-    "spotDark": 0.2,
-    "spotBright": 0.3,
+    "spotDark": 0.14,
+    "spotBright": 0.21,
     "horizontalSpot": 0.35,
     "videoAmp": 0.3
   },

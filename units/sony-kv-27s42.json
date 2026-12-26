@@ -7,6 +7,8 @@
     "inputs": "https://crtdatabase.com/crts/sony/sony-kv-27s42"
   },
   "screen": {
+    "overscanAcrossPercent": 5,
+    "overscanDownPercent": 5,
     "widthMm": 549,
     "heightMm": 411
   },

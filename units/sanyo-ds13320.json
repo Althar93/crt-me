@@ -8,6 +8,8 @@
     "inputs": "https://www.manualslib.com/manual/148557/Sanyo-Ds13320-Ds19310.html (front audio/video jacks, read as a search summary)"
   },
   "screen": {
+    "overscanAcrossPercent": 5,
+    "overscanDownPercent": 5,
     "widthMm": 264,
     "heightMm": 198
   },

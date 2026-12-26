@@ -57,14 +57,15 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 264 × 198 mm | Arbitrary (assumed) | none |
+| Overscan (across, down) | 0%, 0% at each edge | Arbitrary (assumed) | nothing hidden: a computer monitor, or a made-up set |
 | Mask type | slot | Arbitrary (assumed) | none |
 | Mask pitch | 0.75 mm | Arbitrary (assumed) | none |
 | Slot pitch | 0.8 mm | Arbitrary (assumed) | none |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |
 | Slot fill | 0.85 | Arbitrary (assumed) | none |
 | Slot end rounding | 0.7 | Arbitrary (assumed) | none |
-| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot height, dim | 0.14 *(default)* | Arbitrary (assumed) | none |
+| Spot height, bright | 0.21 *(default)* | Arbitrary (assumed) | none |
 | Spot width | 0.35 *(default)* | Arbitrary (assumed) | none |
 | Amplifier softness | 0.3 *(default)* | Arbitrary (assumed) | none |
 | Face shape | flat | Arbitrary (assumed) | none |
@@ -90,11 +91,12 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 264 × 198 mm | Arbitrary (assumed) | none |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | dot | Arbitrary (assumed) | none |
 | Mask pitch | 0.5 mm | Arbitrary (assumed) | none |
 | Dot size | 0.85 | Arbitrary (assumed) | none |
-| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot height, dim | 0.14 *(default)* | Arbitrary (assumed) | none |
+| Spot height, bright | 0.21 *(default)* | Arbitrary (assumed) | none |
 | Spot width | 0.35 *(default)* | Arbitrary (assumed) | none |
 | Amplifier softness | 0.3 *(default)* | Arbitrary (assumed) | none |
 | Face shape | spherical | Arbitrary (assumed) | none |
@@ -121,14 +123,15 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 270 × 203 mm | Arbitrary (assumed) | none |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | slot | Arbitrary (assumed) | none |
 | Mask pitch | 0.6 mm | Arbitrary (assumed) | none |
 | Slot pitch | 0.7 mm | Arbitrary (assumed) | none |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |
 | Slot fill | 0.85 | Arbitrary (assumed) | none |
 | Slot end rounding | 0.7 | Arbitrary (assumed) | none |
-| Spot height, dim | 0.2 | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 | Arbitrary (assumed) | none |
+| Spot height, dim | 0.14 | Arbitrary (assumed) | none |
+| Spot height, bright | 0.21 | Arbitrary (assumed) | none |
 | Spot width | 0.35 | Arbitrary (assumed) | none |
 | Amplifier softness | 0.3 | Arbitrary (assumed) | none |
 | Face shape | spherical | Arbitrary (assumed) | none |
@@ -155,14 +158,15 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 406 × 305 mm | Weak: general or second-hand | [khaz's post](https://www.retrogameboards.com/t/project-help-crt-4-3-circles-photo-gallery/708); 21-inch tube stated; the visible millimetres are assumed |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | slot | Arbitrary (assumed) | none |
 | Mask pitch | 0.75 mm | Arbitrary (assumed) | none |
 | Slot pitch | 0.82 mm | Arbitrary (assumed) | none |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |
 | Slot fill | 0.85 | Arbitrary (assumed) | none |
 | Slot end rounding | 0.7 | Arbitrary (assumed) | none |
-| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot height, dim | 0.14 *(default)* | Arbitrary (assumed) | none |
+| Spot height, bright | 0.21 *(default)* | Arbitrary (assumed) | none |
 | Spot width | 0.25 | Fitted to photos | [khaz's post](https://www.retrogameboards.com/t/project-help-crt-4-3-circles-photo-gallery/708); 240p Test Suite grid; one set |
 | Amplifier softness | 0.18 | Fitted to photos | [khaz's post](https://www.retrogameboards.com/t/project-help-crt-4-3-circles-photo-gallery/708); cannot be told apart from the spot |
 | Face shape | spherical | Arbitrary (assumed) | none |
@@ -189,6 +193,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 264 × 198 mm | Sourced | [Big Book of Amiga Hardware](https://bigbookofamigahardware.com/bboah/Product.aspx?id=850); diagonal; millimetres computed at 4:3 |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | slot | Sourced | [Big Book of Amiga Hardware](https://bigbookofamigahardware.com/bboah/Product.aspx?id=850) |
 | Mask pitch | 0.42 mm | Sourced | [Big Book of Amiga Hardware](https://bigbookofamigahardware.com/bboah/Product.aspx?id=850) |
 | Slot pitch | 0.6 mm | Arbitrary (assumed) | none |
@@ -223,14 +228,15 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 264 × 198 mm | Sourced | [CRT Database](https://crtdatabase.com/crts/commodore/commodore-1702a); diagonal; millimetres computed at 4:3 |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | slot | Sourced | [1702 user manual](https://www.manualslib.com/manual/896391/Commodore-1702.html?page=9); vertical stripe |
 | Mask pitch | 0.64 mm | Sourced | [1702 user manual](https://www.manualslib.com/manual/896391/Commodore-1702.html?page=9) |
 | Slot pitch | 0.75 mm | Arbitrary (assumed) | none |
 | Stripe fill | 0.7 *(default)* | Arbitrary (assumed) | none |
 | Slot fill | 0.85 *(default)* | Arbitrary (assumed) | none |
 | Slot end rounding | 0.7 | Arbitrary (assumed) | none |
-| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot height, dim | 0.14 *(default)* | Arbitrary (assumed) | none |
+| Spot height, bright | 0.21 *(default)* | Arbitrary (assumed) | none |
 | Spot width | 0.35 *(default)* | Arbitrary (assumed) | none |
 | Amplifier softness | 0.3 *(default)* | Arbitrary (assumed) | none |
 | Face shape | spherical | Arbitrary (assumed) | none |
@@ -257,14 +263,15 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 325 × 244 mm | Arbitrary (assumed) | none |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | slot | Measured from photos | [libretro photo thread](https://forums.libretro.com/t/calling-all-crt-owners-photos-please/36593) |
 | Mask pitch | 0.65 mm | Arbitrary (assumed) | none |
 | Slot pitch | 0.64 mm | Measured from photos | [libretro photo thread](https://forums.libretro.com/t/calling-all-crt-owners-photos-please/36593); ratio to the pitch; rough |
 | Stripe fill | 0.75 | Measured from photos | [libretro photo thread](https://forums.libretro.com/t/calling-all-crt-owners-photos-please/36593); rough |
 | Slot fill | 0.82 | Arbitrary (assumed) | none |
 | Slot end rounding | 0.7 | Arbitrary (assumed) | none |
-| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot height, dim | 0.14 *(default)* | Arbitrary (assumed) | none |
+| Spot height, bright | 0.21 *(default)* | Arbitrary (assumed) | none |
 | Spot width | 0.35 *(default)* | Arbitrary (assumed) | none |
 | Amplifier softness | 0.3 *(default)* | Arbitrary (assumed) | none |
 | Face shape | spherical | Arbitrary (assumed) | none |
@@ -291,14 +298,15 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 406 × 305 mm | Arbitrary (assumed) | none |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | slot | Measured from photos | [libretro photo thread](https://forums.libretro.com/t/calling-all-crt-owners-photos-please/36593) |
 | Mask pitch | 0.75 mm | Arbitrary (assumed) | none |
 | Slot pitch | 0.82 mm | Measured from photos | [libretro photo thread](https://forums.libretro.com/t/calling-all-crt-owners-photos-please/36593); ratio to the pitch |
 | Stripe fill | 0.76 | Fitted to photos | [libretro photo thread](https://forums.libretro.com/t/calling-all-crt-owners-photos-please/36593) |
 | Slot fill | 0.89 | Fitted to photos | [libretro photo thread](https://forums.libretro.com/t/calling-all-crt-owners-photos-please/36593) |
 | Slot end rounding | 0.7 | Measured from photos | [libretro photo thread](https://forums.libretro.com/t/calling-all-crt-owners-photos-please/36593); seen, not measured |
-| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot height, dim | 0.14 *(default)* | Arbitrary (assumed) | none |
+| Spot height, bright | 0.21 *(default)* | Arbitrary (assumed) | none |
 | Spot width | 0.35 *(default)* | Arbitrary (assumed) | none |
 | Amplifier softness | 0.3 *(default)* | Arbitrary (assumed) | none |
 | Face shape | spherical | Arbitrary (assumed) | none |
@@ -325,14 +333,15 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 188 × 141 mm | Weak: general or second-hand | [retailer listing](https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv); diagonal; millimetres computed at 4:3 |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | slot | Arbitrary (assumed) | none |
 | Mask pitch | 0.6 mm | Arbitrary (assumed) | none |
 | Slot pitch | 0.7 mm | Arbitrary (assumed) | none |
 | Stripe fill | 0.7 *(default)* | Arbitrary (assumed) | none |
 | Slot fill | 0.85 *(default)* | Arbitrary (assumed) | none |
 | Slot end rounding | 0.7 | Arbitrary (assumed) | none |
-| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot height, dim | 0.14 *(default)* | Arbitrary (assumed) | none |
+| Spot height, bright | 0.21 *(default)* | Arbitrary (assumed) | none |
 | Spot width | 0.35 *(default)* | Arbitrary (assumed) | none |
 | Amplifier softness | 0.3 *(default)* | Arbitrary (assumed) | none |
 | Face shape | spherical | Arbitrary (assumed) | none |
@@ -359,14 +368,15 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 264 × 198 mm | Sourced | [manual (read as a search summary)](https://www.manualslib.com/manual/148557/Sanyo-Ds13320-Ds19310.html); diagonal; millimetres computed at 4:3 |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | slot | From a related model | [CRT Database](https://crtdatabase.com/crts/sanyo/sanyo-ds13380) |
 | Mask pitch | 0.57 mm | Measured from photos | [wackoid photos](https://wackoid.com/game/10-pictures-that-show-why-crt-tvs-are-better-for-gaming/) |
 | Slot pitch | 0.7 mm | Arbitrary (assumed) | none |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |
 | Slot fill | 0.85 | Arbitrary (assumed) | none |
 | Slot end rounding | 0.7 | Arbitrary (assumed) | none |
-| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot height, dim | 0.14 *(default)* | Arbitrary (assumed) | none |
+| Spot height, bright | 0.21 *(default)* | Arbitrary (assumed) | none |
 | Spot width | 0.35 *(default)* | Arbitrary (assumed) | none |
 | Amplifier softness | 0.3 *(default)* | Arbitrary (assumed) | none |
 | Face shape | spherical | Arbitrary (assumed) | none |
@@ -393,6 +403,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 352 × 264 mm | Sourced | [Sony specification page](https://www.sony.jp/cat/products/CPD-G420/spec.html) |
+| Overscan (across, down) | 0%, 0% at each edge | Arbitrary (assumed) | nothing hidden: a computer monitor, or a made-up set |
 | Mask type | aperture grille | Sourced | [Sony specification page](https://www.sony.jp/cat/products/CPD-G420/spec.html) |
 | Mask pitch | 0.24 mm | Sourced | [Sony specification page](https://www.sony.jp/cat/products/CPD-G420/spec.html); page gives 0.24-0.25 mm |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |
@@ -424,12 +435,13 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 264 × 198 mm | From a related model | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-1367); the KV-1367; millimetres computed at 4:3 |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | aperture grille | From a related model | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-1367); the KV-1367 |
 | Mask pitch | 0.6 mm | Arbitrary (assumed) | none |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |
 | Damper wires | 1 | Weak: general or second-hand | [Wikipedia: Trinitron](https://en.wikipedia.org/wiki/Trinitron); one wire at 15 inches and below |
-| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot height, dim | 0.14 *(default)* | Arbitrary (assumed) | none |
+| Spot height, bright | 0.21 *(default)* | Arbitrary (assumed) | none |
 | Spot width | 0.35 *(default)* | Arbitrary (assumed) | none |
 | Amplifier softness | 0.3 *(default)* | Arbitrary (assumed) | none |
 | Face shape | cylindrical | Weak: general or second-hand | [Wikipedia: Aperture grille](https://en.wikipedia.org/wiki/Aperture_grille); the Trinitron design in general |
@@ -456,12 +468,13 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 264 × 198 mm | From a related model | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-13m53) |
+| Overscan (across, down) | 2%, 5% at each edge | Measured from photos | photographs of the sibling KV-13M53; estimated by eye; checked against screenshots, which put across about 1 point high |
 | Mask type | aperture grille | From a related model | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-13m53) |
 | Mask pitch | 0.56 mm | Measured from photos | [wackoid photos](https://wackoid.com/game/10-pictures-that-show-why-crt-tvs-are-better-for-gaming/) |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |
 | Damper wires | 1 | Arbitrary (assumed) | none |
-| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot height, dim | 0.23 | Fitted to photos | two photographs of the sibling KV-13M53; fitted to scanline depth |
+| Spot height, bright | 0.35 | Fitted to photos | two photographs of the sibling KV-13M53; fitted to scanline depth |
 | Spot width | 0.35 *(default)* | Arbitrary (assumed) | none |
 | Amplifier softness | 0.3 *(default)* | Arbitrary (assumed) | none |
 | Face shape | cylindrical | Arbitrary (assumed) | none |
@@ -488,12 +501,13 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 264 × 198 mm | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-13tr28); diagonal; millimetres computed at 4:3 |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | aperture grille | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-13tr28) |
 | Mask pitch | 0.6 mm | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-13tr28) |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |
 | Damper wires | 1 | Weak: general or second-hand | [Wikipedia: Trinitron](https://en.wikipedia.org/wiki/Trinitron); one wire at 15 inches and below |
-| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot height, dim | 0.14 *(default)* | Arbitrary (assumed) | none |
+| Spot height, bright | 0.21 *(default)* | Arbitrary (assumed) | none |
 | Spot width | 0.35 *(default)* | Arbitrary (assumed) | none |
 | Amplifier softness | 0.3 *(default)* | Arbitrary (assumed) | none |
 | Face shape | cylindrical | Weak: general or second-hand | [Wikipedia: Aperture grille](https://en.wikipedia.org/wiki/Aperture_grille); the Trinitron design in general |
@@ -520,12 +534,13 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 264 × 198 mm | Arbitrary (assumed) | none |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | aperture grille | Arbitrary (assumed) | none |
 | Mask pitch | 0.55 mm | Measured from photos | [wackoid photos](https://wackoid.com/game/10-pictures-that-show-why-crt-tvs-are-better-for-gaming/) |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |
 | Damper wires | 1 | Arbitrary (assumed) | none |
-| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot height, dim | 0.14 *(default)* | Arbitrary (assumed) | none |
+| Spot height, bright | 0.21 *(default)* | Arbitrary (assumed) | none |
 | Spot width | 0.35 *(default)* | Arbitrary (assumed) | none |
 | Amplifier softness | 0.3 *(default)* | Arbitrary (assumed) | none |
 | Face shape | flat | Weak: general or second-hand | [Sony press release (read as a search summary)](https://www.sony.co.jp/SonyInfo/News/Press_Archive/199903/99-032/) |
@@ -551,12 +566,13 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 406 × 305 mm | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-20fs100); diagonal; millimetres computed at 4:3 |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | aperture grille | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-20fs100) |
 | Mask pitch | 0.6 mm | Arbitrary (assumed) | none |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |
 | Damper wires | 2 | Arbitrary (assumed) | none |
-| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot height, dim | 0.14 *(default)* | Arbitrary (assumed) | none |
+| Spot height, bright | 0.21 *(default)* | Arbitrary (assumed) | none |
 | Spot width | 0.35 *(default)* | Arbitrary (assumed) | none |
 | Amplifier softness | 0.3 *(default)* | Arbitrary (assumed) | none |
 | Face shape | flat | Arbitrary (assumed) | none |
@@ -582,6 +598,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 528 × 396 mm | Arbitrary (assumed) | none |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | aperture grille | Weak: general or second-hand | [Wikipedia: WEGA](https://en.wikipedia.org/wiki/FD_Trinitron/WEGA); the model line |
 | Mask pitch | 0.7 mm | Arbitrary (assumed) | none |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |
@@ -613,12 +630,13 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 549 × 411 mm | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-27s42); diagonal; millimetres computed at 4:3 |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | aperture grille | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-27s42) |
 | Mask pitch | 0.75 mm | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-27s42) |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |
 | Damper wires | 2 | Arbitrary (assumed) | none |
-| Spot height, dim | 0.2 *(default)* | Arbitrary (assumed) | none |
-| Spot height, bright | 0.3 *(default)* | Arbitrary (assumed) | none |
+| Spot height, dim | 0.14 *(default)* | Arbitrary (assumed) | none |
+| Spot height, bright | 0.21 *(default)* | Arbitrary (assumed) | none |
 | Spot width | 0.35 *(default)* | Arbitrary (assumed) | none |
 | Amplifier softness | 0.3 *(default)* | Arbitrary (assumed) | none |
 | Face shape | cylindrical | Arbitrary (assumed) | none |
@@ -645,6 +663,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 264 × 198 mm | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-pvm-14m4u); diagonal; millimetres computed at 4:3 |
+| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | aperture grille | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-pvm-14m4u) |
 | Mask pitch | 0.25 mm | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-pvm-14m4u) |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |

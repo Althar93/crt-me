@@ -8,6 +8,8 @@
     "mask.slotRound": "seen in the same"
   },
   "screen": {
+    "overscanAcrossPercent": 5,
+    "overscanDownPercent": 5,
     "widthMm": 406,
     "heightMm": 305
   },

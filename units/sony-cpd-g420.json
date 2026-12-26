@@ -8,6 +8,8 @@
     "inputs": "https://www.sony.jp/cat/products/CPD-G420/spec.html (analogue RGB)"
   },
   "screen": {
+    "overscanAcrossPercent": 0,
+    "overscanDownPercent": 0,
     "widthMm": 352,
     "heightMm": 264
   },

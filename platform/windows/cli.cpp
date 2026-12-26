@@ -1,9 +1,11 @@
 // Running the tube on a still picture, without a window.
 #include "platform/windows/app.h"
 
-namespace overlay {
+namespace crt::overlay
+{
 
-namespace {
+namespace
+{
 
 // An OpenEXR file, the plain kind: red, green and blue as 32-bit floats, a line at a time, not
 // compressed. Written here rather than with the library, which is large for so little.
@@ -11,7 +13,8 @@ void saveLinear(const wchar_t* path, const Image& image)
 {
     std::string head;
     auto number = [](std::string& to, auto value) { to.append(reinterpret_cast<const char*>(&value), sizeof(value)); };
-    auto attribute = [&](const char* name, const char* type, const std::string& value) {
+    auto attribute = [&](const char* name, const char* type, const std::string& value)
+    {
         head.append(name).push_back('\0');
         head.append(type).push_back('\0');
         number(head, std::int32_t(value.size()));
@@ -20,7 +23,8 @@ void saveLinear(const wchar_t* path, const Image& image)
     number(head, std::int32_t(20000630)); // says it is an EXR
     number(head, std::int32_t(2));        // of version 2, in scanlines
     std::string channels, window, centre, one, zero(1, '\0');
-    for (const char name : {'B', 'G', 'R'}) { // in the order of their names, as the format asks
+    for (const char name : {'B', 'G', 'R'})
+    { // in the order of their names, as the format asks
         channels += {name, '\0'};
         number(channels, std::int32_t(2)); // float
         number(channels, std::int32_t(0));
@@ -29,7 +33,9 @@ void saveLinear(const wchar_t* path, const Image& image)
     }
     channels.push_back('\0');
     for (const std::int32_t corner : {0, 0, std::int32_t(image.width) - 1, std::int32_t(image.height) - 1})
+    {
         number(window, corner);
+    }
     number(centre, 0.0f);
     number(centre, 0.0f);
     number(one, 1.0f);
@@ -47,49 +53,66 @@ void saveLinear(const wchar_t* path, const Image& image)
     const std::int32_t bytes = std::int32_t(image.width * 3 * sizeof(float));
     const std::uint64_t first = head.size() + std::uint64_t(image.height) * 8;
     for (UINT y = 0; y < image.height; ++y)
+    {
         number(head, first + std::uint64_t(y) * (8 + bytes));
+    }
 
     FILE* file = nullptr;
     if (_wfopen_s(&file, path, L"wb") != 0 || !file)
+    {
         throw winrt::hresult_error(E_FAIL);
+    }
     bool whole = fwrite(head.data(), 1, head.size(), file) == head.size();
     const auto pixels = reinterpret_cast<const float*>(image.bgra.data()); // here RGBA, in floats
     std::vector<float> line(size_t(image.width) * 3);
-    for (UINT y = 0; y < image.height; ++y) {
+    for (UINT y = 0; y < image.height; ++y)
+    {
         for (UINT x = 0; x < image.width; ++x)
+        {
             for (int channel = 0; channel < 3; ++channel) // blue, green, red
+            {
                 line[size_t(channel) * image.width + x] = pixels[(size_t(y) * image.width + x) * 4 + 2 - channel];
+            }
+        }
         const std::int32_t at[]{std::int32_t(y), bytes};
-        whole = fwrite(at, sizeof(at), 1, file) == 1
-            && fwrite(line.data(), sizeof(float), line.size(), file) == line.size() && whole;
+        whole = fwrite(at, sizeof(at), 1, file) == 1 && fwrite(line.data(), sizeof(float), line.size(), file) == line.size() && whole;
     }
     if (fclose(file) != 0 || !whole)
+    {
         throw winrt::hresult_error(E_FAIL);
+    }
 }
 
 // The average and the brightest (all but one in a thousand) luminance over the middle half of a
 // picture, across and down: of floats from a reference render, else of sRGB bytes.
 std::pair<double, double> luminance(const Image& image, bool linear)
 {
-    auto light = [](std::uint8_t v) {
+    auto light = [](std::uint8_t v)
+    {
         const double s = v / 255.0;
         return s <= 0.04045 ? s / 12.92 : std::pow((s + 0.055) / 1.055, 2.4);
     };
     std::vector<float> all;
     double sum = 0;
     for (UINT y = image.height / 4; y < image.height * 3 / 4; ++y)
-        for (UINT x = image.width / 4; x < image.width * 3 / 4; ++x) {
+    {
+        for (UINT x = image.width / 4; x < image.width * 3 / 4; ++x)
+        {
             const size_t at = (size_t(y) * image.width + x) * 4;
             double r, g, b;
-            if (linear) {
+            if (linear)
+            {
                 const float* p = reinterpret_cast<const float*>(image.bgra.data()) + at;
                 r = p[0], g = p[1], b = p[2];
-            } else {
+            }
+            else
+            {
                 b = light(image.bgra[at]), g = light(image.bgra[at + 1]), r = light(image.bgra[at + 2]);
             }
             all.push_back(float(0.2126 * r + 0.7152 * g + 0.0722 * b));
             sum += all.back();
         }
+    }
     const size_t nearTop = all.size() * 999 / 1000;
     std::nth_element(all.begin(), all.begin() + nearTop, all.end());
     return {sum / all.size(), all[nearTop]};
@@ -97,8 +120,8 @@ std::pair<double, double> luminance(const Image& image, bool linear)
 
 // What the set's light comes to in nits, from a white screen rendered both ways: as it is, and as
 // the tone map shows it on a monitor whose white is displayNits.
-void reportNits(FILE* report, Renderer& renderer, View view, const crt::Tube& tube, crt::Settings settings,
-    UINT width, UINT height, double displayNits, double& gpuMs)
+void reportNits(FILE* report, Renderer& renderer, View view, const crt::Tube& tube, crt::Settings settings, UINT width, UINT height, double displayNits,
+                double& gpuMs)
 {
     constexpr UINT kAcross = 64, kDown = 48;
     renderer.setCard(std::vector<std::uint8_t>(size_t(kAcross) * kDown * 4, 255), kAcross, kDown);
@@ -117,7 +140,9 @@ void reportNits(FILE* report, Renderer& renderer, View view, const crt::Tube& tu
 
     const auto [average, peak] = luminance(raw, true);
     if (average <= 0)
+    {
         return;
+    }
     fprintf(report, "set_white_nits=%.0f\n", tube.whiteNits);
     fprintf(report, "set_white_peak_nits=%.0f\n", tube.whiteNits * peak / average);
     fprintf(report, "display_white_nits=%.0f\n", displayNits);
@@ -130,24 +155,43 @@ void reportNits(FILE* report, Renderer& renderer, View view, const crt::Tube& tu
 
 // The average of two fields' light, which is what the eye makes of them: floats in a reference
 // render, sRGB bytes otherwise.
-void addFields(std::vector<std::uint8_t>& one, const std::vector<std::uint8_t>& other, bool linear)
+std::vector<std::uint8_t> blendFields(const std::vector<std::vector<std::uint8_t>>& fields, bool linear)
 {
-    if (linear) {
-        float* into = reinterpret_cast<float*>(one.data());
-        const float* from = reinterpret_cast<const float*>(other.data());
-        for (size_t i = 0; i < one.size() / sizeof(float); ++i)
-            into[i] = 0.5f * (into[i] + from[i]);
-        return;
+    std::vector<std::uint8_t> out(fields.front().size());
+    const double share = 1.0 / double(fields.size());
+    if (linear)
+    {
+        float* into = reinterpret_cast<float*>(out.data());
+        for (size_t i = 0; i < out.size() / sizeof(float); ++i)
+        {
+            double sum = 0;
+            for (const auto& field : fields)
+            {
+                sum += reinterpret_cast<const float*>(field.data())[i];
+            }
+            into[i] = float(sum * share);
+        }
+        return out;
     }
-    auto light = [](std::uint8_t v) {
+    double light[256];
+    for (int v = 0; v < 256; ++v)
+    {
         const double s = v / 255.0;
-        return s <= 0.04045 ? s / 12.92 : std::pow((s + 0.055) / 1.055, 2.4);
-    };
-    for (size_t i = 0; i < one.size(); ++i) {
-        const double sum = 0.5 * (light(one[i]) + light(other[i]));
-        const double s = sum <= 0.0031308 ? sum * 12.92 : 1.055 * std::pow(sum, 1 / 2.4) - 0.055;
-        one[i] = i % 4 == 3 ? std::uint8_t((one[i] + other[i]) / 2) : std::uint8_t(std::lround(s * 255));
+        light[v] = s <= 0.04045 ? s / 12.92 : std::pow((s + 0.055) / 1.055, 2.4);
     }
+    for (size_t i = 0; i < out.size(); ++i)
+    {
+        const bool alpha = i % 4 == 3;
+        double sum = 0;
+        for (const auto& field : fields)
+        {
+            sum += alpha ? double(field[i]) : light[field[i]];
+        }
+        sum *= share;
+        const double s = sum <= 0.0031308 ? sum * 12.92 : 1.055 * std::pow(sum, 1 / 2.4) - 0.055;
+        out[i] = std::uint8_t(std::lround(alpha ? sum : s * 255));
+    }
+    return out;
 }
 
 // Runs the tube on a still image: crt-me --render in.png out.png width height [options]
@@ -170,107 +214,287 @@ int renderStill(int argc, wchar_t** argv)
     float lens[3]{};      // magnifying glass: centre and radius in pixels
     float toneWhite = -1; // tone mapped, see View
     bool oneField = false;
+    float enlarged = 1;
     double displayNits = 0; // the monitor's white, to report nits against; 0 for no report
-    for (int i = 6; i < argc; ++i) {
+    for (int i = 6; i < argc; ++i)
+    {
         const std::wstring option = argv[i];
         if (option == L"--exposure" && i + 1 < argc)
+        {
             settings.exposure = float(_wtof(argv[++i]));
-        else if (option == L"--tonemap" && i + 1 < argc && std::wstring(argv[i + 1]) == L"off") {
+        }
+        else if (option == L"--tonemap" && i + 1 < argc && std::wstring(argv[i + 1]) == L"off")
+        {
             settings.toneExposure = 0; // the tube's own light
             ++i;
-        } else if (option == L"--tonemap" && i + 1 < argc && std::wstring(argv[i + 1]) == L"neutral") {
+        }
+        else if (option == L"--tonemap" && i + 1 < argc && std::wstring(argv[i + 1]) == L"neutral")
+        {
             settings.toneExposure = 1; // --exposure says how far
             ++i;
-        } else if (option == L"--tonemap" && i + 1 < argc)
+        }
+        else if (option == L"--tonemap" && i + 1 < argc)
+        {
             toneWhite = std::max(float(_wtof(argv[++i])), 0.0f);
-        else if (option == L"--about") about = true;
-        else if (option == L"--test-card") testCard = true;
-        else if (option == L"--no-bloom") settings.bloom = false;
-        else if (option == L"--no-soft-edge") settings.softEdge = false;
-        else if (option == L"--no-saturation") settings.saturation = false;
-        else if (option == L"--no-scatter") settings.scatter = false;
-        else if (option == L"--no-doming") settings.doming = false;
-        else if (option == L"--no-tail") settings.faintTail = false;
+        }
+        else if (option == L"--about")
+        {
+            about = true;
+        }
+        else if (option == L"--test-card")
+        {
+            testCard = true;
+        }
+        else if (option == L"--no-bloom")
+        {
+            settings.bloom = false;
+        }
+        else if (option == L"--no-soft-edge")
+        {
+            settings.softEdge = false;
+        }
+        else if (option == L"--no-saturation")
+        {
+            settings.saturation = false;
+        }
+        else if (option == L"--no-scatter")
+        {
+            settings.scatter = false;
+        }
+        else if (option == L"--no-doming")
+        {
+            settings.doming = false;
+        }
+        else if (option == L"--no-tail")
+        {
+            settings.faintTail = false;
+        }
         else if (option == L"--grain" && i + 1 < argc)
+        {
             settings.grain = std::clamp(_wtoi(argv[++i]), 0, 3);
-        else if (option == L"--burn-in") settings.burnIn = true;
-        else if (option == L"--frame") framed = true;
-        else if (option == L"--buttons") buttons = true;
-        else if (option == L"--full") full = true;
+        }
+        else if (option == L"--burn-in")
+        {
+            settings.burnIn = true;
+        }
+        else if (option == L"--frame")
+        {
+            framed = true;
+        }
+        else if (option == L"--buttons")
+        {
+            buttons = true;
+        }
+        else if (option == L"--full")
+        {
+            full = true;
+        }
         else if (option == L"--lens" && i + 3 < argc)
+        {
             for (float& value : lens)
+            {
                 value = float(_wtof(argv[++i]));
+            }
+        }
         else if (option == L"--true-size" && i + 1 < argc)
+        {
             sized = std::clamp(_wtoi(argv[++i]), 0, 2); // with --frame, the state of its button
+        }
         else if (option == L"--hover" && i + 1 < argc)
+        {
             hovered = _wtoi(argv[++i]); // with --frame, the button to name: 1 is close
+        }
         else if (option == L"--readout")
+        {
             corner = L"FPS 60\nLatency 12.3 ms"; // made-up figures, to see the lettering
+        }
         else if (option == L"--snow")
+        {
             snow = true; // as just after the input is changed
-        else if (option == L"--caption" && i + 1 < argc) {
+        }
+        else if (option == L"--caption" && i + 1 < argc)
+        {
             caption = argv[++i];
             std::replace(caption.begin(), caption.end(), L'|', L'\n'); // further lines
         }
-        else if (option == L"--interlaced") settings.interlaced = true; // both fields, as the eye adds them
-        else if (option == L"--one-field") oneField = true;             // only the one --field names
-        else if (option == L"--nits" && i + 1 < argc) displayNits = std::max(_wtof(argv[++i]), 1.0);
-        else if (option == L"--d65") settings.white9300K = false;
-        else if (option == L"--off") settings.enabled = false;
-        else if (option == L"--input" && i + 1 < argc) {
-            const std::wstring name = argv[++i];
-            if (name == L"rgb") settings.connection = crt::Connection::Rgb;
-            else if (name == L"svideo") settings.connection = crt::Connection::SVideo;
-            else if (name == L"composite") settings.connection = crt::Connection::Composite;
-            else if (name == L"rf") settings.connection = crt::Connection::Rf;
-            else return 2;
+        else if (option == L"--interlaced")
+        {
+            settings.interlaced = true; // both fields, as the eye adds them
         }
-        else if (option == L"--lines" && i + 1 < argc) lines = _wtoi(argv[++i]);
-        else if (option == L"--standard" && i + 1 < argc) {
-            const std::wstring name = argv[++i];
-            if (name == L"pal") settings.standard = crt::Standard::Pal;
-            else if (name == L"ntsc") settings.standard = crt::Standard::Ntsc;
-            else if (name == L"c64") settings.standard = crt::Standard::C64Pal;
-            else if (name == L"native") settings.standard = crt::Standard::Native;
-            else return 2;
+        else if (option == L"--one-field")
+        {
+            oneField = true; // only the one --field names
         }
-        else if (option == L"--field" && i + 1 < argc) field = _wtoi(argv[++i]);
-        else if (option == L"--condition" && i + 1 < argc) {
-            const std::wstring name = argv[++i];
-            if (name == L"faultless") settings.condition = crt::Condition::Ideal;
-            else if (name == L"typical") settings.condition = crt::Condition::Typical;
-            else if (name == L"worn") settings.condition = crt::Condition::Worn;
-            else return 2;
+        else if (option == L"--nits" && i + 1 < argc)
+        {
+            displayNits = std::max(_wtof(argv[++i]), 1.0);
         }
-        else if (option == L"--bleed" && i + 1 < argc) settings.bleed = std::clamp(_wtoi(argv[++i]), 0, 2);
-        else if (option == L"--overscan") settings.overscan = true;
-        else if (option == L"--trails") settings.trails = true;
-        else if (option == L"--no-trails") settings.trails = false;
-        else if (option == L"--rolling") settings.rollingScan = true;
-        else if (option == L"--power-on" && i + 1 < argc) power = crt::poweringOn(_wtof(argv[++i]));
-        else if (option == L"--power-off" && i + 1 < argc) power = crt::poweringOff(_wtof(argv[++i]));
-        else if (option == L"--after" && i + 1 < argc) previous = argv[++i];
-        else if (option == L"--flat") settings.curved = false;
-        else if (option == L"--no-halation") settings.halation = false;
-        else if (option == L"--room" && i + 1 < argc) settings.room = _wtoi(argv[++i]);
-        else if (option == L"--signal" && i + 1 < argc) across = _wtoi(argv[++i]);
-        else if (option == L"--unit" && i + 1 < argc) {
+        else if (option == L"--d65")
+        {
+            settings.white9300K = false;
+        }
+        else if (option == L"--drive" && i + 3 < argc) // red, green and blue, per cent
+        {
+            for (int& percent : settings.drive)
+            {
+                percent = std::clamp(_wtoi(argv[++i]), 50, 150);
+            }
+        }
+        else if (option == L"--off")
+        {
+            settings.enabled = false;
+        }
+        else if (option == L"--input" && i + 1 < argc)
+        {
+            const std::wstring name = argv[++i];
+            if (name == L"rgb")
+            {
+                settings.connection = crt::Connection::Rgb;
+            }
+            else if (name == L"svideo")
+            {
+                settings.connection = crt::Connection::SVideo;
+            }
+            else if (name == L"composite")
+            {
+                settings.connection = crt::Connection::Composite;
+            }
+            else if (name == L"rf")
+            {
+                settings.connection = crt::Connection::Rf;
+            }
+            else
+            {
+                return 2;
+            }
+        }
+        else if (option == L"--lines" && i + 1 < argc)
+        {
+            lines = _wtoi(argv[++i]);
+        }
+        else if (option == L"--standard" && i + 1 < argc)
+        {
+            const std::wstring name = argv[++i];
+            if (name == L"pal")
+            {
+                settings.standard = crt::Standard::Pal;
+            }
+            else if (name == L"ntsc")
+            {
+                settings.standard = crt::Standard::Ntsc;
+            }
+            else if (name == L"c64")
+            {
+                settings.standard = crt::Standard::C64Pal;
+            }
+            else if (name == L"native")
+            {
+                settings.standard = crt::Standard::Native;
+            }
+            else
+            {
+                return 2;
+            }
+        }
+        else if (option == L"--field" && i + 1 < argc)
+        {
+            field = _wtoi(argv[++i]);
+        }
+        else if (option == L"--condition" && i + 1 < argc)
+        {
+            const std::wstring name = argv[++i];
+            if (name == L"faultless")
+            {
+                settings.condition = crt::Condition::Ideal;
+            }
+            else if (name == L"typical")
+            {
+                settings.condition = crt::Condition::Typical;
+            }
+            else if (name == L"worn")
+            {
+                settings.condition = crt::Condition::Worn;
+            }
+            else
+            {
+                return 2;
+            }
+        }
+        else if (option == L"--bleed" && i + 1 < argc)
+        {
+            settings.bleed = std::clamp(_wtoi(argv[++i]), 0, 2);
+        }
+        else if (option == L"--overscan")
+        {
+            settings.overscan = true;
+        }
+        else if (option == L"--trails")
+        {
+            settings.trails = true;
+        }
+        else if (option == L"--no-trails")
+        {
+            settings.trails = false;
+        }
+        else if (option == L"--rolling")
+        {
+            settings.rollingScan = true;
+        }
+        else if (option == L"--power-on" && i + 1 < argc)
+        {
+            power = crt::poweringOn(_wtof(argv[++i]));
+        }
+        else if (option == L"--power-off" && i + 1 < argc)
+        {
+            power = crt::poweringOff(_wtof(argv[++i]));
+        }
+        else if (option == L"--after" && i + 1 < argc)
+        {
+            previous = argv[++i];
+        }
+        else if (option == L"--flat")
+        {
+            settings.curved = false;
+        }
+        else if (option == L"--no-halation")
+        {
+            settings.halation = false;
+        }
+        else if (option == L"--room" && i + 1 < argc)
+        {
+            settings.room = _wtoi(argv[++i]);
+        }
+        else if (option == L"--signal" && i + 1 < argc)
+        {
+            across = _wtoi(argv[++i]);
+        }
+        else if (option == L"--enlarged" && i + 1 < argc) // the source's pixels to an original one
+        {
+            enlarged = std::clamp(float(_wtof(argv[++i])), 1.0f, 16.0f);
+        }
+        else if (option == L"--unit" && i + 1 < argc)
+        {
             std::wstring error;
-            if (!readUnit(argv[++i], unit, error)) {
+            if (!readUnit(argv[++i], unit, error))
+            {
                 fwprintf(stderr, L"%ls: %ls\n", argv[i], error.c_str());
                 return 2;
             }
         }
-        else return 2;
+        else
+        {
+            return 2;
+        }
     }
     const bool ntsc = settings.standard == crt::Standard::Ntsc;
     settings.signalHeight = lines ? lines : ntsc ? 240 : 288;
     settings.signalWidth = across ? across : settings.standard == crt::Standard::C64Pal ? 410 : settings.signalWidth;
     const int width = _wtoi(argv[4]), height = _wtoi(argv[5]);
-    if (width < 16 || height < 16 || width > 8192 || height > 8192
-        || settings.signalWidth < 64 || settings.signalWidth > 1280
-        || (settings.signalHeight != 240 && (ntsc || settings.signalHeight != 288)))
+    if (width < 16 || height < 16 || width > 8192 || height > 8192 || settings.signalWidth < 64 || settings.signalWidth > 8192 ||
+        (settings.signalHeight != 240 && (ntsc || settings.signalHeight != 288)))
+    {
         return 2;
+    }
 
     const Image input = loadImage(argv[2]);
     Renderer renderer;
@@ -282,19 +506,23 @@ int renderStill(int argc, wchar_t** argv)
     view.snow = snow ? 1.0f : 0.0f;
     view.cropSize[0] = float(input.width);
     view.cropSize[1] = float(input.height);
-    if (about || testCard) {
+    if (about || testCard)
+    {
         const int cardAcross = settings.signalWidth <= 410 ? std::max(settings.signalWidth, 256) : 320;
         renderer.setCard(about ? drawAboutCard(cardAcross, settings.signalHeight, L"Ctrl+Alt+L", L"Ctrl+Alt+P")
-                             : crt::testCard(cardAcross, settings.signalHeight, ntsc),
-            UINT(cardAcross), UINT(settings.signalHeight));
+                               : crt::testCard(cardAcross, settings.signalHeight, ntsc),
+                         UINT(cardAcross), UINT(settings.signalHeight));
         view.card = true;
         view.cropSize[0] = float(cardAcross);
         view.cropSize[1] = float(settings.signalHeight);
     }
     if (unit.tube.fit == crt::Fit::Match && !view.card)
+    {
         unit.tube.widthMm = unit.tube.heightMm * view.cropSize[0] / view.cropSize[1];
+    }
     keepProportions(view, view.cropSize[0] / view.cropSize[1], unit.tube);
     view.field = field;
+    view.enlarged = enlarged;
     view.power = power;
     view.separateFrames = framed;
     view.buttons = framed || buttons ? 1.0f : 0.0f;
@@ -303,7 +531,8 @@ int renderStill(int argc, wchar_t** argv)
     view.readout = !corner.empty();
     view.magnify = lens[2] > 0;
     std::copy(lens, lens + 3, view.lens);
-    if (!caption.empty() || !corner.empty()) {
+    if (!caption.empty() || !corner.empty())
+    {
         const int wide = settings.signalWidth <= 410 ? std::max(settings.signalWidth, 256) : 320;
         renderer.setCaption(drawCaption(wide, settings.signalHeight, caption, corner), UINT(wide), UINT(settings.signalHeight));
         view.caption = true;
@@ -311,7 +540,8 @@ int renderStill(int argc, wchar_t** argv)
     // An .exr is a reference render: the set's light as it is, to measure and to compare with
     // photographs. So nothing that is only there to suit a monitor goes into it.
     const std::wstring out = argv[3];
-    if (out.size() > 4 && _wcsicmp(out.c_str() + out.size() - 4, L".exr") == 0) {
+    if (out.size() > 4 && _wcsicmp(out.c_str() + out.size() - 4, L".exr") == 0)
+    {
         view.linear = true;
         settings.enabled = true;
         settings.toneExposure = 0;
@@ -321,11 +551,14 @@ int renderStill(int argc, wchar_t** argv)
     }
     view.toneWhite = toneWhite;
     if (toneWhite >= 0)
+    {
         settings.toneExposure = 0; // the other curve, asked for by name
+    }
     view.time = double(field) / crt::signalFor(settings.standard).fieldsPerSecond;
     double gpuMs = 0;
     // --after: one field of another picture first, then this one a field later.
-    if (!previous.empty()) {
+    if (!previous.empty())
+    {
         const Image before = loadImage(previous);
         renderer.setSourcePixels(before.bgra, before.width, before.height);
         View earlier = view;
@@ -338,34 +571,44 @@ int renderStill(int argc, wchar_t** argv)
     }
     Image output{UINT(width), UINT(height), {}};
     if (view.buttons > 0 && hovered > 0 && hovered <= kTrueButton)
+    {
         nameButton(renderer, view, Button(hovered), int(output.width), view.uiScale);
+    }
     // Only broadcast PAL and NTSC interlace.
     if (settings.interlaced && settings.standard != crt::Standard::Pal && !ntsc)
+    {
         return 2;
+    }
     const Signalled as = signalled(view, unit.tube, settings);
-    output.bgra = renderer.drawImage(output.width, output.height, view, as.tube, as.settings, gpuMs,
-        !previous.empty());
-    if (settings.interlaced && !oneField) {
+    output.bgra = renderer.drawImage(output.width, output.height, view, as.tube, as.settings, gpuMs, !previous.empty());
+    if (settings.interlaced && !oneField)
+    {
         ++view.field;
-        const std::vector<std::uint8_t> other = renderer.drawImage(output.width, output.height, view, as.tube,
-            as.settings, gpuMs, !previous.empty());
-        addFields(output.bgra, other, view.linear);
+        const std::vector<std::uint8_t> other = renderer.drawImage(output.width, output.height, view, as.tube, as.settings, gpuMs, !previous.empty());
+        output.bgra = blendFields({output.bgra, other}, view.linear);
     }
     if (view.linear)
+    {
         saveLinear(argv[3], output);
+    }
     else
+    {
         saveImage(argv[3], output);
+    }
 
     FILE* report = nullptr;
-    if (_wfopen_s(&report, (std::wstring(argv[3]) + L".txt").c_str(), L"w") == 0 && report) {
+    if (_wfopen_s(&report, (std::wstring(argv[3]) + L".txt").c_str(), L"w") == 0 && report)
+    {
         fprintf(report, "gpu_ms_per_frame=%.3f\n", gpuMs);
         fprintf(report, "halation_fraction=%.4f\n", renderer.halationTotal());
         fprintf(report, "halation_beyond_kernel=%.4f\n", renderer.halationTruncated());
         if (displayNits > 0)
+        {
             reportNits(report, renderer, view, as.tube, as.settings, output.width, output.height, displayNits, gpuMs);
+        }
         fclose(report);
     }
     return 0;
 }
 
-} // namespace overlay
+} // namespace crt::overlay

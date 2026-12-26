@@ -2,6 +2,18 @@
 
 CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork.
 
+## Unreleased
+
+- The KV-13M51 has a beam spot of its own, 0.23 to 0.35 lines, fitted to the scanlines in photographs of its sibling.
+- Overscan is now a percentage that each TV unit sets for itself, across and down (5 where a unit gives none). The KV-13M51 has 2 and 5, from photographs; the other sets have an assumed 5, and the CPD-G420 and the Default unit 0.
+- Each original row of the source, enlarged or not, now gets a scanline of its own, with black above and below, as a console draws it, instead of being rescaled to fill every line. It applies where the rows number between two thirds of the lines and all of them, and not to interlaced signals.
+- Red, green and blue drive sliders, 50 to 150%, under *Effects*, as in a set's service or colour temperature controls.
+- *Brightness (emulated)* now has an exposure slider, from -16 to +16 stops, in place of the exposures 2, 4 and 8, with a button back to the default.
+- A screenshot now blends four fields, as a camera would, rather than holding one, so composite colours match what the eye sees.
+- The tray's *Detect pixel size* is now called *Auto-detect source scaling*.
+- With PAL or NTSC the signal is now as wide as the source however wide that is: it was held to 1280.
+- The default beam spot is 0.7 times as tall (0.14 to 0.21 of a line, from 0.2 to 0.3), so scanline gaps show more. Units that give their own spot height keep it. The figure is still assumed.
+
 ## 0.7.0 (25 December 2026)
 
 - *Native* now takes the input at its own size, however large: it is no longer held to 1920 x 1200.

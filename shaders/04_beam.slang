@@ -36,7 +36,7 @@ float4 linesMain(float4 position : SV_Position) : SV_Target
         float t = k * 0.6;
         float weight = exp(-0.5 * t * t);
         // Gun transfer: light is proportional to voltage to the power 2.4 (BT.1886).
-        current += weight * pow(max(voltage(u + t * sigma, line), 0.0), 2.4);
+        current += weight * pow(max(voltage(u + t * sigma, line) * drive.rgb, 0.0), 2.4);
         total += weight;
     }
     return float4(current / total, 1);

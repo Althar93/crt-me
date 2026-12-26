@@ -22,7 +22,7 @@ cbuffer Params : register(b0)
     float4 faults2; // pincushion, tilt, hum, line jitter (picture widths)
     float4 power;   // raster width, height, brightness, degauss
     float4 collapse; // switching off: glow, spread (mm), beams apart (mm); time (s)
-    float4 supply;  // supply smoothing, overscan, sound beat / subcarrier, unused
+    float4 supply;  // supply smoothing, unused, sound beat / subcarrier, source rows to a scanline (0: fill them)
     float4 trail;   // light carried over to the next field, per colour; fills the screen
     float4 standard; // line phase (cycles), PAL, encoder first and second colour cut-off
     float4 colourFilter; // the set's colour circuits: offset of the first weight, how many (0: ideal)
@@ -36,6 +36,8 @@ cbuffer Params : register(b0)
     float4 slotEnds; // rounding of the slots' ends (0 square, 1 half circles), triad pitch over slot pitch
     float4 lens; // magnifying glass: centre.xy (output pixels), radius (0: none to show), its button is on
     float4 tone; // x 1: hand out linear light (a reference render); y tone map: 1 Reinhard, 2 Khronos PBR Neutral; z 1/Reinhard's white point squared (0: none); w bloom sigma (output pixels, 0: none)
+    float4 drive; // gain on the voltage at the red, green and blue guns
+    float4 overscan; // share of the picture hidden at each side, and at the top and bottom
     float4 chromaTaps[16]; // the weights of colourFilter, four to a row
 };
 

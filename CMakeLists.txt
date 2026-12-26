@@ -23,6 +23,7 @@ add_executable(crt-me WIN32
   platform/windows/truesize.cpp
   platform/windows/state.cpp
   platform/windows/tray.cpp
+  platform/windows/sliders.cpp
   platform/windows/tests.cpp
   platform/windows/cli.cpp
   platform/windows/about.cpp
@@ -36,10 +37,18 @@ add_executable(crt-me WIN32
   platform/windows/crt-me.rc
   gpu/d3d11/renderer.cpp)
 
+# Headers are compiled through the files that include them; they are listed for the IDE.
+file(GLOB HEADERS CONFIGURE_DEPENDS
+  "${CMAKE_SOURCE_DIR}/core/*.h" "${CMAKE_SOURCE_DIR}/gpu/d3d11/*.h" "${CMAKE_SOURCE_DIR}/platform/windows/*.h")
+target_sources(crt-me PRIVATE ${HEADERS})
+# Show the files in the IDE in the folders they have on disk.
+get_target_property(SOURCES crt-me SOURCES)
+source_group(TREE "${CMAKE_SOURCE_DIR}" FILES ${SOURCES})
+
 target_include_directories(crt-me PRIVATE .)
 target_compile_definitions(crt-me PRIVATE CRTME_VERSION=L"${PROJECT_VERSION}" UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(crt-me PRIVATE /W4 /permissive- /utf-8 "/d1trimfile:${SOURCE_ROOT}")
-target_link_libraries(crt-me PRIVATE d3d11 dxgi dcomp windowsapp windowscodecs ole32 oleaut32 dwmapi user32 shell32 comdlg32 magnification)
+target_link_libraries(crt-me PRIVATE d3d11 dxgi dcomp windowsapp windowscodecs ole32 oleaut32 dwmapi user32 shell32 comdlg32 comctl32 magnification)
 
 set(SHADER_SRC "${CMAKE_SOURCE_DIR}/shaders/crt.slang")
 # Every part is included by crt.slang, so a change to any of them rebuilds all entry points.
@@ -62,7 +71,9 @@ foreach(pair "vsMain:vs_5_0" "signalMain:ps_5_0" "linesMain:ps_5_0" "tubeMain:ps
     VERBATIM)
   list(APPEND SHADER_OUT ${out})
 endforeach()
-add_custom_target(shaders DEPENDS ${SHADER_OUT})
+# SOURCES only lists the files in the IDE's project.
+add_custom_target(shaders DEPENDS ${SHADER_OUT} SOURCES ${SHADER_PARTS})
+source_group(TREE "${CMAKE_SOURCE_DIR}" FILES ${SHADER_PARTS})
 add_dependencies(crt-me shaders)
 
 add_custom_command(TARGET crt-me POST_BUILD

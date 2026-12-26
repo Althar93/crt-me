@@ -7,6 +7,8 @@
     "inputs": "https://www.sony.co.jp/SonyInfo/News/Press_Archive/199903/99-032/ (read as a search summary)"
   },
   "screen": {
+    "overscanAcrossPercent": 5,
+    "overscanDownPercent": 5,
     "widthMm": 264,
     "heightMm": 198
   },

@@ -7,7 +7,7 @@ float2 raster(float2 uv)
 {
     float2 c = uv - 0.5;
     float sag = 1.0 + faults.z * load.Load(int3(0, 0, 0)).r; // weaker voltage, bigger picture
-    float2 s = c * (1.0 - 2.0 * supply.y) / (sag * max(power.xy, 0.001));
+    float2 s = c * (1.0 - 2.0 * overscan.xy) / (sag * max(power.xy, 0.001));
     s.x += s.x * faults2.x * 4.0 * c.y * c.y; // pincushion
     s.y += s.y * faults2.x * 4.0 * c.x * c.x;
     s += faults2.y * float2(-c.y, c.x);       // tilt

@@ -60,7 +60,7 @@ float3 tube(float2 uv, float2 footprint)
     float3 u = at.x + float3(miss.x, 0.0, -miss.x);
     float3 v = at.y + float3(miss.y, 0.0, -miss.y);
 
-    float2 size = footprint * (1.0 - 2.0 * supply.y) / max(power.xy, 0.001);
+    float2 size = footprint * (1.0 - 2.0 * overscan.xy) / max(power.xy, 0.001);
     float height = size.y * sizes.w; // scanlines covered by this screen pixel
     float3 y = v * sizes.w - light.y; // line n is centred at n + 0.5
     int nearest = int(floor(y.g));

@@ -21,8 +21,8 @@ class Tube:
     slot_fill: float = 0.85
     # Spot sizes are Gaussian sigmas: vertical in lines of a 240-line picture, horizontal and
     # video amplifier in pixels of a 320-wide picture.
-    spot_dark: float = 0.20
-    spot_bright: float = 0.30
+    spot_dark: float = 0.14
+    spot_bright: float = 0.21
     spot_horizontal: float = 0.35
     video_amp: float = 0.30
     faceplate: str = "spherical"  # spherical, cylindrical or flat

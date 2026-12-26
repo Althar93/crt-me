@@ -5,9 +5,17 @@
 [shader("fragment")]
 float4 signalMain(float4 position : SV_Position) : SV_Target
 {
-    const float2 step = crop.zw / sizes.zw;
-    float2 lo         = crop.xy + floor(position.xy) * step;
-    float2 hi         = lo + step;
+    float2 step = crop.zw / sizes.zw;
+    float2 lo   = crop.xy + floor(position.xy) * step;
+    // Original rows one to a scanline, centred, with black above and below.
+    if (supply.w > 0.0)
+    {
+        float rows = crop.w * edge.w / supply.w;
+        float above = floor((sizes.w - rows) / 2.0 + 0.001);
+        step.y = supply.w;
+        lo.y = crop.y + 0.5 * crop.w * (1.0 - edge.w) + (floor(position.y) - above) * step.y;
+    }
+    float2 hi = lo + step;
     // Interlaced, a field takes every other row of a picture with twice the lines.
     if (light.y != 0.0)
     {

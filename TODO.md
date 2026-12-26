@@ -5,6 +5,8 @@ Anything worth a look. Add a line; tick it or delete it when done.
 ## To look at
 
 - [ ] Review shader implementation.
+- [ ] Learn the difference between scan lines and resolution in a video signal.
+- [ ] Console signal timing, starting with the SNES on NTSC, much as the C64 has its own: the picture's width within the line (256 pixels take about 47.7 µs of 52.6) and the composite colour timing. Check the figures first.
 - [ ] Profile and optimise performance in full screen.
 - [ ] Add and test HDR output.
 - [ ] Formalise the unit tests.

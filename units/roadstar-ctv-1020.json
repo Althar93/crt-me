@@ -6,6 +6,8 @@
     "inputs": "https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv (SCART and aerial; RGB not stated)"
   },
   "screen": {
+    "overscanAcrossPercent": 5,
+    "overscanDownPercent": 5,
     "widthMm": 188,
     "heightMm": 141
   },

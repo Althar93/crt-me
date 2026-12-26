@@ -3,16 +3,20 @@
 
 #include "platform/windows/window_snap.h"
 
+namespace crt
+{
+
 // The green frame that marks the part of the screen used as the video source. Its middle is
 // cut out of the window, so only the border exists for the mouse. Resizing by hand keeps the
 // source area a whole multiple of the signal resolution, which keeps pixel art exact;
 // Shift-snapping gives it the exact size of its target.
-class SourceFrame {
-public:
+class SourceFrame
+{
+  public:
     // Sent to the listener window.
     static constexpr UINT kChanged = WM_APP + 2; // moved or resized
     static constexpr UINT kDragging = WM_APP + 3;
-    static constexpr UINT kSnapped = WM_APP + 4;  // dropped onto a target with Shift
+    static constexpr UINT kSnapped = WM_APP + 4; // dropped onto a target with Shift
 
     void create(HINSTANCE instance, HWND listener);
     void show(bool visible);
@@ -26,18 +30,36 @@ public:
     // it up as a Shift-snap would.
     void aim(POINT at);
     void drop();
-    bool aimed() const { return aimed_ != nullptr; }
+    bool aimed() const
+    {
+        return aimed_ != nullptr;
+    }
 
-    HWND hwnd() const { return hwnd_; }
-    int scale() const { return scale_; }
-    bool exact() const { return exact_; } // sized to a target, not to the signal
+    HWND hwnd() const
+    {
+        return hwnd_;
+    }
+    int scale() const
+    {
+        return scale_;
+    }
+    bool exact() const
+    {
+        return exact_;
+    } // sized to a target, not to the signal
     RECT sourceRect() const; // screen coordinates, without the border
     // The window the frame was last snapped to; null once it is moved or resized elsewhere.
-    HWND attached() const { return attached_; }
-    void attach(HWND window) { attached_ = window; }
+    HWND attached() const
+    {
+        return attached_;
+    }
+    void attach(HWND window)
+    {
+        attached_ = window;
+    }
     int border() const;
 
-private:
+  private:
     static LRESULT CALLBACK wndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
     LRESULT handle(UINT message, WPARAM wparam, LPARAM lparam);
     void paint();
@@ -69,3 +91,5 @@ private:
     POINT heldFrom_{};
     RECT heldRect_{};
 };
+
+} // namespace crt

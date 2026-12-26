@@ -8,6 +8,8 @@
     "inputs": "RGB through SCART, stated in the same post; composite and aerial are assumed"
   },
   "screen": {
+    "overscanAcrossPercent": 5,
+    "overscanDownPercent": 5,
     "widthMm": 406,
     "heightMm": 305
   },

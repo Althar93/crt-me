@@ -34,7 +34,7 @@ K={
  "philips-21pt4457":{"type":x(M,FORUM),"slotPitchMm":x(M,FORUM,"ratio to the pitch"),"stripeFill":x(F,FORUM),"slotFill":x(F,FORUM),"slotRound":x(M,FORUM,"seen, not measured")},
  "sanyo-ds13320":{"screen":x(S,MAN,"diagonal; millimetres computed at 4:3"),"type":x(R,db("sanyo/sanyo-ds13380")),"pitchMm":x(M,WACK),"inputs":x(W,MAN)},
  "roadstar-ctv-1020":{"screen":x(W,link("https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv","retailer listing"),"diagonal; millimetres computed at 4:3"),"inputs":x(W,link("https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv","retailer listing"),"SCART and aerial; that SCART has no RGB is assumed")},
- "sony-kv-13m51":{"screen":x(R,db("sony/sony-kv-13m53")),"type":x(R,db("sony/sony-kv-13m53")),"pitchMm":x(M,WACK),"inputs":x(R,db("sony/sony-kv-13m53"))},
+ "sony-kv-13m51":{**{k:x(F,"two photographs of the sibling KV-13M53","fitted to scanline depth") for k in ("spotDark","spotBright")},"overscan":x(M,"photographs of the sibling KV-13M53","estimated by eye; checked against screenshots, which put across about 1 point high"),"screen":x(R,db("sony/sony-kv-13m53")),"type":x(R,db("sony/sony-kv-13m53")),"pitchMm":x(M,WACK),"inputs":x(R,db("sony/sony-kv-13m53"))},
  "sony-kv-13tr28":{"screen":diag("sony/sony-kv-13tr28"),**three("sony/sony-kv-13tr28",["type","pitchMm","inputs"]),"shape":x(W,WG,"the Trinitron design in general"),"damperWires":x(W,WT,"one wire at 15 inches and below")},
  "sony-kv-1395":{"screen":x(R,db("sony/sony-kv-1367"),"the KV-1367; millimetres computed at 4:3"),"type":x(R,db("sony/sony-kv-1367"),"the KV-1367"),"inputs":x(R,db("sony/sony-kv-1367"),"implied: it says the KV-1367 lacks them"),"shape":x(W,WG,"the Trinitron design in general"),"damperWires":x(W,WT,"one wire at 15 inches and below")},
  "sony-kv-14af1":{"pitchMm":x(M,WACK),"shape":x(W,JP),"inputs":x(W,JP)},
@@ -45,8 +45,8 @@ K={
  "brandt-55170rh":{"screen":x(W,BR,"21-inch tube stated; the visible millimetres are assumed"),"horizontalSpot":x(F,BR,"240p Test Suite grid; one set"),"videoAmp":x(F,BR,"cannot be told apart from the spot"),"inputs":x(W,BR,"RGB stated; composite and aerial assumed")},
  "sony-cpd-g420":{"screen":x(S,G4),"type":x(S,G4),"pitchMm":x(S,G4,"page gives 0.24-0.25 mm"),"inputs":x(S,G4),"shape":x(R,db("sony/sony-cpd-g420s"),"the G420S variant")},
 }
-BASE={"widthMm":270,"heightMm":203,"type":"slot","pitchMm":0.6,"slotPitchMm":0.7,"stripeFill":0.7,"slotFill":0.85,"slotRound":0,"damperWires":0,
- "spotDark":0.2,"spotBright":0.3,"horizontalSpot":0.35,"videoAmp":0.3,"shape":"spherical","radiusMm":600,"thicknessMm":11,"index":1.53,"transmission":0.6,"viewingDistanceMm":700,
+BASE={"widthMm":270,"heightMm":203,"overscanAcrossPercent":5,"overscanDownPercent":5,"type":"slot","pitchMm":0.6,"slotPitchMm":0.7,"stripeFill":0.7,"slotFill":0.85,"slotRound":0,"damperWires":0,
+ "spotDark":0.14,"spotBright":0.21,"horizontalSpot":0.35,"videoAmp":0.3,"shape":"spherical","radiusMm":600,"thicknessMm":11,"index":1.53,"transmission":0.6,"viewingDistanceMm":700,
  "red":[0.63,0.34],"green":[0.31,0.595],"blue":[0.155,0.07],"reflectance":0.35,"whiteNits":100,"persistence":[0.008,0.003,0.002]}
 m=re.search(r"kTrail\[3\]\s*=\s*\{([^}]*)\}",open("core/tube.h").read())
 if m: BASE["persistence"]=[float(v.strip().rstrip("f")) for v in m.group(1).split(",")]
@@ -87,6 +87,7 @@ for f in files:
         for k,v in j.get(sec,{}).items(): flat[k]=v; given.add(k)
     mask=flat["type"]
     rows=[("Picture size","screen",f"{flat['widthMm']} × {flat['heightMm']} mm","widthMm" in given),("Mask type","type",{"slot":"slot","grille":"aperture grille","dot":"dot"}[mask],"type" in given),("Mask pitch","pitchMm",f"{flat['pitchMm']} mm","pitchMm" in given)]
+    rows.insert(1,("Overscan (across, down)","overscan",f"{flat['overscanAcrossPercent']}%, {flat['overscanDownPercent']}% at each edge","overscanAcrossPercent" in given))
     if mask=="slot": rows.append(("Slot pitch","slotPitchMm",f"{flat['slotPitchMm']} mm","slotPitchMm" in given))
     rows.append(("Dot size" if mask=="dot" else "Stripe fill","stripeFill",str(flat["stripeFill"]),"stripeFill" in given))
     if mask=="slot": rows+=[("Slot fill","slotFill",str(flat["slotFill"]),"slotFill" in given),("Slot end rounding","slotRound",str(flat["slotRound"]),"slotRound" in given)]
@@ -107,6 +108,7 @@ for f in files:
         "| Measurement | Value | Confidence | Public source |","|---|---|---|---|"]
     for label,k,value,isgiven in rows:
         level,source,note=K.get(stem,{}).get(k,x(A))
+        if k=="overscan" and level==A: note="nothing hidden: a computer monitor, or a made-up set" if not flat["overscanAcrossPercent"] else "a usual figure for a set of the time, not measured on this one"
         src="; ".join(t for t in (source,note) if t) or "none"
         body.append(f"| {label} | {value}{'' if isgiven else ' *(default)*'} | {level} | {src} |")
 out+=["## What is measured","",

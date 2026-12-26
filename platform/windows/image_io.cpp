@@ -8,7 +8,11 @@
 
 using winrt::check_hresult;
 
-namespace {
+namespace crt
+{
+
+namespace
+{
 
 winrt::com_ptr<IWICImagingFactory> factory()
 {
@@ -21,19 +25,19 @@ Image loadImage(const std::wstring& path)
 {
     auto wic = factory();
     winrt::com_ptr<IWICBitmapDecoder> decoder;
-    check_hresult(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
-        WICDecodeMetadataCacheOnDemand, decoder.put()));
+    check_hresult(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, decoder.put()));
     winrt::com_ptr<IWICBitmapFrameDecode> frame;
     check_hresult(decoder->GetFrame(0, frame.put()));
     winrt::com_ptr<IWICFormatConverter> converter;
     check_hresult(wic->CreateFormatConverter(converter.put()));
-    check_hresult(converter->Initialize(frame.get(), GUID_WICPixelFormat32bppBGRA,
-        WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom));
+    check_hresult(converter->Initialize(frame.get(), GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom));
 
     Image image;
     check_hresult(converter->GetSize(&image.width, &image.height));
     if (image.width > 16384 || image.height > 16384)
+    {
         winrt::throw_hresult(E_INVALIDARG);
+    }
     image.bgra.resize(size_t(image.width) * image.height * 4);
     check_hresult(converter->CopyPixels(nullptr, image.width * 4, UINT(image.bgra.size()), image.bgra.data()));
     return image;
@@ -49,13 +53,13 @@ void saveImage(const std::wstring& path, const Image& image)
     check_hresult(wic->CreateStream(stream.put()));
     check_hresult(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE));
     winrt::com_ptr<IWICBitmapEncoder> encoder;
-    check_hresult(wic->CreateEncoder(jpeg ? GUID_ContainerFormatJpeg : GUID_ContainerFormatPng,
-        nullptr, encoder.put()));
+    check_hresult(wic->CreateEncoder(jpeg ? GUID_ContainerFormatJpeg : GUID_ContainerFormatPng, nullptr, encoder.put()));
     check_hresult(encoder->Initialize(stream.get(), WICBitmapEncoderNoCache));
     winrt::com_ptr<IWICBitmapFrameEncode> frame;
     winrt::com_ptr<IPropertyBag2> options;
     check_hresult(encoder->CreateNewFrame(frame.put(), options.put()));
-    if (jpeg) {
+    if (jpeg)
+    {
         // Full colour resolution: the usual halving would smear the phosphor dots.
         PROPBAG2 names[2]{};
         names[0].pstrName = const_cast<LPOLESTR>(L"ImageQuality");
@@ -72,10 +76,13 @@ void saveImage(const std::wstring& path, const Image& image)
 
     // JPEG has no transparency.
     std::vector<std::uint8_t> opaque;
-    if (jpeg) {
+    if (jpeg)
+    {
         opaque.reserve(size_t(image.width) * image.height * 3);
         for (size_t i = 0; i + 3 < image.bgra.size(); i += 4)
+        {
             opaque.insert(opaque.end(), {image.bgra[i], image.bgra[i + 1], image.bgra[i + 2]});
+        }
     }
     const std::vector<std::uint8_t>& pixels = jpeg ? opaque : image.bgra;
     const UINT stride = image.width * (jpeg ? 3 : 4);
@@ -85,3 +92,5 @@ void saveImage(const std::wstring& path, const Image& image)
     check_hresult(frame->Commit());
     check_hresult(encoder->Commit());
 }
+
+} // namespace crt
