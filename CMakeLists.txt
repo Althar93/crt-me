@@ -12,6 +12,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 # Keep the folder it was built in out of the program's file names.
 file(TO_NATIVE_PATH "${CMAKE_SOURCE_DIR}/" SOURCE_ROOT)
 
+find_package(Vulkan REQUIRED)
 find_program(SLANGC slangc HINTS "$ENV{VULKAN_SDK}/Bin" REQUIRED)
 
 # The layers, each seeing only those above it: the CRT model, then the tube on the GPU, then the
@@ -19,8 +20,11 @@ find_program(SLANGC slangc HINTS "$ENV{VULKAN_SDK}/Bin" REQUIRED)
 add_library(crt-me-core INTERFACE)
 target_include_directories(crt-me-core INTERFACE src)
 
-add_library(crt-me-renderer STATIC src/renderer/d3d11/tube_renderer.cpp)
-target_link_libraries(crt-me-renderer PUBLIC crt-me-core d3d11 windowsapp)
+add_library(crt-me-renderer STATIC
+  src/renderer/gpu.cpp
+  src/renderer/device.cpp
+  src/renderer/tube_renderer.cpp)
+target_link_libraries(crt-me-renderer PUBLIC crt-me-core Vulkan::Vulkan)
 
 add_executable(crt-me WIN32
   src/platform/windows/main.cpp
@@ -42,6 +46,7 @@ add_executable(crt-me WIN32
   src/platform/windows/source_frame.cpp
   src/platform/windows/user_settings.cpp
   src/platform/windows/window_snap.cpp
+  src/platform/windows/bridge.cpp
   src/platform/windows/presenter.cpp
   src/platform/windows/screen_renderer.cpp
   src/platform/windows/ui_pass.cpp
@@ -49,13 +54,14 @@ add_executable(crt-me WIN32
 
 # Headers are compiled through the files that include them; they are listed for the IDE.
 file(GLOB HEADERS CONFIGURE_DEPENDS
-  "${CMAKE_SOURCE_DIR}/src/core/*.h" "${CMAKE_SOURCE_DIR}/src/renderer/d3d11/*.h" "${CMAKE_SOURCE_DIR}/src/platform/windows/*.h")
+  "${CMAKE_SOURCE_DIR}/src/core/*.h" "${CMAKE_SOURCE_DIR}/src/renderer/*.h" "${CMAKE_SOURCE_DIR}/src/platform/windows/*.h")
 target_sources(crt-me PRIVATE ${HEADERS})
 # Show the files in the IDE in the folders they have on disk.
 get_target_property(SOURCES crt-me SOURCES)
 source_group(TREE "${CMAKE_SOURCE_DIR}" FILES ${SOURCES})
 
 target_compile_definitions(crt-me PRIVATE CRTME_VERSION=L"${PROJECT_VERSION}")
+target_compile_definitions(crt-me PRIVATE VK_USE_PLATFORM_WIN32_KHR)
 foreach(target crt-me-renderer crt-me)
   target_compile_definitions(${target} PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
   target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 "/d1trimfile:${SOURCE_ROOT}")
@@ -68,16 +74,16 @@ file(GLOB SHADER_PARTS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/shaders/*.slan
 # What the program draws over the tube is a shader of its own.
 set(OVERLAY_SRC "${CMAKE_SOURCE_DIR}/src/shaders/ui/overlay.slang")
 set(SHADER_OUT "")
-foreach(pair "vsMain:vs_5_0" "signalMain:ps_5_0" "linesMain:ps_5_0" "tubeMain:ps_5_0"
-    "haloEmissionMain:ps_5_0" "haloMain:ps_5_0"
-    "encodeMain:ps_5_0" "decodeMain:ps_5_0"
-    "supplyMain:ps_5_0" "trailMain:ps_5_0" "domeMain:ps_5_0" "burnMain:ps_5_0"
-    "faceMain:ps_5_0" "bloomAcrossMain:ps_5_0" "bloomDownMain:ps_5_0"
-    "vsOverlay:vs_5_0" "overlayMain:ps_5_0")
-  string(REPLACE ":" ";" parts ${pair})
-  list(GET parts 0 entry)
-  list(GET parts 1 profile)
-  set(out "${CMAKE_BINARY_DIR}/shaders/${entry}.cso")
+# Each entry point becomes a SPIR-V file of its own. The shifts give the constants, textures and
+# sampler the binding numbers the renderer uses (PassSet in src/renderer/gpu.cpp).
+set(SHADER_BINDINGS -fvk-b-shift 0 0 -fvk-t-shift 1 0 -fvk-s-shift 16 0)
+foreach(entry vsMain signalMain linesMain tubeMain haloEmissionMain haloMain encodeMain decodeMain
+    supplyMain trailMain domeMain burnMain faceMain bloomAcrossMain bloomDownMain vsOverlay overlayMain)
+  set(out "${CMAKE_BINARY_DIR}/shaders/${entry}.spv")
+  set(stage fragment)
+  if(entry MATCHES "^vs")
+    set(stage vertex)
+  endif()
   if(entry MATCHES "[Oo]verlay")
     set(source ${OVERLAY_SRC})
     set(depends ${OVERLAY_SRC})
@@ -88,7 +94,7 @@ foreach(pair "vsMain:vs_5_0" "signalMain:ps_5_0" "linesMain:ps_5_0" "tubeMain:ps
   add_custom_command(
     OUTPUT ${out}
     COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/shaders"
-    COMMAND ${SLANGC} ${source} -target dxbc -profile ${profile} -entry ${entry} -o ${out}
+    COMMAND ${SLANGC} ${source} -target spirv -stage ${stage} -entry ${entry} ${SHADER_BINDINGS} -o ${out}
     DEPENDS ${depends}
     VERBATIM)
   list(APPEND SHADER_OUT ${out})

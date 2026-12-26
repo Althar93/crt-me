@@ -51,7 +51,6 @@ void Presenter::resize(UINT width, UINT height)
     {
         return;
     }
-    renderTarget_ = nullptr;
     winrt::com_ptr<ID3D11DeviceContext> context;
     device_->GetImmediateContext(context.put());
     context->ClearState();
@@ -66,19 +65,13 @@ bool Presenter::ready()
     return WaitForSingleObjectEx(frameSlot_, 0, FALSE) == WAIT_OBJECT_0;
 }
 
-ID3D11RenderTargetView* Presenter::target()
+void Presenter::present(ID3D11Texture2D* frame)
 {
-    if (!renderTarget_)
-    {
-        winrt::com_ptr<ID3D11Texture2D> back;
-        check_hresult(swapChain_->GetBuffer(0, IID_PPV_ARGS(back.put())));
-        check_hresult(device_->CreateRenderTargetView(back.get(), nullptr, renderTarget_.put()));
-    }
-    return renderTarget_.get();
-}
-
-void Presenter::present()
-{
+    winrt::com_ptr<ID3D11Texture2D> back;
+    check_hresult(swapChain_->GetBuffer(0, IID_PPV_ARGS(back.put())));
+    winrt::com_ptr<ID3D11DeviceContext> context;
+    device_->GetImmediateContext(context.put());
+    context->CopyResource(back.get(), frame);
     // Interval 0: a frame still waiting for the screen is replaced by this newer one rather than
     // shown first. The compositor shows whole frames either way, so nothing tears.
     check_hresult(swapChain_->Present(0, 0));

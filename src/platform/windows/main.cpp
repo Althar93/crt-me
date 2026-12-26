@@ -535,6 +535,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         {
             return int(error.code().value);
         }
+        catch (const std::exception&)
+        {
+            return 1;
+        }
     }
     // What Shift-snapping would take at a screen point: crt-me --pick x y report.txt
     if (argc == 5 && std::wstring(argv[1]) == L"--pick")
@@ -589,6 +593,26 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
     {
         return 3;
     }
+
+    // Says why the program is giving up: in the report if it is being tested, else to the person.
+    const auto failed = [&](const std::wstring& why)
+    {
+        const std::wstring text = L"crt-me failed: " + why;
+        if (testing)
+        {
+            FILE* report = nullptr;
+            if (_wfopen_s(&report, reportPath.c_str(), L"w") == 0 && report)
+            {
+                fwprintf(report, L"%ls\n", text.c_str());
+                fclose(report);
+            }
+        }
+        else
+        {
+            MessageBoxW(nullptr, text.c_str(), L"crt-me", MB_ICONERROR);
+        }
+        return 1;
+    };
 
     try
     {
@@ -695,20 +719,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
     }
     catch (const winrt::hresult_error& error)
     {
-        const std::wstring text = L"crt-me failed: " + std::wstring(error.message());
-        if (testing)
-        {
-            FILE* report = nullptr;
-            if (_wfopen_s(&report, reportPath.c_str(), L"w") == 0 && report)
-            {
-                fwprintf(report, L"%ls (0x%08x)\n", text.c_str(), unsigned(error.code().value));
-                fclose(report);
-            }
-        }
-        else
-        {
-            MessageBoxW(nullptr, text.c_str(), L"crt-me", MB_ICONERROR);
-        }
-        return 1;
+        wchar_t code[16];
+        swprintf_s(code, L" (0x%08x)", unsigned(error.code().value));
+        return failed(std::wstring(error.message()) + code);
+    }
+    catch (const std::exception& error) // the renderer's own
+    {
+        return failed(winrt::to_hstring(error.what()).c_str());
     }
 }

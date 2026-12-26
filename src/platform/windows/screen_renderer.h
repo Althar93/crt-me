@@ -10,9 +10,11 @@
 #include <vector>
 
 #include "core/pixel_grid.h"
+#include "platform/windows/bridge.h"
 #include "platform/windows/presenter.h"
 #include "platform/windows/ui_pass.h"
-#include "renderer/d3d11/tube_renderer.h"
+#include "renderer/device.h"
+#include "renderer/tube_renderer.h"
 
 namespace crt
 {
@@ -79,11 +81,11 @@ class Renderer
     }
     float sourceWidth() const
     {
-        return float(sourceDesc_.Width);
+        return float(source_.width());
     }
     float sourceHeight() const
     {
-        return float(sourceDesc_.Height);
+        return float(source_.height());
     }
     double halationTotal() const
     {
@@ -95,21 +97,34 @@ class Renderer
     }
 
   private:
-    void render(ID3D11RenderTargetView* output, UINT width, UINT height, const View& view, const crt::Tube& tube, const crt::Settings& settings);
+    // Keeps the finished-frame image the size of the window.
+    void sizeOutput();
+    // Records the tube and the program's marks into an image of the given kind.
+    void render(VkCommandBuffer commands, VkImageView output, VkFormat format, std::uint32_t width, std::uint32_t height, const View& view,
+                const crt::Tube& tube, const crt::Settings& settings);
+    // Puts our own pixels into an image only Vulkan sees.
+    void upload(GpuImage& image, const std::vector<std::uint8_t>& bgra, UINT width, UINT height);
+
+    // The Vulkan device outlasts everything made from it, so it comes first.
+    struct OwnedGpu
+    {
+        Gpu gpu;
+        ~OwnedGpu()
+        {
+            destroyGpu(gpu);
+        }
+    } vulkan_;
 
     winrt::com_ptr<ID3D11Device> device_;
     winrt::com_ptr<ID3D11DeviceContext> context_;
-    TubeRenderer tube_;
     Presenter presenter_;
+    SharedFence fence_;
+    SharedTexture source_, output_; // the captured frame, and the finished one
+    GpuImage card_, caption_, label_;
+    TubeRenderer tube_;
     UiPass ui_;
-    winrt::com_ptr<ID3D11Texture2D> source_;
-    winrt::com_ptr<ID3D11ShaderResourceView> sourceView_;
-    winrt::com_ptr<ID3D11ShaderResourceView> cardView_;
-    winrt::com_ptr<ID3D11ShaderResourceView> captionView_;
-    winrt::com_ptr<ID3D11ShaderResourceView> labelView_;
+    Commands commands_; // last, so that it waits for the GPU before anything goes
     std::wstring labelName_;
-    UINT cardWidth_ = 0, cardHeight_ = 0;
-    D3D11_TEXTURE2D_DESC sourceDesc_{};
 };
 
 } // namespace crt

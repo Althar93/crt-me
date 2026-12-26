@@ -2,7 +2,7 @@
 
 ## Build and run (Windows)
 
-Needs Visual Studio 2026 with C++, CMake and the Vulkan SDK (for `slangc`).
+Needs Visual Studio 2026 with C++, CMake and the Vulkan SDK. Running it needs a graphics card and driver with Vulkan 1.3.
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 18 2026" -A x64

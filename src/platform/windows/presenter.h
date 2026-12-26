@@ -16,8 +16,8 @@ class Presenter
     void resize(UINT width, UINT height);
     // Whether the screen can take another frame. A true result must be followed by present().
     bool ready();
-    ID3D11RenderTargetView* target(); // what to draw the next frame into
-    void present();
+    // Shows a finished frame, a texture of the window's size and format.
+    void present(ID3D11Texture2D* frame);
     // For the benchmark: which present was made last, and when one reached the screen.
     UINT lastPresentId();
     bool shownFrame(UINT& presentId, long long& qpc);
@@ -38,7 +38,6 @@ class Presenter
     winrt::com_ptr<IDCompositionDevice> composition_;
     winrt::com_ptr<IDCompositionTarget> target_;
     winrt::com_ptr<IDCompositionVisual> visual_;
-    winrt::com_ptr<ID3D11RenderTargetView> renderTarget_;
     UINT width_ = 0, height_ = 0;
 };
 
