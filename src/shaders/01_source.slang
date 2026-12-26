@@ -7,6 +7,7 @@ float4 signalMain(float4 position : SV_Position) : SV_Target
 {
     float2 step = crop.zw / sizes.zw;
     float2 lo   = crop.xy + floor(position.xy) * step;
+
     // Original rows one to a scanline, centred, with black above and below.
     if (supply.w > 0.0)
     {
@@ -15,6 +16,7 @@ float4 signalMain(float4 position : SV_Position) : SV_Target
         step.y = supply.w;
         lo.y = crop.y + 0.5 * crop.w * (1.0 - edge.w) + (floor(position.y) - above) * step.y;
     }
+
     float2 hi = lo + step;
     // Interlaced, a field takes every other row of a picture with twice the lines.
     if (light.y != 0.0)
@@ -33,7 +35,7 @@ float4 signalMain(float4 position : SV_Position) : SV_Target
     for (int y = int(floor(lo.y)); y < int(ceil(hi.y)); ++y)
     {
         float wy = min(hi.y, y + 1.0) - max(lo.y, float(y));
-        
+
         for (int x = int(floor(lo.x)); x < int(ceil(hi.x)); ++x)
         {
             float wx = min(hi.x, x + 1.0) - max(lo.x, float(x));
