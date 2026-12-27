@@ -77,7 +77,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
-| Picture size | 264 × 198 mm | Sourced | [CRT Database](https://crtdatabase.com/crts/commodore/commodore-1702a); diagonal; millimetres computed at 4:3 |
+| Picture size | 264 × 198 mm | Sourced | [CRT Database: Commodore 1702A page](https://crtdatabase.com/crts/commodore/commodore-1702a); diagonal; millimetres computed at 4:3 |
 | Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | slot | Sourced | [1702 user manual](https://www.manualslib.com/manual/896391/Commodore-1702.html?page=9); vertical stripe |
 | Mask pitch | 0.64 mm | Sourced | [1702 user manual](https://www.manualslib.com/manual/896391/Commodore-1702.html?page=9) |
@@ -99,7 +99,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
 | White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
-| Inputs | S-Video, composite | Sourced | [CRT Database](https://crtdatabase.com/crts/commodore/commodore-1702a) |
+| Inputs | S-Video, composite | Sourced | [CRT Database: Commodore 1702A page](https://crtdatabase.com/crts/commodore/commodore-1702a) |
 | Signals | PAL, NTSC, C64, Native *(default)* | Arbitrary (assumed) | none |
 
 ## IBM 8513 VGA monitor
@@ -114,7 +114,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 |---|---|---|---|
 | Picture size | 212 × 155 mm | Sourced | [IBM specification sheet, archived](https://infania.net/misc/pcpartnerinfo/ctstips/3646.html) |
 | Overscan (across, down) | 0%, 0% at each edge | Arbitrary (assumed) | nothing hidden: a computer monitor, or a made-up set |
-| Mask type | dot | Sourced | [CRT Database](https://crtdatabase.com/crts/ibm/ibm-8513); the specification sheet gives a dot pitch |
+| Mask type | dot | Sourced | [CRT Database: IBM 8513 page](https://crtdatabase.com/crts/ibm/ibm-8513); the specification sheet gives a dot pitch |
 | Mask pitch | 0.28 mm | Sourced | [IBM specification sheet, archived](https://infania.net/misc/pcpartnerinfo/ctstips/3646.html); dot pitch |
 | Dot size | 0.85 | Arbitrary (assumed) | none |
 | Spot height, dim | 0.1 | Arbitrary (assumed) | none |
@@ -131,7 +131,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
 | White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
-| Inputs | RGB | Sourced | [CRT Database](https://crtdatabase.com/crts/ibm/ibm-8513) |
+| Inputs | RGB | Sourced | [CRT Database: IBM 8513 page](https://crtdatabase.com/crts/ibm/ibm-8513) |
 | Signals | Native | Arbitrary (assumed) | none |
 
 ## Roadstar CTV-1020
@@ -179,9 +179,9 @@ The names are the settings in a unit file. The drawings are not to scale.
 
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
-| Picture size | 264 × 198 mm | From a related model | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-13m53) |
+| Picture size | 264 × 198 mm | From a related model | [CRT Database: Sony KV-13M53 page](https://crtdatabase.com/crts/sony/sony-kv-13m53) |
 | Overscan (across, down) | 2%, 5% at each edge | Measured from photos | photographs of the sibling KV-13M53; estimated by eye; checked against screenshots, which put across about 1 point high |
-| Mask type | aperture grille | From a related model | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-13m53) |
+| Mask type | aperture grille | From a related model | [CRT Database: Sony KV-13M53 page](https://crtdatabase.com/crts/sony/sony-kv-13m53) |
 | Mask pitch | 0.56 mm | Measured from photos | [wackoid photos](https://wackoid.com/game/10-pictures-that-show-why-crt-tvs-are-better-for-gaming/) |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |
 | Damper wires | 1 | Arbitrary (assumed) | none |
@@ -199,7 +199,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
 | White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
-| Inputs | composite, aerial | From a related model | [CRT Database](https://crtdatabase.com/crts/sony/sony-kv-13m53) |
+| Inputs | composite, aerial | From a related model | [CRT Database: Sony KV-13M53 page](https://crtdatabase.com/crts/sony/sony-kv-13m53) |
 | Signals | NTSC | Arbitrary (assumed) | none |
 
 ## Sony PVM-14M4U monitor
@@ -212,10 +212,10 @@ The names are the settings in a unit file. The drawings are not to scale.
 
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
-| Picture size | 264 × 198 mm | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-pvm-14m4u); diagonal; millimetres computed at 4:3 |
+| Picture size | 264 × 198 mm | Sourced | [CRT Database: Sony PVM-14M4U page](https://crtdatabase.com/crts/sony/sony-pvm-14m4u); diagonal; millimetres computed at 4:3 |
 | Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
-| Mask type | aperture grille | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-pvm-14m4u) |
-| Mask pitch | 0.25 mm | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-pvm-14m4u) |
+| Mask type | aperture grille | Sourced | [CRT Database: Sony PVM-14M4U page](https://crtdatabase.com/crts/sony/sony-pvm-14m4u) |
+| Mask pitch | 0.25 mm | Sourced | [CRT Database: Sony PVM-14M4U page](https://crtdatabase.com/crts/sony/sony-pvm-14m4u) |
 | Stripe fill | 0.7 | Arbitrary (assumed) | none |
 | Damper wires | 1 | Arbitrary (assumed) | none |
 | Spot height, dim | 0.13 | Arbitrary (assumed) | none |
@@ -232,5 +232,5 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
 | White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
-| Inputs | RGB, S-Video, composite | Sourced | [CRT Database](https://crtdatabase.com/crts/sony/sony-pvm-14m4u) |
+| Inputs | RGB, S-Video, composite | Sourced | [CRT Database: Sony PVM-14M4U page](https://crtdatabase.com/crts/sony/sony-pvm-14m4u) |
 | Signals | PAL, NTSC, C64, Native *(default)* | Arbitrary (assumed) | none |

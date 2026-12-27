@@ -19,8 +19,10 @@ namespace crt
             {
                 return 0;
             }
-            const int band = scaled( kGrabBand );
-            int       zone = 0;
+            // A full screen, or a set at its true size, is not sized by hand: there are no edges to take.
+            const bool sizable = !isFullScreen() && !( app.m_trueSize && trueSizeAvailable() );
+            const int  band    = sizable ? scaled( kGrabBand ) : 0;
+            int        zone    = 0;
             if ( p.x < r.left + band )
             {
                 zone |= kZoneLeft;
@@ -37,7 +39,7 @@ namespace crt
             {
                 zone |= kZoneBottom;
             }
-            if ( !zone && std::abs( p.x - ( r.left + r.right ) / 2 ) < scaled( kGripHalfWidth ) && p.y >= r.top + scaled( kGripTop ) &&
+            if ( !zone && !isFullScreen() && std::abs( p.x - ( r.left + r.right ) / 2 ) < scaled( kGripHalfWidth ) && p.y >= r.top + scaled( kGripTop ) &&
                  p.y < r.top + scaled( kGripBottom ) )
             {
                 zone = kZoneMove;
@@ -384,8 +386,9 @@ namespace crt
             return PtInRect( &area, app.m_cursorAt ) != FALSE;
         }
 
-        // Windows lets a program hide the pointer only over its own windows. The darkened surround is one,
-        // but lets clicks through, so while the pointer rests it is made to take it.
+        // The darkened surround lets clicks through, except where the screen is blacked out around the
+        // picture: there it takes them, as a full-screen program would. It also takes the pointer while that
+        // rests, as Windows lets a program hide it only over its own windows. Locked, everything passes.
         void updateCursor()
         {
             noteCursor();
@@ -393,8 +396,11 @@ namespace crt
             const bool hide = cursorIdle();
             if ( app.m_dim )
             {
+                RECT picture;
+                GetWindowRect( app.m_hwnd, &picture );
+                const bool     blocks = app.m_dimmed && !app.m_locked && ( hide || ( app.m_blacked && !PtInRect( &picture, app.m_cursorAt ) ) );
                 const LONG_PTR style  = GetWindowLongPtrW( app.m_dim, GWL_EXSTYLE );
-                const LONG_PTR wanted = hide && app.m_dimmed ? style & ~LONG_PTR( WS_EX_TRANSPARENT ) : style | WS_EX_TRANSPARENT;
+                const LONG_PTR wanted = blocks ? style & ~LONG_PTR( WS_EX_TRANSPARENT ) : style | WS_EX_TRANSPARENT;
                 if ( wanted != style )
                 {
                     SetWindowLongPtrW( app.m_dim, GWL_EXSTYLE, wanted );
@@ -412,13 +418,13 @@ namespace crt
         // Each good shake of the dragged window wears the set a tenth further, and says how far.
         void noteShake( int left, int top, double now )
         {
-            if ( !app.m_shake.moved( left, top, now, scaled( 70 ) ) )
+            if ( !app.m_shake.moved( left, top, now, scaled( 150 ) ) )
             {
                 return;
             }
             // One more shake of a set already wrecked knocks it right again.
             app.m_settings.m_wearPercent = app.m_settings.m_wearPercent >= 100 ? 0 : std::min( app.m_settings.m_wearPercent + 20, 100 );
-            showCaption( L"Wear " + std::to_wstring( app.m_settings.m_wearPercent ) + L"%" );
+            showCaption( L"Wear " + std::to_wstring( app.m_settings.m_wearPercent ) + L"%" + ( app.m_settings.m_wearPercent >= 100 ? L"\nShake to reset" : L"" ) );
             redraw();
         }
 

@@ -80,6 +80,8 @@ namespace crt
         int    m_reversals = 0;
         bool   m_started   = false;
 
+        static constexpr int kReversals = 7; //!< changes of direction, within a second and a half, that do harm
+
         //! Takes the window's new position; true once it has been shaken enough to do some harm.
         bool moved( int left, int top, double seconds, int reach )
         {
@@ -113,7 +115,7 @@ namespace crt
                 }
                 axis->m_at = now;
             }
-            if ( m_reversals < 5 || seconds - m_first > 1.5 )
+            if ( m_reversals < kReversals || seconds - m_first > 1.5 )
             {
                 return false;
             }

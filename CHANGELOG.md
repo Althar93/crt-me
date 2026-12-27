@@ -4,6 +4,10 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- The picture wobbles with any drag, in step with its speed. Before, slow movements left it still.
+- Wear takes a harder shake: wider swings, and more of them. At 100% the screen says *Shake to reset*.
+- No move handle or resize handles in full screen, and no resize handles while *True size* is on: turn it off to size the window by hand.
+- Full screen fades the rest of the screen to black over a second, starting at once, and keeps it so until you leave, and clicks on the black go no further. Before, it waited for the mouse to rest and lifted when it moved.
 - A new unit, the IBM 8513 VGA monitor, a real set with a dot mask.
 - Fewer units are supplied, those better known: *Default*, the Sony KV-13M51 and PVM-14M4U, the Commodore 1702, the IBM 8513 and the Roadstar CTV-1020. A saved set that is no longer there gives *Default*.
 - The scanline, face and bloom images are now packed into half the video memory, at some cost to fine detail. *Effects*, *High quality target (large VRAM cost)* keeps them as they were; `--high-quality` does the same for `--render`.

@@ -281,12 +281,7 @@ namespace crt
                     // Heard here because WM_MOVE is never sent when this message is kept from Windows.
                     else if ( app.m_sizing && !( pos->flags & SWP_NOMOVE ) )
                     {
-                        // The faster it is moved the harder the knock; a gentle drag leaves it alone.
-                        const float step = float( std::hypot( pos->x - app.m_movedFrom.x, pos->y - app.m_movedFrom.y ) ) - scaled( 30 );
-                        if ( step > 0 )
-                        {
-                            jolt( step / scaled( 1500 ), 0.3f ); // never as hard as going full screen
-                        }
+                        sway( float( std::hypot( pos->x - app.m_movedFrom.x, pos->y - app.m_movedFrom.y ) ) );
                         noteShake( pos->x, pos->y, seconds() );
                     }
                     if ( !( pos->flags & SWP_NOMOVE ) )

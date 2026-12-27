@@ -471,12 +471,14 @@ namespace crt
             chooseUnit( kBuiltInUnit ); // what follows is about a set that keeps its shape
             fprintf( report, "reset_to_default=%d\n", reset );
             pass = pass && reset;
-            // Full screen and left alone, the surround goes black; a moment's movement brings it back.
+            // Full screen, the surround goes black at once, though the pointer is in use.
             toggleFullscreen();
             app.m_introUntil  = 0;
-            app.m_cursorMoved = 0;
-            run( 5000 );
+            app.m_cursorMoved = GetTickCount64();
+            run( 2000 );
             const bool blacked = app.m_dimNow == float( app.m_fullDimPercent ) && IsWindowVisible( app.m_dim );
+            app.m_cursorMoved  = 0;
+            run( 3000 );
             // So is the frame when the pointer is left at the screen's edge.
             POINT pointerWas{};
             GetCursorPos( &pointerWas );
@@ -500,7 +502,20 @@ namespace crt
             pass              = pass && fadesAtEdge && magnified && put;
             app.m_cursorMoved = GetTickCount64();
             run( 600 );
-            const bool lifted = app.m_dimNow == 0 && !IsWindowVisible( app.m_dim );
+            const bool stayed = app.m_dimNow == float( app.m_fullDimPercent ) && IsWindowVisible( app.m_dim );
+            // The black takes the mouse; the picture lets it through to what is beneath.
+            RECT around;
+            GetWindowRect( app.m_hwnd, &around );
+            const POINT onBlack{ around.left > app.m_dimOver.left ? app.m_dimOver.left + 2 : ( around.left + around.right ) / 2,
+                                 around.left > app.m_dimOver.left ? ( around.top + around.bottom ) / 2 : app.m_dimOver.top + 2 };
+            SetCursorPos( onBlack.x, onBlack.y );
+            run( 300 );
+            const bool caught = WindowFromPoint( onBlack ) == app.m_dim;
+            const POINT onPicture{ ( around.left + around.right ) / 2, ( around.top + around.bottom ) / 2 };
+            SetCursorPos( onPicture.x, onPicture.y );
+            run( 300 );
+            const bool passed = WindowFromPoint( onPicture ) != app.m_dim;
+            SetCursorPos( pointerWas.x, pointerWas.y );
             // Minimised, nothing is darkened, however long it is left.
             app.m_cursorMoved = 0;
             run( 2500 );
@@ -523,6 +538,8 @@ namespace crt
             fprintf( report, "minimised_stops_capture=%d\nhidden_stops_capture=%d\nshowing_resumes_it=%d\n", rests, stopped, resumed );
             pass = pass && rests && stopped && resumed;
             toggleFullscreen();
+            run( 600 );
+            const bool lifted = app.m_dimNow == 0 && !IsWindowVisible( app.m_dim );
             // Selected but not full screen, the desktop is left alone; full screen, it darkens.
             setSeparateFrames( true );
             selectOutput();
@@ -551,8 +568,9 @@ namespace crt
             run( 300 );
             fprintf( report, "selected_small_no_dim=%d\nselected_full_dims=%d\n", smallClear, fullDims );
             pass = pass && smallClear && fullDims;
-            fprintf( report, "full_screen_goes_black=%d\nmovement_brings_it_back=%d\n", blacked, lifted );
-            pass = pass && blacked && lifted;
+            fprintf( report, "full_screen_goes_black=%d\nmovement_keeps_it_black=%d\n", blacked, stayed );
+            fprintf( report, "black_takes_clicks=%d\npicture_passes_them=%d\nleaving_lifts_it=%d\n", caught, passed, lifted );
+            pass = pass && blacked && stayed && caught && passed && lifted;
             // Locked in full screen, the surround stays black and still lets the pointer through.
             setSeparateFrames( true );
             toggleFullscreen();
@@ -701,14 +719,31 @@ namespace crt
             auto carry   = []( int x, int y ) { SetWindowPos( app.m_hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE ); };
             app.m_sizing = true;
             app.m_shake  = {};
+            // A faster drag wobbles the picture more.
+            auto wobbleAt = [&carry]( int step )
+            {
+                app.m_disturbance = app.m_dragSpeed = 0;
+                for ( int i = 0; i < 10; ++i )
+                {
+                    carry( 100 + i * step, 100 );
+                    run( 50 );
+                }
+                return app.m_disturbance;
+            };
+            const float slow   = wobbleAt( 10 );
+            const float fast   = wobbleAt( 150 );
+            const bool  scales = slow > 0 && fast > 4 * slow && fast <= 0.3f;
+            fprintf( report, "wobble_scales_with_speed=%d (%.3f, %.3f)\n", scales, slow, fast );
+            pass         = pass && scales;
+            app.m_shake  = {};
             for ( int i = 0; i < 30; ++i )
             {
                 carry( 100 + i * 20, 100 );
             }
             const bool steady = app.m_settings.m_wearPercent == 0;
-            for ( int i = 0; i < 24; ++i )
+            for ( int i = 0; i < 40; ++i )
             {
-                carry( 200 + ( i / 4 % 2 ? 4 - i % 4 : i % 4 ) * 40, 100 );
+                carry( 200 + ( i / 4 % 2 ? 4 - i % 4 : i % 4 ) * 80, 100 );
             }
             const int  worn    = app.m_settings.m_wearPercent;
             const bool knocked = app.m_disturbance > 0.005f && seconds() - app.m_disturbedAt < 0.2;
@@ -719,7 +754,7 @@ namespace crt
             app.m_shake                  = {};
             for ( int i = 0; i < 40 && app.m_settings.m_wearPercent == 100; ++i )
             {
-                carry( 200 + ( i / 4 % 2 ? 4 - i % 4 : i % 4 ) * 40, 100 );
+                carry( 200 + ( i / 4 % 2 ? 4 - i % 4 : i % 4 ) * 80, 100 );
             }
             const bool wrapped           = app.m_settings.m_wearPercent == 0;
             app.m_settings.m_wearPercent = worn;
@@ -762,6 +797,14 @@ namespace crt
             const long across = std::max( desk.rcMonitor.right - desk.rcMonitor.left, desk.rcMonitor.bottom - desk.rcMonitor.top );
             const bool trueSized =
                 !( desk.dwFlags & MONITORINFOF_PRIMARY ) || std::abs( sized.right - sized.left - std::lround( app.m_tube.m_widthMm * across / 800.0 ) ) <= 1;
+            // No resize handle at true size.
+            auto leftEdge = []
+            {
+                RECT r;
+                GetWindowRect( app.m_hwnd, &r );
+                return zoneAt( { r.left + 2, ( r.top + r.bottom ) / 2 } );
+            };
+            const bool noHandles = leftEdge() == 0;
             // Full screen keeps that size and centres it; leaving puts it back where it was.
             SetWindowPos( app.m_hwnd, nullptr, desk.rcMonitor.left, desk.rcMonitor.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE );
             RECT windowed;
@@ -782,6 +825,13 @@ namespace crt
             pass = pass && fullCentred && fullLeft;
             dropTrueSize();
             const bool dropped   = !app.m_trueSize;
+            // Sized by hand again, the edges are back; full screen has none either.
+            const bool handlesBack = leftEdge() == kZoneLeft;
+            toggleFullscreen();
+            const bool noneInFull = leftEdge() == 0;
+            toggleFullscreen();
+            fprintf( report, "true_size_no_handles=%d\nhandles_back=%d\nfull_screen_no_handles=%d\n", noHandles, handlesBack, noneInFull );
+            pass = pass && noHandles && handlesBack && noneInFull;
             app.m_monitorWidthMm = 0;
             fprintf( report, "true_size=%d\ntrue_size_dropped=%d\n", trueSized, dropped );
             pass = pass && trueSized && dropped;
@@ -1158,6 +1208,7 @@ namespace crt
 
             bool moved = false;
             bool sized = false;
+            app.m_trueSize = false; // at true size there are no edges to resize by
             dragTest( moved, sized );
 
             bool through      = false;

@@ -35,7 +35,7 @@ Move the pointer over the picture to show them, and rest it on one to see its na
 | Top right | Signal (square wave) | The next signal standard the set takes |
 | Top right | Input (S-Video socket) | The next input the set has |
 | Top right | Help (**?**) | Version and shortcuts, shown on the tube |
-| Top right | Full screen | Fills the screen; the same button then goes back |
+| Top right | Full screen | Fills the screen, blacking out the rest of it; the same button then goes back |
 | Top right | Close (power) | Switches the set off and quits |
 
 ![The magnifying glass over the test card's lettering](images/magnifier.jpg)
@@ -59,11 +59,11 @@ For pixel art, set the line count to match the game (usually 240), then line the
 
 | Action | How |
 |---|---|
-| Move | Drag the grip at the top centre. A quick movement makes the picture ripple, more the faster it is (emulated) |
+| Move | Drag the grip at the top centre. The picture wobbles as it moves, more the faster it goes, up to a limit (emulated) |
 | Resize | Drag an edge or corner (the outer 12 px) |
 | Show a picture file | Drag it onto the output from outside it, or *Open image...* in the tray menu. It goes through the set in place of the screen, as the signal it is given: it fills the set as the live source does, so add any letterboxing to the file itself. The *Default* unit keeps the picture's shape. `Esc`, *Back to the screen* or the source button returns |
 | Save a screenshot | `Ctrl+Alt+P` (from any program; [`screenshotHotkey`](#settings) changes it), the tray menu or the camera button at the output's top left; the folder button beside it opens where they go; each name gives the TV unit, input, signal and time, as in `sony-kv-13tr28_composite_ntsc_20261224-153000-000.png`; each is four fields blended, as a camera with a slow shutter would record them; files go beside `crt-me.exe` (so in `build\Release`: copy out any you want to keep before deleting the build folder), as PNG or JPG |
-| Fill the screen, and back | The full screen button, or double-click the output. The picture ripples as it settles (emulated). In the single window, double-click its top grip, or anywhere in move / resize mode |
+| Fill the screen, and back | The full screen button, or double-click the output. The picture ripples as it settles (emulated). In the single window, double-click its top grip (not shown in full screen), or anywhere in move / resize mode |
 | Close the program | The power button at the output's top right, shown when the pointer moves over it; or *Exit* in the tray menu. The set switches off before the window goes; asking twice closes at once |
 | Documentation | Tray: *Documentation* opens the project page in your browser |
 | Version and shortcuts | Tray: *About*, or the **?** button at the output's top right; shown on the tube, `Esc` or a click closes it |
@@ -71,7 +71,7 @@ For pixel art, set the line count to match the game (usually 240), then line the
 | Change the TV unit, input or signal | The buttons above (right-click steps backwards), or *TV unit*, *Signal* and *Input* in the tray menu. Switching to the aerial input, or changing signal on it or the TV unit, brings a moment of static; other changes blank the picture briefly |
 | Show a test card | *Debug > Test card* in the tray menu: SMPTE bars on NTSC, otherwise a PAL card with bars, grey steps, a circle, a grid and gratings |
 | Show FPS, latency and costs | The bug button, or *Debug > Benchmark* in the tray menu; see [Benchmark](#benchmark) |
-| Wear the set | Drag the window and shake it hard: each shake adds 20% wear (emulated), shown on screen; a shake at 100% brings it back to 0%. It is not saved: closing the program clears it. *Wear from shaking* in the tray repairs it |
+| Wear the set | Drag the window and shake it hard, in wide swings. Each good shake adds 20% wear (emulated), shown on screen. At 100% the screen also reads *Shake to reset*, and another shake brings it back to 0%. It is not saved: closing the program clears it. *Wear from shaking* in the tray repairs it |
 | Pick the source | Drag the source button (arrow into a box, top right) onto a window or video and let go; from the single window this switches to separate frames. A plain click drops the source: the window shows what is behind it again, and lets clicks through |
 | Snap to a window | Hold `Shift` while moving either frame: over a title bar or border it takes the whole window, over the inside its content |
 | Keep controls up and drag from anywhere | `Ctrl+Alt+C` or the tray icon; `Esc` to leave |
@@ -173,9 +173,9 @@ Open `testcards/local/ab/index.html` to look through the results, largest change
 
 `screenshotHotkey`, `Ctrl+Alt+P` by default, saves a screenshot, and is written the same way. If both are set to one key, it locks.
 
-`fullscreenDimPercent`, 100 by default, is how dark the surround goes in full screen once the cursor and frames have gone; 0 leaves it as it was. A separate output has to be selected for this.
+`fullscreenDimPercent`, 100 by default, is how dark the rest of the screen goes in full screen. It darkens as soon as the output fills the screen and stays so until you leave, with the full screen button or a double-click; clicks on it go nowhere, while clicks on the picture still reach the program beneath. Move the mouse to bring up the buttons. 0 leaves the screen as it was. With *Default* over its source the picture covers the whole screen, so there is nothing to darken.
 
-*Frame and snapping*, then *True size*, or the **1:1** button beside full screen (lit a brighter yellow while on, grey for the *Default* unit, which is always true size), sizes the output so that the picture is as large on your monitor as it was on the set, and keeps it so when you change TV unit or monitor. A set bigger than the screen is shrunk to 95% of it, and the menu says what share of true size that is. Sizing the window by hand turns it off. Full screen (the button or a double-click) keeps the true size and centres it on the monitor, the rest going black as usual. The *Default* unit is always at true size: its set is as large as its picture, whatever size you make the window. Seen at true size the mask is fine, often under three screen pixels to a repeat, so it shows faintly. The monitor's size is what the monitor reports; if a ruler disagrees, put the width of your main monitor's picture in millimetres as `monitorWidthMm` in `crt-me.settings.json`.
+*Frame and snapping*, then *True size*, or the **1:1** button beside full screen (lit a brighter yellow while on, grey for the *Default* unit, which is always true size), sizes the output so that the picture is as large on your monitor as it was on the set, and keeps it so when you change TV unit or monitor. A set bigger than the screen is shrunk to 95% of it, and the menu says what share of true size that is. While it is on there are no resize handles: turn it off to size the window by hand. Full screen (the button or a double-click) keeps the true size and centres it on the monitor, the rest going black as usual. The *Default* unit is always at true size: its set is as large as its picture, whatever size you make the window. Seen at true size the mask is fine, often under three screen pixels to a repeat, so it shows faintly. The monitor's size is what the monitor reports; if a ruler disagrees, put the width of your main monitor's picture in millimetres as `monitorWidthMm` in `crt-me.settings.json`.
 
 `backgroundDimPercent` in `crt-me.settings.json` sets how dark the screen goes around a selected full-screen output: 0 to 100, 75 by default. It has no menu entry; save the file and it applies within a second or so.
 

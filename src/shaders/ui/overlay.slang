@@ -45,9 +45,11 @@ bool controls(float2 p, out float3 colour)
         return true;
     }
 
-    // Move grip: a tab near the top with three rows of dots.
+    // Move grip: a tab near the top with three rows of dots. There is nowhere to move a full screen to.
+    const bool fillsScreen = state.z > 0.5;
+    const bool atTrueSize = state.w > 1.5;
     float2 grip = float2(fromMiddle.x, abs(p.y - 26 * s));
-    if (grip.x < 48 * s && grip.y < 12 * s)
+    if (!fillsScreen && grip.x < 48 * s && grip.y < 12 * s)
     {
         colour = (zone & 16) != 0 ? active : orange;
         bool dot = grip.x < 24 * s && grip.y < 7 * s &&
@@ -59,7 +61,9 @@ bool controls(float2 p, out float3 colour)
 
     bool corner = nearest < 6 * s && max(edge.x, edge.y) < 36 * s;
     bool bar = (edge.x < 6 * s && fromMiddle.y < 24 * s) || (edge.y < 6 * s && fromMiddle.x < 24 * s);
-    if (corner || bar || nearest < 2 * s)
+    // The resize handles, where the picture can be sized by hand; the thin outline either way.
+    const bool sizable = !fillsScreen && !atTrueSize;
+    if ((sizable && (corner || bar)) || nearest < 2 * s)
         return true;
 
     // A dark line inside the outline keeps it visible on orange content.

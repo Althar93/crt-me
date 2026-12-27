@@ -440,6 +440,21 @@ namespace crt
             knock( app, strength, most, seconds() );
         }
 
+        // The picture wobbles as the window is dragged, in step with its speed, up to a limit well short of
+        // the knock of going full screen. The speed is averaged over about a tenth of a second, as the
+        // moves arrive unevenly.
+        void sway( float moved )
+        {
+            constexpr double kSmoothSeconds = 0.1;
+            constexpr float  kFullSpeed     = 3000; //!< pixels a second, at 100% scaling, for the most wobble
+            constexpr float  kMost          = 0.3f;
+            const double     now            = seconds();
+            app.m_dragSpeed                 = float( app.m_dragSpeed * std::exp( -( now - app.m_draggedAt ) / kSmoothSeconds ) + moved / kSmoothSeconds );
+            app.m_draggedAt                 = now;
+            const float level               = kMost * std::min( app.m_dragSpeed / float( scaled( int( kFullSpeed ) ) ), 1.0f );
+            jolt( level, level ); // the wobble is raised to this level, not added to
+        }
+
         void noteShownFrames()
         {
             UINT      id  = 0;

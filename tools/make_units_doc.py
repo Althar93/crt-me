@@ -16,7 +16,10 @@ FORUM="[libretro photo thread](https://forums.libretro.com/t/calling-all-crt-own
 WACK="[wackoid photos](https://wackoid.com/game/10-pictures-that-show-why-crt-tvs-are-better-for-gaming/)"
 BR="[khaz's post](https://www.retrogameboards.com/t/project-help-crt-4-3-circles-photo-gallery/708)"
 def link(u,t): return f"[{t}]({u})"
-def db(n): return link(f"https://crtdatabase.com/crts/{n}","CRT Database")
+def db(n):
+    """A link to one set's page, named so that the reader sees which set it describes."""
+    maker,model=n.split("/")[-1].split("-",1)
+    return link(f"https://crtdatabase.com/crts/{n}",f"CRT Database: {'IBM' if maker=='ibm' else maker.title()} {model.upper()} page")
 WT=link("https://en.wikipedia.org/wiki/Trinitron","Wikipedia: Trinitron"); WG=link("https://en.wikipedia.org/wiki/Aperture_grille","Wikipedia: Aperture grille")
 WEGA=link("https://en.wikipedia.org/wiki/FD_Trinitron/WEGA","Wikipedia: WEGA")
 JP=link("https://www.sony.co.jp/SonyInfo/News/Press_Archive/199903/99-032/","Sony press release (read as a search summary)")
