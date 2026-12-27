@@ -153,7 +153,7 @@ For a longer report from the command line, see the [guide](docs/05-guide.md#benc
 
 ## Get it
 
-Download the Windows build from [Releases](https://github.com/Althar93/crt-me/releases), unzip it and run `crt-me.exe`. It needs Windows 10 (2004 or later) or Windows 11. Settings are on its tray icon.
+Download the Windows build from [Releases](https://github.com/Althar93/crt-me/releases), unzip it and run `crt-me.exe`. It needs Windows 10 (2004 or later) or Windows 11, and a graphics card and driver with Vulkan 1.3. Settings are on its tray icon.
 
 To build it yourself, and for every control, see the [guide](docs/05-guide.md).
 
