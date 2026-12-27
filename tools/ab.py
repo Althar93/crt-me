@@ -78,7 +78,7 @@ def cases():
     trinitron = ["--unit", UNITS / "sony-kv-13m51.json"]
 
     # Units differ in how soft their video amplifier is, so the same width filters differently.
-    for unit in ("default", "generic-14-slot", "commodore-1084s", "sony-pvm-14m4u", "sony-cpd-g420", "brandt-55170rh"):
+    for unit in ("default", "commodore-1702", "ibm-8513", "sony-pvm-14m4u"):
         for width in (160, 256, 320, 355, 360, 640, 700, 710, 720, 889, 1280, 1778, 1920, 3440):
             source = pattern(width, 240 if width < 1280 else 720)
             yield "signal widths", source, (1920, 1440), ["--unit", UNITS / f"{unit}.json", *sharp[2:]]
@@ -95,7 +95,7 @@ def cases():
         for source in (pattern(320, 240), games[3 % len(games)]):
             yield "units", source, (1440, 1080), ["--unit", unit]
     for source in games:
-        for unit in ("default", "sony-kv-13m51", "commodore-1084s"):
+        for unit in ("default", "sony-kv-13m51", "ibm-8513"):
             yield "games", source, (1440, 1080), ["--unit", UNITS / f"{unit}.json"]
     # The magnifying glass: in the middle, near a corner and over the edge.
     for width, height in ((1152, 864), (1920, 1440), (3440, 1440)):
@@ -109,14 +109,14 @@ def cases():
         for connection in ("rgb", "composite"):
             yield "condition", pattern(320, 240), (1440, 1080), ["--condition", condition, "--input", connection]
     yield "condition", pattern(640, 480), (1440, 1080), ["--interlaced", "--input", "rgb"]
-    for unit in ("default", "sony-kv-13m51", "commodore-1084s", "sony-pvm-14m4u"):
+    for unit in ("default", "sony-kv-13m51", "ibm-8513", "sony-pvm-14m4u"):
         for connection in ("rgb", "composite"):
             yield "ramps", ramps(), (1440, 1080), ["--unit", UNITS / f"{unit}.json", "--input", connection]
     # The room reflected in the glass, which shows most round a dark picture.
     black = AB / "in" / "black.png"
     black.parent.mkdir(parents=True, exist_ok=True)
     Image.new("RGB", (320, 240)).save(black)
-    for unit in ("default", "sony-kv-13m51", "commodore-1084s", "sony-cpd-g420", "brandt-55170rh"):
+    for unit in ("default", "sony-kv-13m51", "ibm-8513"):
         for light in (1, 2):   # Dim and Bright
             for source in (black, games[0]):
                 yield "room", source, (1440, 1080), ["--unit", UNITS / f"{unit}.json", "--room", light]

@@ -371,7 +371,7 @@ namespace crt
             write( R"({"name": "test", "mask": {"type": )" );
             run( 2500 );
             const bool kept = app.m_tube.m_mask == crt::Mask::Dot;
-            chooseUnit( kGenericUnit );
+            chooseUnit( kBuiltInUnit );
             const bool      genericAgain = app.m_tube.m_mask == crt::Mask::Slot;
             std::error_code ignored;
             std::filesystem::remove( path, ignored );
@@ -445,20 +445,21 @@ namespace crt
             toggleFullscreen();
             fprintf( report, "filters_whole_screen=%d\n", filter );
             pass = pass && filter;
-            chooseUnit( kGenericUnit );
+            chooseUnit( kBuiltInUnit );
             const bool narrow = std::abs( shapeNow() - 4.0 / 3.0 ) < 0.01;
             fprintf( report, "follows_green_frame=%d\nfollows_window=%d\nshape_restored=%d\n", wide && tall, free, narrow );
             pass = pass && wide && tall && free && narrow;
-            // The monitor button goes through every set and comes round to the generic one, naming each.
+            // The monitor button goes through every set and comes round to the default, naming each.
+            chooseUnit( kDefaultUnit );
             int sets = 0;
             do
             {
                 nextUnit();
                 ++sets;
-            } while ( app.m_unitFile != kGenericUnit && sets < 50 );
+            } while ( app.m_unitFile != kDefaultUnit && sets < 50 );
             const bool named = app.m_captionUntil != 0;
             run( 2600 );
-            const bool cycled = sets == 19 && app.m_tube.m_mask == crt::Mask::Slot && named && app.m_captionUntil == 0;
+            const bool cycled = sets == 6 && app.m_tube.m_mask == crt::Mask::Slot && named && app.m_captionUntil == 0;
             fprintf( report, "sets_cycled=%d\ncycle_and_name=%d\n", sets, cycled );
             pass = pass && cycled;
             // Reset puts changed settings and the default set back.
@@ -467,7 +468,7 @@ namespace crt
             resetSettings();
             run( 100 );
             const bool reset = app.m_settings.m_room == 0 && app.m_lockAspect && !app.m_separateFrames && app.m_unitFile == kDefaultUnit;
-            chooseUnit( kGenericUnit ); // what follows is about a set that keeps its shape
+            chooseUnit( kBuiltInUnit ); // what follows is about a set that keeps its shape
             fprintf( report, "reset_to_default=%d\n", reset );
             pass = pass && reset;
             // Full screen and left alone, the surround goes black; a moment's movement brings it back.
@@ -606,7 +607,7 @@ namespace crt
             fprintf( report, "locks=%d\nunlocks=%d\nhotkeys_parse=%d\n", locked, unlocked, parsed );
             pass = pass && locked && unlocked && parsed;
             // The cable button goes round the inputs of the set in use, and no others.
-            pickUnit( kGenericUnit );
+            pickUnit( kBuiltInUnit );
             app.m_settings.m_connection = crt::Connection::Rgb;
             int seen                    = 0;
             for ( int i = 0; i < 4; ++i )
@@ -622,13 +623,13 @@ namespace crt
             pass = pass && inputs;
             // The signal button keeps to what the set takes; picking a set that lacks the standard in use
             // switches, and leaving puts it back.
-            pickUnit( kGenericUnit );
+            pickUnit( kBuiltInUnit );
             setStandard( crt::Standard::Pal );
-            pickUnit( L"sony-kv-13tr28.json" );
+            pickUnit( L"sony-kv-13m51.json" );
             const bool forced = app.m_settings.m_standard == crt::Standard::Ntsc;
             nextSignal();
             const bool only = app.m_settings.m_standard == crt::Standard::Ntsc;
-            pickUnit( kGenericUnit );
+            pickUnit( kBuiltInUnit );
             const bool standardBack = app.m_settings.m_standard == crt::Standard::Pal;
             int        met          = 0;
             for ( int i = 0; i < 4; ++i )
@@ -639,7 +640,7 @@ namespace crt
             fprintf( report, "signals_limited=%d\nsignals_cycle=%d\n", forced && only && standardBack, met == 15 );
             pass = pass && forced && only && standardBack && met == 15;
             // Changing the input brings static; leaving it alone does not.
-            pickUnit( kGenericUnit );
+            pickUnit( kBuiltInUnit );
             run( 300 ); // a draw may wait for the screen
             app.m_retunedAt = -10;
             run( 300 );
@@ -685,12 +686,12 @@ namespace crt
             fprintf( report, "colour_filter_delay=%d\n", late );
             pass = pass && late;
             // Picking the default set switches to RGB and Native, and leaving it puts both back.
-            pickUnit( kGenericUnit );
+            pickUnit( kBuiltInUnit );
             app.m_settings.m_standard   = crt::Standard::C64Pal;
             app.m_settings.m_connection = crt::Connection::Composite;
             pickUnit( kDefaultUnit );
             const bool toRgb = app.m_settings.m_connection == crt::Connection::Rgb && app.m_settings.m_standard == crt::Standard::Native;
-            pickUnit( kGenericUnit );
+            pickUnit( kBuiltInUnit );
             const bool putBack        = app.m_settings.m_connection == crt::Connection::Composite && app.m_settings.m_standard == crt::Standard::C64Pal;
             app.m_settings.m_standard = crt::Standard::Pal;
             fprintf( report, "default_picks_rgb=%d\ninput_put_back=%d\n", toRgb, putBack );
@@ -748,9 +749,9 @@ namespace crt
             app.m_monitorWidthMm = 0;
             fprintf( report, "default_output_sized=%d\n", outputSized );
             pass = pass && outputSized;
-            chooseUnit( kGenericUnit );
+            chooseUnit( kBuiltInUnit );
             // True size sizes the window from the set and the monitor, and can be dropped.
-            chooseUnit( L"sony-kv-13tr28.json" );
+            chooseUnit( L"sony-kv-13m51.json" );
             app.m_monitorWidthMm = 800; // so that the result does not hang on the monitor here
             app.m_trueSize       = true;
             keepTrueSize();
@@ -784,7 +785,7 @@ namespace crt
             app.m_monitorWidthMm = 0;
             fprintf( report, "true_size=%d\ntrue_size_dropped=%d\n", trueSized, dropped );
             pass = pass && trueSized && dropped;
-            chooseUnit( kGenericUnit );
+            chooseUnit( kBuiltInUnit );
             // Closing switches the set off first: the window is still there part way, and gone after.
             beginExit();
             run( DWORD( crt::kPowerOffSeconds * 500 ) ); // half way

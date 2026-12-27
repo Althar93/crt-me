@@ -88,7 +88,7 @@ def true_size(images, temp):
 
 def sharpness(images, temp):
     """The same part of the card, pixel for pixel, on an ordinary set and on a sharp one."""
-    views = [("Home TV, composite, typical set", "generic-14-slot.json", "composite", "typical"),
+    views = [("Home TV, composite, typical set", "commodore-1702.json", "composite", "typical"),
              ("Sony PVM-14M4U, RGB, faultless set", "sony-pvm-14m4u.json", "rgb", "faultless")]
     panels = []
     for title, unit, signal, condition in views:

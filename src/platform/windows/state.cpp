@@ -191,7 +191,7 @@ namespace crt
             constexpr const wchar_t* signals[]{ L"pal", L"ntsc", L"c64", L"native" };    // as crt::Standard
             wchar_t                  taken[32];
             swprintf_s( taken, L"%04u%02u%02u-%02u%02u%02u-%03u", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond, now.wMilliseconds );
-            std::wstring name = app.m_unitFile.empty() ? std::wstring( L"generic-14-slot" ) : std::filesystem::path( app.m_unitFile ).stem().wstring();
+            std::wstring name = app.m_unitFile.empty() ? std::wstring( L"built-in" ) : std::filesystem::path( app.m_unitFile ).stem().wstring();
             name += L"_" + std::wstring( inputs[int( app.m_settings.m_connection )] );
             name += L"_" + std::wstring( signals[int( app.m_settings.m_standard )] );
             if ( app.m_settings.interlacing() )
@@ -294,8 +294,12 @@ namespace crt
             {
                 app.m_settings.m_signalWidth = 410; // the green frame moves in multiples of this
             }
-            // Earlier versions saved an empty name for the built-in set, since merged into the generic one.
-            chooseUnit( state.m_unit.empty() ? kGenericUnit : state.m_unit );
+            // A set that is saved but can no longer be read, or none, gives the default.
+            chooseUnit( state.m_unit );
+            if ( state.m_unit.empty() || app.m_unitFile != state.m_unit )
+            {
+                chooseUnit( kDefaultUnit );
+            }
             app.m_lockAspect       = state.m_lockAspect;
             app.m_trueSize         = state.m_trueSize;
             app.m_trueFull         = state.m_trueFull;

@@ -23,27 +23,16 @@ JP=link("https://www.sony.co.jp/SonyInfo/News/Press_Archive/199903/99-032/","Son
 G4=link("https://www.sony.jp/cat/products/CPD-G420/spec.html","Sony specification page")
 MAN=link("https://www.manualslib.com/manual/148557/Sanyo-Ds13320-Ds19310.html","manual (read as a search summary)")
 UM=link("https://www.manualslib.com/manual/896391/Commodore-1702.html?page=9","1702 user manual")
-AM=link("https://bigbookofamigahardware.com/bboah/Product.aspx?id=850","Big Book of Amiga Hardware")
+SPEC=link("https://infania.net/misc/pcpartnerinfo/ctstips/3646.html","IBM specification sheet, archived")
 def x(level,source="",note=""): return (level,source,note)
 def diag(n): s=db(n); return x(S,s,"diagonal; millimetres computed at 4:3")
 def three(n,keys): return {k:x(S,db(n)) for k in keys}
 K={
- "commodore-1084s":{"videoAmp":x(I,link("https://www.manualslib.com/manual/1301572/Commodore-1084s.html?page=18","1084S manual"),"640 lines claimed over RGB"),"screen":x(S,AM,"diagonal; millimetres computed at 4:3"),"type":x(S,AM),"pitchMm":x(S,AM),"inputs":x(S,AM)},
+ "ibm-8513":{"screen":x(S,SPEC),"type":x(S,db("ibm/ibm-8513"),"the specification sheet gives a dot pitch"),"pitchMm":x(S,SPEC,"dot pitch"),"radiusMm":x(S,SPEC,"screen curvature"),"inputs":x(S,db("ibm/ibm-8513"))},
  "commodore-1702":{"screen":diag("commodore/commodore-1702a"),**three("commodore/commodore-1702a",["inputs"]),"type":x(S,UM,"vertical stripe"),"pitchMm":x(S,UM)},
- "philips-17pt1565":{"type":x(M,FORUM),"slotPitchMm":x(M,FORUM,"ratio to the pitch; rough"),"stripeFill":x(M,FORUM,"rough")},
- "philips-21pt4457":{"type":x(M,FORUM),"slotPitchMm":x(M,FORUM,"ratio to the pitch"),"stripeFill":x(F,FORUM),"slotFill":x(F,FORUM),"slotRound":x(M,FORUM,"seen, not measured")},
- "sanyo-ds13320":{"screen":x(S,MAN,"diagonal; millimetres computed at 4:3"),"type":x(R,db("sanyo/sanyo-ds13380")),"pitchMm":x(M,WACK),"inputs":x(W,MAN)},
  "roadstar-ctv-1020":{"screen":x(W,link("https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv","retailer listing"),"diagonal; millimetres computed at 4:3"),"inputs":x(W,link("https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv","retailer listing"),"SCART and aerial; that SCART has no RGB is assumed")},
  "sony-kv-13m51":{**{k:x(F,"two photographs of the sibling KV-13M53","fitted to scanline depth") for k in ("spotDark","spotBright")},"overscan":x(M,"photographs of the sibling KV-13M53","estimated by eye; checked against screenshots, which put across about 1 point high"),"screen":x(R,db("sony/sony-kv-13m53")),"type":x(R,db("sony/sony-kv-13m53")),"pitchMm":x(M,WACK),"inputs":x(R,db("sony/sony-kv-13m53"))},
- "sony-kv-13tr28":{"screen":diag("sony/sony-kv-13tr28"),**three("sony/sony-kv-13tr28",["type","pitchMm","inputs"]),"shape":x(W,WG,"the Trinitron design in general"),"damperWires":x(W,WT,"one wire at 15 inches and below")},
- "sony-kv-1395":{"screen":x(R,db("sony/sony-kv-1367"),"the KV-1367; millimetres computed at 4:3"),"type":x(R,db("sony/sony-kv-1367"),"the KV-1367"),"inputs":x(R,db("sony/sony-kv-1367"),"implied: it says the KV-1367 lacks them"),"shape":x(W,WG,"the Trinitron design in general"),"damperWires":x(W,WT,"one wire at 15 inches and below")},
- "sony-kv-14af1":{"pitchMm":x(M,WACK),"shape":x(W,JP),"inputs":x(W,JP)},
- "sony-kv-20fs100":{"screen":diag("sony/sony-kv-20fs100"),**three("sony/sony-kv-20fs100",["type","inputs"])},
- "sony-kv-27fs100":{"type":x(W,WEGA,"the model line"),"shape":x(W,WEGA,"the model line"),"damperWires":x(W,WT,"two wires above 15 inches")},
- "sony-kv-27s42":{"screen":diag("sony/sony-kv-27s42"),**three("sony/sony-kv-27s42",["type","pitchMm","inputs"])},
  "sony-pvm-14m4u":{"screen":diag("sony/sony-pvm-14m4u"),**three("sony/sony-pvm-14m4u",["type","pitchMm","inputs"])},
- "brandt-55170rh":{"screen":x(W,BR,"21-inch tube stated; the visible millimetres are assumed"),"horizontalSpot":x(F,BR,"240p Test Suite grid; one set"),"videoAmp":x(F,BR,"cannot be told apart from the spot"),"inputs":x(W,BR,"RGB stated; composite and aerial assumed")},
- "sony-cpd-g420":{"screen":x(S,G4),"type":x(S,G4),"pitchMm":x(S,G4,"page gives 0.24-0.25 mm"),"inputs":x(S,G4),"shape":x(R,db("sony/sony-cpd-g420s"),"the G420S variant")},
 }
 BASE={"widthMm":270,"heightMm":203,"overscanAcrossPercent":5,"overscanDownPercent":5,"type":"slot","pitchMm":0.6,"slotPitchMm":0.7,"stripeFill":0.7,"slotFill":0.85,"slotRound":0,"damperWires":0,
  "spotDark":0.14,"spotBright":0.21,"horizontalSpot":0.35,"videoAmp":0.3,"shape":"spherical","radiusMm":600,"thicknessMm":11,"index":1.53,"transmission":0.6,"viewingDistanceMm":700,
@@ -51,13 +40,13 @@ BASE={"widthMm":270,"heightMm":203,"overscanAcrossPercent":5,"overscanDownPercen
 m=re.search(r"kTrail\[3\]\s*=\s*\{([^}]*)\}",open("src/core/tube.h").read())
 if m: BASE["persistence"]=[float(v.strip().rstrip("f")) for v in m.group(1).split(",")]
 NAMES={"rgb":"RGB","svideo":"S-Video","composite":"composite","rf":"aerial","pal":"PAL","ntsc":"NTSC","c64":"C64","native":"Native"}
-files=sorted(U.glob("*.json"),key=lambda f:(f.stem not in("default","generic-14-slot","generic-14-dot"),f.stem))
+files=sorted(U.glob("*.json"),key=lambda f:(f.stem not in("default",),f.stem))
 out=["# TV units: values and where they come from","",
 "Every set CRT-me ships with, each figure it uses, and how far to trust it. The values are those of the files in [`units`](../units). Sources are those recorded in the files; most pages were not re-read when this table was made.","",
 "| Confidence | Meaning |","|---|---|",
 f"| {S} | a public page states it for this model |",f"| {M} | read off public photographs of this set |",f"| {F} | chosen so that the render matches photographs of this set |",f"| {I} | a figure chosen to fit what a public specification claims; the reasoning is ours |",
 f"| {R} | stated for a sibling model |",f"| {W} | stated for the design in general, or read only as a search summary, or only part of the value is supported |",f"| {A} | no source: a plausible figure that may well be wrong |","",
-"A value marked *default* is not in the set's file and is the program's fallback: the generic slot-mask set's, except that slot ends are square.","",
+"A value marked *default* is not in the set's file and is the program's fallback: the built-in generic slot-mask set's, except that slot ends are square.","",
 "**Units of the beam figures:** spot height is a Gaussian sigma in lines of a 240-line picture, spot width and amplifier softness in pixels of a 320-wide picture. They are shares of the screen, so the beam is the same size in millimetres whatever signal or source resolution is used. The exception is *Default*, an invented set taken to be built for the source: with *Native*, its beam figures count the source's own pixels and lines.",""]
 index=[]; body=[]
 

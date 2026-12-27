@@ -4,9 +4,9 @@ Behind the glass of a colour tube is a sheet with openings, which lets each elec
 
 | Kind | `mask.type` | Looks like | Units |
 |---|---|---|---|
-| Slot mask | `slot` | staggered upright dashes | Default, generic 14-inch, Commodore 1702 and 1084S, Sanyo, the Philips sets |
+| Slot mask | `slot` | staggered upright dashes | Default, Commodore 1702 |
 | Aperture grille | `grille` | unbroken upright stripes | the Sony Trinitrons |
-| Dot mask | `dot` | round dots in triangles | the example monitor |
+| Dot mask | `dot` | round dots in triangles | IBM 8513 |
 
 These are CRT-me's own renderings, not photographs. The sizes of the lit parts are mostly assumed: see [how far to trust the unit files](../units/README.md#how-far-to-trust-the-supplied-files).
 

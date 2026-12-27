@@ -4,6 +4,8 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- A new unit, the IBM 8513 VGA monitor, a real set with a dot mask.
+- Fewer units are supplied, those better known: *Default*, the Sony KV-13M51 and PVM-14M4U, the Commodore 1702, the IBM 8513 and the Roadstar CTV-1020. A saved set that is no longer there gives *Default*.
 - The scanline, face and bloom images are now packed into half the video memory, at some cost to fine detail. *Effects*, *High quality target (large VRAM cost)* keeps them as they were; `--high-quality` does the same for `--render`.
 - The benchmark shows how much video memory the program is using, below the latency.
 - The room's panorama is put on the graphics card only once the room is lit, and takes half the memory it did.

@@ -92,9 +92,9 @@ def sets_and_features(out):
         close = (250, 300, 650, 600)  # pixels of a panel
         grid([shot("Default (RGB)", [*unit("default"), "--standard", "c64", "--input", "rgb"], close),
               shot("Commodore 1702", [*unit("commodore-1702"), *c64], close),
-              shot("Commodore 1084S", [*unit("commodore-1084s"), *c64], close),
-              shot("Sony KV-13TR28 (NTSC)",
-                   [*unit("sony-kv-13tr28"), "--standard", "ntsc", "--input", "composite"], close)],
+              shot("Sony PVM-14M4U", [*unit("sony-pvm-14m4u"), *c64], close),
+              shot("Sony KV-13M51 (NTSC)",
+                   [*unit("sony-kv-13m51"), "--standard", "ntsc", "--input", "composite"], close)],
              out / "units-detail.jpg")
         grid([shot("Changing TV unit: static", [*named, "--snow"]),
               shot("Then the new set, named", named),

@@ -88,7 +88,7 @@ These are stills from the program's own renderer. On screen the noise and dot pa
 
 The same moment of [*Sunrush*](https://github.com/wagiminator/C64-Games/tree/main/C64_Sunrush) on four TV units. Each has its own mask, pitch and glass.
 
-![Sunrush on the Default unit, the Commodore 1702 and 1084S monitors and a Sony Trinitron](docs/images/units-detail.jpg)
+![Sunrush on the Default unit, the Commodore 1702 and Sony PVM monitors and a Sony Trinitron](docs/images/units-detail.jpg)
 
 See [the masks of every unit, close up and at true size](docs/07-masks.md), and how to give your own unit one.
 

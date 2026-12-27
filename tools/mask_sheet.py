@@ -35,7 +35,7 @@ KINDS = {"slot": "slot mask", "grille": "aperture grille", "dot": "dot mask"}
 AREA_MM = (9.0, 6.0)   # of screen in each panel
 PANEL = (360, 240)
 BACKGROUND = (111, 109, 199)  # the C64 border in testcards/c64-pal.png
-PAGE_ZOOM_UNITS = ["generic-14", "13tr28", "dot-mask"]  # one of each kind, for docs/07-masks.md
+PAGE_ZOOM_UNITS = ["commodore-1702", "13m51", "8513"]  # one of each kind, for docs/07-masks.md
 LARGEST = 7600         # pixels across a render; much more and it fails
 ZOOMS = [1.5, 2, 3, 4, 6, 12]  # output pixels per mask repeat
 # Common screens, for the true-size pictures: file name, and pixels to a millimetre.
@@ -44,7 +44,7 @@ SCREENS = [("1080p", 3.61),  # 24-inch 1920 x 1080
            ("4k", 6.42)]     # 27-inch 3840 x 2160
 SLICE_MM = (112.0, 46.0)
 GRAIN = ["Off", "Low", "Medium (default)", "High"]
-PAGE_GRAIN_UNITS = ["generic-14", "21pt4457", "13tr28", "dot-mask"]
+PAGE_GRAIN_UNITS = ["default", "commodore-1702", "13m51", "8513"]
 
 
 def font(size, bold=False):
