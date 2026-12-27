@@ -1,4 +1,6 @@
-# The C++ style: opening braces on their own line, and braces round every body.
+# The C++ style: opening braces on their own line, braces round every body, namespaces indented,
+# spaces inside parentheses and runs of declarations in columns. Members are named m_likeThis,
+# headers carry named include guards and //! comments, and each variable has a line of its own.
 BasedOnStyle: Microsoft
 ColumnLimit: 160
 InsertBraces: true
@@ -26,7 +28,17 @@ AllowShortFunctionsOnASingleLine: None
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
 IndentCaseLabels: false
-NamespaceIndentation: None
+NamespaceIndentation: All
+SpacesInParens: Custom
+SpacesInParensOptions:
+  InConditionalStatements: true
+  InCStyleCasts: false
+  InEmptyParentheses: false
+  Other: true
+AlignConsecutiveAssignments: Consecutive
+AlignConsecutiveDeclarations: Consecutive
+BreakConstructorInitializers: BeforeComma
+PackConstructorInitializers: Never
 PointerAlignment: Left
 DerivePointerAlignment: false
 SortIncludes: Never

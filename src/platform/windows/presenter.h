@@ -1,5 +1,6 @@
-#pragma once
-// Puts finished frames on the see-through window: a swap chain shown through DirectComposition.
+#ifndef CRTME_PLATFORM_WINDOWS_PRESENTER_H
+#define CRTME_PLATFORM_WINDOWS_PRESENTER_H
+//! Puts finished frames on the see-through window: a swap chain shown through DirectComposition.
 #include <windows.h>
 #include <d3d11.h>
 #include <dcomp.h>
@@ -9,36 +10,39 @@
 namespace crt
 {
 
-class Presenter
-{
-  public:
-    void attach(ID3D11Device* device, HWND window);
-    void resize(UINT width, UINT height);
-    // Whether the screen can take another frame. A true result must be followed by present().
-    bool ready();
-    // Shows a finished frame, a texture of the window's size and format.
-    void present(ID3D11Texture2D* frame);
-    // For the benchmark: which present was made last, and when one reached the screen.
-    UINT lastPresentId();
-    bool shownFrame(UINT& presentId, long long& qpc);
-
-    UINT width() const
+    class Presenter
     {
-        return width_;
-    }
-    UINT height() const
-    {
-        return height_;
-    }
+      public:
+        void attach( ID3D11Device* device, HWND window );
+        void resize( UINT width, UINT height );
+        //! Whether the screen can take another frame. A true result must be followed by present().
+        bool ready();
+        //! Shows a finished frame, a texture of the window's size and format.
+        void present( ID3D11Texture2D* frame );
+        //! For the benchmark: which present was made last, and when one reached the screen.
+        UINT lastPresentId();
+        bool shownFrame( UINT& presentId, long long& qpc );
 
-  private:
-    winrt::com_ptr<ID3D11Device> device_;
-    winrt::com_ptr<IDXGISwapChain1> swapChain_;
-    HANDLE frameSlot_ = nullptr; // signalled when a frame may be queued
-    winrt::com_ptr<IDCompositionDevice> composition_;
-    winrt::com_ptr<IDCompositionTarget> target_;
-    winrt::com_ptr<IDCompositionVisual> visual_;
-    UINT width_ = 0, height_ = 0;
-};
+        UINT width() const
+        {
+            return m_width;
+        }
+        UINT height() const
+        {
+            return m_height;
+        }
+
+      private:
+        winrt::com_ptr<ID3D11Device>        m_device;
+        winrt::com_ptr<IDXGISwapChain1>     m_swapChain;
+        HANDLE                              m_frameSlot = nullptr; //!< signalled when a frame may be queued
+        winrt::com_ptr<IDCompositionDevice> m_composition;
+        winrt::com_ptr<IDCompositionTarget> m_target;
+        winrt::com_ptr<IDCompositionVisual> m_visual;
+        UINT                                m_width  = 0;
+        UINT                                m_height = 0;
+    };
 
 } // namespace crt
+
+#endif // CRTME_PLATFORM_WINDOWS_PRESENTER_H

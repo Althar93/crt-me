@@ -1,6 +1,7 @@
-#pragma once
-// The tube on the GPU: a picture that is already an image goes in, and the set showing it is drawn
-// into another. Nothing here knows of windows, capture or files.
+#ifndef CRTME_RENDERER_TUBE_RENDERER_H
+#define CRTME_RENDERER_TUBE_RENDERER_H
+//! The tube on the GPU: a picture that is already an image goes in, and the set showing it is drawn
+//! into another. Nothing here knows of windows, capture or files.
 #include <array>
 
 #include "core/frame_params.h"
@@ -10,90 +11,120 @@
 namespace crt
 {
 
-// The stretches of a frame that can be timed apart, in the order they run.
-enum class Stage
-{
-    Source,
-    Encode,
-    Decode,
-    Lines,
-    Trails,
-    Supply,
-    Doming,
-    BurnIn,
-    HaloLight,
-    HaloSpread,
-    Face,
-    BloomAcross,
-    BloomDown,
-    Tube,
-    Overlay, // whatever the host draws over the tube
-};
-constexpr std::size_t kStages = std::size_t(Stage::Overlay) + 1;
-
-// Mean GPU milliseconds a frame of each stage. A stage that did not run is zero.
-struct StageTimes
-{
-    std::array<double, kStages> ms{};
-    int frames = 0; // how many the means are of
-};
-
-// Where one frame comes from and goes to. The images are in the general layout.
-struct TubeTargets
-{
-    VkImageView picture = VK_NULL_HANDLE; // the source
-    float pictureWidth = 0, pictureHeight = 0;
-    VkImageView lettering = VK_NULL_HANDLE; // the set's on-screen display, laid over the signal; may be null
-    VkImageView output = VK_NULL_HANDLE;
-    VkFormat format = VK_FORMAT_B8G8R8A8_UNORM; // of the output: that, or four floats for linear light
-    std::uint32_t width = 0, height = 0;        // of the output
-    GpuTimer* timer = nullptr;                  // if each stage is to be timed; it has been started
-};
-
-// One screen: it keeps what lasts from frame to frame (trails, supply, heat, burn-in).
-class TubeRenderer
-{
-  public:
-    // commands receives the first uploads; it must have run before render() is next recorded.
-    void create(const Gpu& gpu, VkCommandBuffer commands, const ShaderLoader& shader, const HdrImage& room);
-    // Records one frame. The frame recorded before must have finished on the GPU.
-    void render(VkCommandBuffer commands, const TubeTargets& targets, const TubeInput& input, const Tube& tube, const Settings& settings);
-
-    double halationTotal() const
+    //! The stretches of a frame that can be timed apart, in the order they run.
+    enum class Stage
     {
-        return halationTotal_;
-    }
-    double halationTruncated() const
+        Source,
+        Encode,
+        Decode,
+        Lines,
+        Trails,
+        Supply,
+        Doming,
+        BurnIn,
+        HaloLight,
+        HaloSpread,
+        Face,
+        BloomAcross,
+        BloomDown,
+        Tube,
+        Overlay, //!< whatever the host draws over the tube
+    };
+    constexpr std::size_t kStages = std::size_t( Stage::Overlay ) + 1;
+
+    //! Mean GPU milliseconds a frame of each stage. A stage that did not run is zero.
+    struct StageTimes
     {
-        return halationTruncated_;
-    }
+        std::array<double, kStages> m_ms{};
+        int                         m_frames = 0; //!< how many the means are of
+    };
 
-  private:
-    void ensure(VkCommandBuffer commands, GpuImage& image, std::uint32_t width, std::uint32_t height);
-    void pass(VkCommandBuffer commands, Stage stage, VkPipeline pipeline, VkImageView input, const GpuImage& output, VkImageView second = VK_NULL_HANDLE,
-              VkImageView third = VK_NULL_HANDLE);
-    void prepareGlass(VkCommandBuffer commands, const Tube& tube);
+    //! Where one frame comes from and goes to. The images are in the general layout.
+    struct TubeTargets
+    {
+        VkImageView   m_picture       = VK_NULL_HANDLE; //!< the source
+        float         m_pictureWidth  = 0;
+        float         m_pictureHeight = 0;
+        VkImageView   m_lettering     = VK_NULL_HANDLE; //!< the set's on-screen display, laid over the signal; may be null
+        VkImageView   m_output        = VK_NULL_HANDLE;
+        VkFormat      m_format        = VK_FORMAT_B8G8R8A8_UNORM; //!< of the output: that, or four floats for linear light
+        std::uint32_t m_width         = 0;
+        std::uint32_t m_height        = 0;       //!< of the output
+        GpuTimer*     m_timer         = nullptr; //!< if each stage is to be timed; it has been started
+    };
 
-    Gpu gpu_;
-    GpuTimer* timer_ = nullptr; // of the frame being recorded
-    PassSet passes_;
-    VkPipeline signalPass_{}, linesPass_{}, encodePass_{}, decodePass_{}, supplyPass_{}, trailPass_{}, domePass_{}, burnPass_{};
-    VkPipeline haloEmissionPass_{}, haloPass_{}, facePass_{}, bloomAcrossPass_{}, bloomDownPass_{};
-    VkPipeline tubePass_{}, linearTubePass_{}; // to the screen's kind of image, and to floats
+    //! One screen: it keeps what lasts from frame to frame (trails, supply, heat, burn-in).
+    class TubeRenderer
+    {
+      public:
+        //! commands receives the first uploads; it must have run before render() is next recorded.
+        void create( const Gpu& gpu, VkCommandBuffer commands, const ShaderLoader& shader, const HdrImage& room );
+        //! Records one frame. The frame recorded before must have finished on the GPU.
+        void render( VkCommandBuffer commands, const TubeTargets& targets, const TubeInput& input, const Tube& tube, const Settings& settings );
 
-    GpuImage signal_, wire_, decoded_, lines_, haloEmission_, halo_;
-    GpuImage load_[2], trail_[2], dome_[2], burn_[2];
-    GpuImage face_, spread_[2]; // for bloom
-    int domeIndex_ = 0, burnIndex_ = 0;
-    bool domeFresh_ = true;
-    double burnWaited_ = 0; // seconds of light not yet counted
-    int loadIndex_ = 0, trailIndex_ = 0;
+        double halationTotal() const
+        {
+            return m_halationTotal;
+        }
+        double halationTruncated() const
+        {
+            return m_halationTruncated;
+        }
 
-    GpuImage kernel_, panorama_;
-    GpuBuffer kernelUpload_, panoramaUpload_;
-    std::array<float, 6> kernelShape_{}; // what the kernel was worked out for
-    float roomMean_ = 1;
-    double halationTotal_ = 0, halationTruncated_ = 0;
-};
+      private:
+        void ensure( VkCommandBuffer commands, GpuImage& image, std::uint32_t width, std::uint32_t height );
+        void pass( VkCommandBuffer commands, Stage stage, VkPipeline pipeline, VkImageView input, const GpuImage& output, VkImageView second = VK_NULL_HANDLE,
+                   VkImageView third = VK_NULL_HANDLE );
+        void prepareGlass( VkCommandBuffer commands, const Tube& tube );
+
+        Gpu        m_gpu;
+        GpuTimer*  m_timer = nullptr; //!< of the frame being recorded
+        PassSet    m_passes;
+        VkPipeline m_signalPass{};
+        VkPipeline m_linesPass{};
+        VkPipeline m_encodePass{};
+        VkPipeline m_decodePass{};
+        VkPipeline m_supplyPass{};
+        VkPipeline m_trailPass{};
+        VkPipeline m_domePass{};
+        VkPipeline m_burnPass{};
+        VkPipeline m_haloEmissionPass{};
+        VkPipeline m_haloPass{};
+        VkPipeline m_facePass{};
+        VkPipeline m_bloomAcrossPass{};
+        VkPipeline m_bloomDownPass{};
+        VkPipeline m_tubePass{};
+        VkPipeline m_linearTubePass{}; //!< to the screen's kind of image, and to floats
+
+        GpuImage m_signal;
+        GpuImage m_wire;
+        GpuImage m_decoded;
+        GpuImage m_lines;
+        GpuImage m_haloEmission;
+        GpuImage m_halo;
+        GpuImage m_load[2];
+        GpuImage m_trail[2];
+        GpuImage m_dome[2];
+        GpuImage m_burn[2];
+        GpuImage m_face;
+        GpuImage m_spread[2]; //!< for bloom
+        int      m_domeIndex  = 0;
+        int      m_burnIndex  = 0;
+        bool     m_domeFresh  = true;
+        double   m_burnWaited = 0; //!< seconds of light not yet counted
+        int      m_loadIndex  = 0;
+        int      m_trailIndex = 0;
+
+        GpuImage             m_kernel;
+        GpuImage             m_panorama;
+        GpuBuffer            m_kernelUpload;
+        GpuBuffer            m_panoramaUpload;
+        std::array<float, 6> m_kernelShape{}; //!< what the kernel was worked out for
+        float                m_roomMean          = 1;
+        double               m_halationTotal     = 0;
+        double               m_halationTruncated = 0;
+    };
 
 } // namespace crt
+
+#endif // CRTME_RENDERER_TUBE_RENDERER_H

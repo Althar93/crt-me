@@ -1,336 +1,342 @@
 // What is kept in files beside the program: the settings and the screenshots.
 #include "platform/windows/app.h"
 
-namespace crt::overlay
+namespace crt
 {
-
-namespace
-{
-
-// The settings file's rectangles, to and from Windows' own.
-Rect toRect(const RECT& r)
-{
-    return {r.left, r.top, r.right, r.bottom};
-}
-
-RECT toWindows(const Rect& r)
-{
-    return {r.left, r.top, r.right, r.bottom};
-}
-
-} // namespace
-
-std::filesystem::path programFolder()
-{
-    wchar_t exe[MAX_PATH];
-    GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    return std::filesystem::path(exe).parent_path();
-}
-
-// Screenshots go beside the program.
-std::wstring screenshotFolder()
-{
-    return programFolder().wstring();
-}
-
-std::filesystem::path settingsFile()
-{
-    return programFolder() / L"crt-me.settings.json";
-}
-
-// The dimming and the monitor's width have no menu entry, so a change saved to the file by hand is taken up.
-void rereadDim()
-{
-    std::error_code gone;
-    const auto stamp = std::filesystem::last_write_time(settingsFile(), gone);
-    if (gone || stamp == app.settingsStamp)
+    namespace overlay
     {
-        return;
-    }
-    app.settingsStamp = stamp;
-    std::ifstream in(settingsFile(), std::ios::binary);
-    std::string text(64 * 1024, '\0');
-    in.read(text.data(), std::streamsize(text.size()));
-    text.resize(size_t(in.gcount()));
-    UserState state;
-    state.dimPercent = app.dimPercent;
-    state.fullscreenDimPercent = app.fullDimPercent;
-    state.lockHotkey = app.lockHotkey;
-    state.screenshotHotkey = app.screenshotHotkey;
-    state.monitorWidthMm = app.monitorWidthMm;
-    if (fromJson(text, state))
-    {
-        if (state.lockHotkey != app.lockHotkey || state.screenshotHotkey != app.screenshotHotkey)
+
+        namespace
         {
-            app.lockHotkey = state.lockHotkey;
-            app.screenshotHotkey = state.screenshotHotkey;
+
+            // The settings file's rectangles, to and from Windows' own.
+            Rect toRect( const RECT& r )
+            {
+                return { r.left, r.top, r.right, r.bottom };
+            }
+
+            RECT toWindows( const Rect& r )
+            {
+                return { r.m_left, r.m_top, r.m_right, r.m_bottom };
+            }
+
+        } // namespace
+
+        std::filesystem::path programFolder()
+        {
+            wchar_t exe[MAX_PATH];
+            GetModuleFileNameW( nullptr, exe, MAX_PATH );
+            return std::filesystem::path( exe ).parent_path();
+        }
+
+        // Screenshots go beside the program.
+        std::wstring screenshotFolder()
+        {
+            return programFolder().wstring();
+        }
+
+        std::filesystem::path settingsFile()
+        {
+            return programFolder() / L"crt-me.settings.json";
+        }
+
+        // The dimming and the monitor's width have no menu entry, so a change saved to the file by hand is taken up.
+        void rereadDim()
+        {
+            std::error_code gone;
+            const auto      stamp = std::filesystem::last_write_time( settingsFile(), gone );
+            if ( gone || stamp == app.m_settingsStamp )
+            {
+                return;
+            }
+            app.m_settingsStamp = stamp;
+            std::ifstream in( settingsFile(), std::ios::binary );
+            std::string   text( 64 * 1024, '\0' );
+            in.read( text.data(), std::streamsize( text.size() ) );
+            text.resize( size_t( in.gcount() ) );
+            UserState state;
+            state.m_dimPercent           = app.m_dimPercent;
+            state.m_fullscreenDimPercent = app.m_fullDimPercent;
+            state.m_lockHotkey           = app.m_lockHotkey;
+            state.m_screenshotHotkey     = app.m_screenshotHotkey;
+            state.m_monitorWidthMm       = app.m_monitorWidthMm;
+            if ( fromJson( text, state ) )
+            {
+                if ( state.m_lockHotkey != app.m_lockHotkey || state.m_screenshotHotkey != app.m_screenshotHotkey )
+                {
+                    app.m_lockHotkey       = state.m_lockHotkey;
+                    app.m_screenshotHotkey = state.m_screenshotHotkey;
+                    registerHotkeys();
+                }
+                app.m_dimPercent     = state.m_dimPercent;
+                app.m_fullDimPercent = state.m_fullscreenDimPercent;
+                app.m_monitorWidthMm = state.m_monitorWidthMm;
+            }
+        }
+
+        // Writes the settings file if anything has changed since it was last written.
+        void saveState()
+        {
+            if ( !app.m_remember )
+            {
+                return;
+            }
+            rereadDim(); // before it could be written over
+            UserState state;
+            state.m_settings             = app.m_settings;
+            state.m_lockAspect           = app.m_lockAspect;
+            state.m_separateFrames       = app.m_separateFrames;
+            state.m_trueSize             = app.m_trueSize;
+            state.m_trueFull             = app.m_trueFull;
+            state.m_monitorWidthMm       = app.m_monitorWidthMm;
+            state.m_matchPixels          = app.m_matchPixels;
+            state.m_jpeg                 = app.m_shotJpeg;
+            state.m_realWarmUp           = app.m_realWarmUp;
+            state.m_realShutDown         = app.m_realShutDown;
+            state.m_dimPercent           = app.m_dimPercent;
+            state.m_fullscreenDimPercent = app.m_fullDimPercent;
+            state.m_lockHotkey           = app.m_lockHotkey;
+            state.m_screenshotHotkey     = app.m_screenshotHotkey;
+            RECT output{};
+            GetWindowRect( app.m_hwnd, &output );
+            state.m_output = toRect( output );
+            if ( app.m_separateFrames )
+            {
+                state.m_source = toRect( app.m_source.sourceRect() );
+            }
+            state.m_sourceScale    = app.m_source.scale();
+            state.m_sourceExact    = app.m_source.exact();
+            state.m_unit           = app.m_unitFile;
+            const std::string text = toJson( state );
+            if ( text == app.m_savedState )
+            {
+                return;
+            }
+            // Written aside and then renamed, so that a crash cannot leave half a file.
+            const std::filesystem::path file  = settingsFile();
+            const std::filesystem::path aside = file.wstring() + L".new";
+            auto                        write = [&text]( const std::filesystem::path& to )
+            {
+                std::ofstream out( to, std::ios::binary | std::ios::trunc );
+                out << text;
+                out.close();
+                return !out.fail();
+            };
+            bool saved = write( aside ) && MoveFileExW( aside.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING );
+            // An editor with the file open can stop it being replaced but still let it be written to.
+            if ( !saved && write( file ) )
+            {
+                saved = true;
+                DeleteFileW( aside.c_str() );
+            }
+            if ( saved )
+            {
+                app.m_savedState = text;
+                std::error_code ignored;
+                app.m_settingsStamp = std::filesystem::last_write_time( file, ignored );
+            }
+            else if ( !app.m_saveFailed )
+            {
+                notify( L"Settings could not be saved. Is " + file.filename().wstring() + L" open or read-only?" );
+            }
+            app.m_saveFailed = !saved;
+        }
+
+        UserState loadState()
+        {
+            UserState     state;
+            std::ifstream in( settingsFile(), std::ios::binary );
+            if ( in )
+            {
+                app.m_savedState.assign( std::istreambuf_iterator<char>( in ), {} );
+                fromJson( app.m_savedState, state ); // unreadable: the defaults, rewritten in a moment
+            }
+            return state;
+        }
+
+        // Saves the tube's picture at the overlay's size. The overlay hides itself from screen capture,
+        // so ordinary screenshot tools cannot do this.
+        bool saveScreenshot( const std::wstring& folder, std::wstring& path )
+        {
+            RECT client;
+            GetClientRect( app.m_hwnd, &client );
+            View view      = currentView();
+            view.m_seconds = 0;                                   // leaves the supply and trails where they are
+            std::copy( app.m_lens, app.m_lens + 3, view.m_lens ); // the magnifying glass, if it is out on the picture
+            double gpuMs = 0;
+            Image  image{ UINT( client.right ), UINT( client.bottom ), {} };
+            if ( app.m_renderer.sourceWidth() <= 0 || !image.m_width || !image.m_height )
+            {
+                return false;
+            }
+            const Signalled as = signalled( view, app.m_tube, app.m_settings, showingImage(), sourceEnlargement() );
+            // As a camera would take it, with a shutter open over several fields: the colour carrier's
+            // pattern, and an interlaced picture's two halves, blend as they do to the eye. Averaging them
+            // stands in for the phosphor's trails, which would pile up over repeated draws.
+            crt::Settings settings = as.m_settings;
+            settings.m_trails = settings.m_faintTail = false;
+            std::vector<std::vector<std::uint8_t>> fields;
+            drawFields( app.m_renderer, image.m_width, image.m_height, view, as.m_tube, settings, 4, false, 0, gpuMs,
+                        [&]( std::vector<std::uint8_t>&& field ) { fields.push_back( std::move( field ) ); } );
+            image.m_bgra = blendFields( fields, false );
+            for ( size_t i = 3; i < image.m_bgra.size(); i += 4 )
+            {
+                image.m_bgra[i] = 255; // as it looks over black
+            }
+
+            SYSTEMTIME now;
+            GetLocalTime( &now );
+            // The set and what it was fed (its unit file, input and signal), then when.
+            constexpr const wchar_t* inputs[]{ L"rgb", L"svideo", L"composite", L"rf" }; // as crt::Connection
+            constexpr const wchar_t* signals[]{ L"pal", L"ntsc", L"c64", L"native" };    // as crt::Standard
+            wchar_t                  taken[32];
+            swprintf_s( taken, L"%04u%02u%02u-%02u%02u%02u-%03u", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond, now.wMilliseconds );
+            std::wstring name = app.m_unitFile.empty() ? std::wstring( L"generic-14-slot" ) : std::filesystem::path( app.m_unitFile ).stem().wstring();
+            name += L"_" + std::wstring( inputs[int( app.m_settings.m_connection )] );
+            name += L"_" + std::wstring( signals[int( app.m_settings.m_standard )] );
+            if ( app.m_settings.interlacing() )
+            {
+                name += app.m_settings.m_standard == crt::Standard::Ntsc ? L"-480i" : L"-576i";
+            }
+            if ( !app.m_settings.m_enabled )
+            {
+                name += L"_effect-off";
+            }
+            name += L"_" + std::wstring( taken ) + ( app.m_shotJpeg ? L".jpg" : L".png" );
+            path = ( std::filesystem::path( folder ) / name ).wstring();
+            saveImage( path, image );
+            return true;
+        }
+
+        void takeScreenshot()
+        {
+            try
+            {
+                std::wstring path;
+                if ( saveScreenshot( screenshotFolder(), path ) )
+                {
+                    notify( L"Saved " + std::filesystem::path( path ).filename().wstring() + L". Click to open the folder." );
+                }
+                else
+                {
+                    notify( L"There is no picture to save yet." );
+                }
+            }
+            catch ( const winrt::hresult_error& error )
+            {
+                notify( L"Screenshot failed: " + std::wstring( error.message() ) );
+            }
+            catch ( const std::exception& )
+            {
+                notify( L"Screenshot failed: the folder could not be used." );
+            }
+        }
+
+        void openScreenshotFolder()
+        {
+            try
+            {
+                ShellExecuteW( nullptr, L"open", screenshotFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL );
+            }
+            catch ( const std::exception& )
+            {
+                notify( L"The screenshot folder could not be opened." );
+            }
+            catch ( const winrt::hresult_error& )
+            {
+                notify( L"The screenshot folder could not be opened." );
+            }
+        }
+
+        // Everything the settings file remembers, back to how a first run has it. Screenshots and unit
+        // files are not touched.
+        void resetSettings()
+        {
+            setEditMode( false );
+            setSeparateFrames( false );
+            const UserState fresh;
+            app.m_settings       = fresh.m_settings;
+            app.m_lockAspect     = fresh.m_lockAspect;
+            app.m_trueSize       = fresh.m_trueSize;
+            app.m_trueFull       = fresh.m_trueFull;
+            app.m_monitorWidthMm = fresh.m_monitorWidthMm;
+            app.m_matchPixels    = fresh.m_matchPixels;
+            app.m_shotJpeg       = fresh.m_jpeg;
+            app.m_realWarmUp     = fresh.m_realWarmUp;
+            app.m_realShutDown   = fresh.m_realShutDown;
+            app.m_dimPercent     = fresh.m_dimPercent;
+            app.m_fullDimPercent = fresh.m_fullscreenDimPercent;
+            setLocked( false );
+            setReadout( false );
+            app.m_lockHotkey       = fresh.m_lockHotkey;
+            app.m_screenshotHotkey = fresh.m_screenshotHotkey;
             registerHotkeys();
+            app.m_detectedScale = 0;
+            app.m_lookedAt      = {};
+            app.m_beforeFull    = {};
+            chooseUnit( fresh.m_unit );
+            // The window as at a first start: in the middle of the main screen, 4:3, 60% of its height.
+            const int screenW = GetSystemMetrics( SM_CXSCREEN );
+            const int screenH = GetSystemMetrics( SM_CYSCREEN );
+            const int height  = screenH * 3 / 5;
+            const int width   = height * 4 / 3;
+            SetWindowPos( app.m_hwnd, nullptr, ( screenW - width ) / 2, ( screenH - height ) / 2, width, height, SWP_NOZORDER | SWP_NOACTIVATE );
+            app.m_introUntil = GetTickCount64() + kIntroMs;
+            followMonitor();
+            redraw();
         }
-        app.dimPercent = state.dimPercent;
-        app.fullDimPercent = state.fullscreenDimPercent;
-        app.monitorWidthMm = state.monitorWidthMm;
-    }
-}
 
-// Writes the settings file if anything has changed since it was last written.
-void saveState()
-{
-    if (!app.remember)
-    {
-        return;
-    }
-    rereadDim(); // before it could be written over
-    UserState state;
-    state.settings = app.settings;
-    state.lockAspect = app.lockAspect;
-    state.separateFrames = app.separateFrames;
-    state.trueSize = app.trueSize;
-    state.trueFull = app.trueFull;
-    state.monitorWidthMm = app.monitorWidthMm;
-    state.matchPixels = app.matchPixels;
-    state.jpeg = app.shotJpeg;
-    state.realWarmUp = app.realWarmUp;
-    state.realShutDown = app.realShutDown;
-    state.dimPercent = app.dimPercent;
-    state.fullscreenDimPercent = app.fullDimPercent;
-    state.lockHotkey = app.lockHotkey;
-    state.screenshotHotkey = app.screenshotHotkey;
-    RECT output{};
-    GetWindowRect(app.hwnd, &output);
-    state.output = toRect(output);
-    if (app.separateFrames)
-    {
-        state.source = toRect(app.source.sourceRect());
-    }
-    state.sourceScale = app.source.scale();
-    state.sourceExact = app.source.exact();
-    state.unit = app.unitFile;
-    const std::string text = toJson(state);
-    if (text == app.savedState)
-    {
-        return;
-    }
-    // Written aside and then renamed, so that a crash cannot leave half a file.
-    const std::filesystem::path file = settingsFile(), aside = file.wstring() + L".new";
-    auto write = [&text](const std::filesystem::path& to)
-    {
-        std::ofstream out(to, std::ios::binary | std::ios::trunc);
-        out << text;
-        out.close();
-        return !out.fail();
-    };
-    bool saved = write(aside) && MoveFileExW(aside.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING);
-    // An editor with the file open can stop it being replaced but still let it be written to.
-    if (!saved && write(file))
-    {
-        saved = true;
-        DeleteFileW(aside.c_str());
-    }
-    if (saved)
-    {
-        app.savedState = text;
-        std::error_code ignored;
-        app.settingsStamp = std::filesystem::last_write_time(file, ignored);
-    }
-    else if (!app.saveFailed)
-    {
-        notify(L"Settings could not be saved. Is " + file.filename().wstring() + L" open or read-only?");
-    }
-    app.saveFailed = !saved;
-}
-
-UserState loadState()
-{
-    UserState state;
-    std::ifstream in(settingsFile(), std::ios::binary);
-    if (in)
-    {
-        app.savedState.assign(std::istreambuf_iterator<char>(in), {});
-        fromJson(app.savedState, state); // unreadable: the defaults, rewritten in a moment
-    }
-    return state;
-}
-
-// Saves the tube's picture at the overlay's size. The overlay hides itself from screen capture,
-// so ordinary screenshot tools cannot do this.
-bool saveScreenshot(const std::wstring& folder, std::wstring& path)
-{
-    RECT client;
-    GetClientRect(app.hwnd, &client);
-    View view = currentView();
-    view.seconds = 0;                             // leaves the supply and trails where they are
-    std::copy(app.lens, app.lens + 3, view.lens); // the magnifying glass, if it is out on the picture
-    double gpuMs = 0;
-    Image image{UINT(client.right), UINT(client.bottom), {}};
-    if (app.renderer.sourceWidth() <= 0 || !image.width || !image.height)
-    {
-        return false;
-    }
-    const Signalled as = signalled(view, app.tube, app.settings, showingImage(), sourceEnlargement());
-    // As a camera would take it, with a shutter open over several fields: the colour carrier's
-    // pattern, and an interlaced picture's two halves, blend as they do to the eye. Averaging them
-    // stands in for the phosphor's trails, which would pile up over repeated draws.
-    crt::Settings settings = as.settings;
-    settings.trails = settings.faintTail = false;
-    std::vector<std::vector<std::uint8_t>> fields;
-    drawFields(app.renderer, image.width, image.height, view, as.tube, settings, 4, false, 0, gpuMs,
-               [&](std::vector<std::uint8_t>&& field) { fields.push_back(std::move(field)); });
-    image.bgra = blendFields(fields, false);
-    for (size_t i = 3; i < image.bgra.size(); i += 4)
-    {
-        image.bgra[i] = 255; // as it looks over black
-    }
-
-    SYSTEMTIME now;
-    GetLocalTime(&now);
-    // The set and what it was fed (its unit file, input and signal), then when.
-    constexpr const wchar_t* inputs[]{L"rgb", L"svideo", L"composite", L"rf"}; // as crt::Connection
-    constexpr const wchar_t* signals[]{L"pal", L"ntsc", L"c64", L"native"};    // as crt::Standard
-    wchar_t taken[32];
-    swprintf_s(taken, L"%04u%02u%02u-%02u%02u%02u-%03u", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond, now.wMilliseconds);
-    std::wstring name = app.unitFile.empty() ? std::wstring(L"generic-14-slot") : std::filesystem::path(app.unitFile).stem().wstring();
-    name += L"_" + std::wstring(inputs[int(app.settings.connection)]);
-    name += L"_" + std::wstring(signals[int(app.settings.standard)]);
-    if (app.settings.interlacing())
-    {
-        name += app.settings.standard == crt::Standard::Ntsc ? L"-480i" : L"-576i";
-    }
-    if (!app.settings.enabled)
-    {
-        name += L"_effect-off";
-    }
-    name += L"_" + std::wstring(taken) + (app.shotJpeg ? L".jpg" : L".png");
-    path = (std::filesystem::path(folder) / name).wstring();
-    saveImage(path, image);
-    return true;
-}
-
-void takeScreenshot()
-{
-    try
-    {
-        std::wstring path;
-        if (saveScreenshot(screenshotFolder(), path))
+        void restoreState()
         {
-            notify(L"Saved " + std::filesystem::path(path).filename().wstring() + L". Click to open the folder.");
-        }
-        else
-        {
-            notify(L"There is no picture to save yet.");
-        }
-    }
-    catch (const winrt::hresult_error& error)
-    {
-        notify(L"Screenshot failed: " + std::wstring(error.message()));
-    }
-    catch (const std::exception&)
-    {
-        notify(L"Screenshot failed: the folder could not be used.");
-    }
-}
-
-void openScreenshotFolder()
-{
-    try
-    {
-        ShellExecuteW(nullptr, L"open", screenshotFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-    }
-    catch (const std::exception&)
-    {
-        notify(L"The screenshot folder could not be opened.");
-    }
-    catch (const winrt::hresult_error&)
-    {
-        notify(L"The screenshot folder could not be opened.");
-    }
-}
-
-// Everything the settings file remembers, back to how a first run has it. Screenshots and unit
-// files are not touched.
-void resetSettings()
-{
-    setEditMode(false);
-    setSeparateFrames(false);
-    const UserState fresh;
-    app.settings = fresh.settings;
-    app.lockAspect = fresh.lockAspect;
-    app.trueSize = fresh.trueSize;
-    app.trueFull = fresh.trueFull;
-    app.monitorWidthMm = fresh.monitorWidthMm;
-    app.matchPixels = fresh.matchPixels;
-    app.shotJpeg = fresh.jpeg;
-    app.realWarmUp = fresh.realWarmUp;
-    app.realShutDown = fresh.realShutDown;
-    app.dimPercent = fresh.dimPercent;
-    app.fullDimPercent = fresh.fullscreenDimPercent;
-    setLocked(false);
-    setReadout(false);
-    app.lockHotkey = fresh.lockHotkey;
-    app.screenshotHotkey = fresh.screenshotHotkey;
-    registerHotkeys();
-    app.detectedScale = 0;
-    app.lookedAt = {};
-    app.beforeFull = {};
-    chooseUnit(fresh.unit);
-    // The window as at a first start: in the middle of the main screen, 4:3, 60% of its height.
-    const int screenW = GetSystemMetrics(SM_CXSCREEN), screenH = GetSystemMetrics(SM_CYSCREEN);
-    const int height = screenH * 3 / 5, width = height * 4 / 3;
-    SetWindowPos(app.hwnd, nullptr, (screenW - width) / 2, (screenH - height) / 2, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
-    app.introUntil = GetTickCount64() + kIntroMs;
-    followMonitor();
-    redraw();
-}
-
-void restoreState()
-{
-    const UserState state = loadState();
-    app.settings = state.settings;
-    if (app.settings.standard == crt::Standard::C64Pal)
-    {
-        app.settings.signalWidth = 410; // the green frame moves in multiples of this
-    }
-    // Earlier versions saved an empty name for the built-in set, since merged into the generic one.
-    chooseUnit(state.unit.empty() ? kGenericUnit : state.unit);
-    app.lockAspect = state.lockAspect;
-    app.trueSize = state.trueSize;
-    app.trueFull = state.trueFull;
-    app.monitorWidthMm = state.monitorWidthMm;
-    app.matchPixels = state.matchPixels;
-    app.shotJpeg = state.jpeg;
-    app.realWarmUp = state.realWarmUp;
-    app.realShutDown = state.realShutDown;
-    app.dimPercent = state.dimPercent;
-    app.fullDimPercent = state.fullscreenDimPercent;
-    app.lockHotkey = state.lockHotkey;
-    app.screenshotHotkey = state.screenshotHotkey;
-    // A position is only used if a monitor is still there.
-    auto onScreen = [](const RECT& r) { return !IsRectEmpty(&r) && MonitorFromRect(&r, MONITOR_DEFAULTTONULL); };
-    auto moveOutput = [&]
-    {
-        const RECT r = toWindows(state.output);
-        if (onScreen(r))
-        {
-            SetWindowPos(app.hwnd, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
-        }
-    };
-    moveOutput();
-    if (state.separateFrames)
-    {
-        setSeparateFrames(true);
-        const RECT source = toWindows(state.source);
-        if (onScreen(source))
-        {
-            if (state.sourceExact)
+            const UserState state = loadState();
+            app.m_settings        = state.m_settings;
+            if ( app.m_settings.m_standard == crt::Standard::C64Pal )
             {
-                app.source.setArea(source);
+                app.m_settings.m_signalWidth = 410; // the green frame moves in multiples of this
             }
-            else
+            // Earlier versions saved an empty name for the built-in set, since merged into the generic one.
+            chooseUnit( state.m_unit.empty() ? kGenericUnit : state.m_unit );
+            app.m_lockAspect       = state.m_lockAspect;
+            app.m_trueSize         = state.m_trueSize;
+            app.m_trueFull         = state.m_trueFull;
+            app.m_monitorWidthMm   = state.m_monitorWidthMm;
+            app.m_matchPixels      = state.m_matchPixels;
+            app.m_shotJpeg         = state.m_jpeg;
+            app.m_realWarmUp       = state.m_realWarmUp;
+            app.m_realShutDown     = state.m_realShutDown;
+            app.m_dimPercent       = state.m_dimPercent;
+            app.m_fullDimPercent   = state.m_fullscreenDimPercent;
+            app.m_lockHotkey       = state.m_lockHotkey;
+            app.m_screenshotHotkey = state.m_screenshotHotkey;
+            // A position is only used if a monitor is still there.
+            auto onScreen   = []( const RECT& r ) { return !IsRectEmpty( &r ) && MonitorFromRect( &r, MONITOR_DEFAULTTONULL ); };
+            auto moveOutput = [&]
             {
-                app.source.place(state.source.left, state.source.top, state.sourceScale);
+                const RECT r = toWindows( state.m_output );
+                if ( onScreen( r ) )
+                {
+                    SetWindowPos( app.m_hwnd, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE );
+                }
+            };
+            moveOutput();
+            if ( state.m_separateFrames )
+            {
+                setSeparateFrames( true );
+                const RECT source = toWindows( state.m_source );
+                if ( onScreen( source ) )
+                {
+                    if ( state.m_sourceExact )
+                    {
+                        app.m_source.setArea( source );
+                    }
+                    else
+                    {
+                        app.m_source.place( state.m_source.m_left, state.m_source.m_top, state.m_sourceScale );
+                    }
+                }
             }
+            app.m_remember = true;
         }
-    }
-    app.remember = true;
-}
 
-} // namespace crt::overlay
+    } // namespace overlay
+} // namespace crt

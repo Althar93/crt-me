@@ -1,25 +1,28 @@
-// How a source is fitted to the set: the shape it is shown in and the signal it is sent as.
-#pragma once
+//! How a source is fitted to the set: the shape it is shown in and the signal it is sent as.
+#ifndef CRTME_APP_PICTURE_H
+#define CRTME_APP_PICTURE_H
 #include "app/view.h"
 #include "core/tube.h"
 
 namespace crt
 {
 
-// The Native signal has the source's resolution: a pixel for each of the source's and a line for
-// each of its lines (of the original ones, where it was found enlarged), up to a limit. The beam
-// is scaled with it, so that spot and scanline keep their proportions.
-struct Signalled
-{
-    Settings settings;
-    Tube tube;
-};
+    //! The Native signal has the source's resolution: a pixel for each of the source's and a line for
+    //! each of its lines (of the original ones, where it was found enlarged), up to a limit. The beam
+    //! is scaled with it, so that spot and scanline keep their proportions.
+    struct Signalled
+    {
+        Settings m_settings;
+        Tube     m_tube;
+    };
 
-// Where the set keeps the source's shape, black goes at its sides or above and below. Left to
-// itself a 4:3 set takes whatever it is given and a widescreen one keeps the shape.
-void keepProportions(View& view, double sourceShape, const Tube& tube);
-// pictureFile: the view's card is a picture of the user's, sized like any source, not one of the
-// program's own. enlargement: how many times the source's pixels were found enlarged; 1 for none.
-Signalled signalled(const View& view, const Tube& tube, const Settings& settings, bool pictureFile, float enlargement);
+    //! Where the set keeps the source's shape, black goes at its sides or above and below. Left to
+    //! itself a 4:3 set takes whatever it is given and a widescreen one keeps the shape.
+    void keepProportions( View& view, double sourceShape, const Tube& tube );
+    //! pictureFile: the view's card is a picture of the user's, sized like any source, not one of the
+    //! program's own. enlargement: how many times the source's pixels were found enlarged; 1 for none.
+    Signalled signalled( const View& view, const Tube& tube, const Settings& settings, bool pictureFile, float enlargement );
 
 } // namespace crt
+
+#endif // CRTME_APP_PICTURE_H
