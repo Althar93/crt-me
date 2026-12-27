@@ -79,6 +79,7 @@ For pixel art, set the line count to match the game (usually 240), then line the
 | PAL (50 Hz, 288 or 240 lines), NTSC (60 Hz, 240 lines), Commodore 64 PAL or Native | Tray icon |
 | Colour bleed: off, typical (default), heavy. S-Video, composite and aerial only | Tray: *Effects* |
 | Rolling scan (**emulated, not simulated**), off by default | Tray: *Effects* |
+| Sharper large images, for twice their video memory | Tray: *Effects*, *High quality target (large VRAM cost)* |
 | Curved faceplate, halation, white point, glare (dark, dim or lit room) | Tray: *Effects* |
 | Faultless / typical / worn set, overscan, degauss | Tray: *Effects* |
 | Phosphor trails | Tray: *Effects* |
@@ -110,7 +111,7 @@ Runs the same tube on a picture file, without any capture, and writes the GPU ti
 .\build\Release\crt-me.exe --render in.png out.png 1920 1440
 ```
 
-Options: `--standard pal|ntsc|c64|native`, `--unit file.json`, `--snow`, `--frame`, `--buttons`, `--full`, `--lens X Y RADIUS`, `--hover N`, `--caption text`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--enlarged N` (the source is enlarged N times), `--lines 240|288`, `--interlaced` (480i or 576i, both fields averaged; `--one-field` for one), `--field N`, `--fields N` and `--separate` (below), `--tonemap off`, `--no-bloom`, `--grain 0|1|2|3`, `--exposure 2.5` (scales the light, to match a photograph), `--drive R G B` (each gun's drive, 50 to 150 per cent), `--nits 200` (adds the set's brightness in nits to the report, for a monitor whose white is 200), `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`.
+Options: `--standard pal|ntsc|c64|native`, `--unit file.json`, `--snow`, `--frame`, `--buttons`, `--full`, `--lens X Y RADIUS`, `--hover N`, `--caption text`, `--bleed 0|1|2`, `--condition faultless|typical|worn`, `--overscan`, `--trails`, `--no-trails`, `--rolling`, `--after earlier.png`, `--power-on s`, `--power-off s`, `--input rgb|svideo|composite|rf`, `--enlarged N` (the source is enlarged N times), `--lines 240|288`, `--interlaced` (480i or 576i, both fields averaged; `--one-field` for one), `--field N`, `--fields N` and `--separate` (below), `--tonemap off`, `--no-bloom`, `--grain 0|1|2|3`, `--exposure 2.5` (scales the light, to match a photograph), `--drive R G B` (each gun's drive, 50 to 150 per cent), `--nits 200` (adds the set's brightness in nits to the report, for a monitor whose white is 200), `--d65`, `--off`, `--signal 256`, `--flat`, `--no-halation`, `--room 0|1|2`, `--high-quality`.
 
 **Several fields:** `--fields N` draws `N` fields one after another and averages their light, as a screenshot does with four, so what changes from field to field (colour patterns, noise, interlace) blends as it does to the eye. Trails are left out of an average of more than one, which stands in for them; `N` is at most 64. With `--separate` each field is instead written to its own file, `out-000.png`, `out-001.png` and so on, with the clock, supply load and trails moving on a field at a time; `N` is then at most 600. An interlaced picture is an average of two fields unless told otherwise. A power-on or power-off moment stays where `--power-on` or `--power-off` puts it.
 
@@ -188,7 +189,7 @@ Locked, a pointer resting on the picture is hidden after two seconds and returns
 
 ## Benchmark
 
-The bug button at the top left, or *Debug > Benchmark: show FPS, latency and costs* in the tray menu, shows a panel at the bottom left of the window: FPS and latency, then the CPU cost, then the GPU cost. FPS is the frames the overlay draws a second, which falls when nothing changes. Latency is from a change on the screen being captured to its being shown, without the display's own delay; a still screen has none to measure.
+The bug button at the top left, or *Debug > Benchmark: show FPS, latency and costs* in the tray menu, shows a panel at the bottom left of the window: FPS, latency and video memory, then the CPU cost, then the GPU cost. FPS is the frames the overlay draws a second, which falls when nothing changes. Latency is from a change on the screen being captured to its being shown, without the display's own delay; a still screen has none to measure. VRAM is the graphics card's own memory that Windows counts against CRT-me: its pictures, its shaders and what it shows them with.
 
 The CPU cost is what a frame costs the processor in milliseconds, as one bar divided among the stages, with each stage's time and share listed below, the dearest first. It is CRT-me's own work on each captured frame, up to handing it to Windows. It covers only the frames the latency is measured on, and is part of that latency. Most of the latency is neither chart's: a finished picture waits for the compositor to take it and for the monitor's next refresh (16.7 ms apart at 60 Hz). The stages:
 

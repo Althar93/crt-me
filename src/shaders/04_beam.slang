@@ -5,7 +5,9 @@
 // The source's sample-and-hold signal after the video amplifier's Gaussian low-pass.
 float3 voltage(float u, int line)
 {
-    float sigma = max(spot.w, 0.01);
+    const float amplifierSigma = gun.spot.w;
+    const int samplesPerLine = int(optics.picture.w);
+    float sigma = max(amplifierSigma, 0.01);
     int centre = int(floor(u));
     // A fine source puts several of its pixels under the amplifier's blur. Samples are read to three
     // sigma each side, but never more than 8: beyond a sigma of 8/3 samples the blur is cut shorter,
@@ -19,7 +21,7 @@ float3 voltage(float u, int line)
     [loop] for (int i = centre - reach; i <= centre + reach; ++i)
     {
         float after = phi(float3((u - i - 1) / sigma)).x;
-        if (i >= 0 && i < int(picture.w)) // else blanking
+        if (i >= 0 && i < samplesPerLine) // else blanking
             v += source.Load(int3(i, line, 0)).rgb * (before - after);
         before = after;
     }
@@ -29,10 +31,16 @@ float3 voltage(float u, int line)
 [shader("fragment")]
 float4 linesMain(float4 position : SV_Position) : SV_Target
 {
-    float footprint = picture.w / target.x; // input samples per screen column
+    const float samplesPerLine = optics.picture.w;
+    const float outputWidth = frame.target.x;
+    const float horizontalSigma = gun.spot.z;
+    const float defocus = gun.faults.y;
+    const float3 drive = gun.drive.rgb;
+
+    float footprint = samplesPerLine / outputWidth; // input samples per screen column
     float u = position.x * footprint;
-    float across = 2.0 * position.x / target.x - 1.0;
-    float focus = spot.z * (1.0 + faults.y * across * across);
+    float across = 2.0 * position.x / outputWidth - 1.0;
+    float focus = horizontalSigma * (1.0 + defocus * across * across);
     float sigma = sqrt(focus * focus + footprint * footprint / 12.0);
     int line = int(position.y);
 
@@ -43,7 +51,7 @@ float4 linesMain(float4 position : SV_Position) : SV_Target
         float t = k * 0.6;
         float weight = exp(-0.5 * t * t);
         // Gun transfer: light is proportional to voltage to the power 2.4 (BT.1886).
-        current += weight * pow(max(voltage(u + t * sigma, line) * drive.rgb, 0.0), 2.4);
+        current += weight * pow(max(voltage(u + t * sigma, line) * drive, 0.0), 2.4);
         total += weight;
     }
     return float4(current / total, 1);

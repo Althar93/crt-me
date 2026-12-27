@@ -4,7 +4,9 @@
 // left at white, as a set is adjusted, so the mid tones gain a touch of green and blue.
 float3 saturated(float3 drive)
 {
-    float3 k = float3(0.0, phosphor.x, phosphor.y);
+    const float greenSaturation = screen.phosphor.x;
+    const float blueSaturation = screen.phosphor.y;
+    float3 k = float3(0.0, greenSaturation, blueSaturation);
     return drive * (1.0 + k) / (1.0 + k * drive);
 }
 
@@ -12,11 +14,12 @@ float3 saturated(float3 drive)
 // out from the middle: at the centre the beam meets the mask head on, and the frame holds the edges.
 float3 domed(float3 e, float2 uv)
 {
-    if (wear.x <= 0.0)
+    const float doming = screen.wear.x;
+    if (doming <= 0.0)
         return e;
     float2 heat = dome.SampleLevel(linearClamp, uv, 0).rg;
     float side = uv.x - 0.5;
-    float amount = saturate(wear.x * max(heat.r - heat.g, 0.0) * sin(3.14159265 * saturate(2.0 * abs(side))));
+    float amount = saturate(doming * max(heat.r - heat.g, 0.0) * sin(3.14159265 * saturate(2.0 * abs(side))));
     return lerp(e, side > 0.0 ? e.brg : e.gbr, amount);
 }
 
@@ -38,11 +41,13 @@ float mottle(float2 mm, float pixel, float size, float seed)
 // when magnified. Sizes and strength are assumed.
 float grain(float2 uv, float2 footprint)
 {
-    if (phosphor.w <= 0.0)
+    const float strength = screen.phosphor.w;
+    const float2 pictureSize = optics.picture.xy; // mm
+    if (strength <= 0.0)
         return 1.0;
-    float2 mm = uv * picture.xy;
-    float pixel = max(footprint.x * picture.x, 0.01);
-    return 1.0 + phosphor.w * (mottle(mm, pixel, 0.7, 11.0) + mottle(mm, pixel, 0.25, 12.0)
+    float2 mm = uv * pictureSize;
+    float pixel = max(footprint.x * pictureSize.x, 0.01);
+    return 1.0 + strength * (mottle(mm, pixel, 0.7, 11.0) + mottle(mm, pixel, 0.25, 12.0)
                                + mottle(mm, pixel, 0.11, 13.0));
 }
 
@@ -50,35 +55,51 @@ float grain(float2 uv, float2 footprint)
 // the raster moves over it.
 float3 tube(float2 uv, float2 footprint)
 {
+    const float convergence = gun.faults.x;
+    const float defocus = gun.faults.y;
+    const float breathing = gun.faults.z;
+    const float2 pictureSize = optics.picture.xy; // mm
+    const float2 overscan = frame.overscan.xy;
+    const float2 rasterSize = gun.power.xy;
+    const float signalLines = frame.sizes.w;
+    const float gain = gun.light.x;
+    const float fieldOffset = gun.light.y;
+    const float darkSigma = gun.spot.x;
+    const float brightSigma = gun.spot.y;
+    const float lineJitter = gun.faults2.w;
+    const float fieldNumber = video.carrier.w;
+    const float burnIn = screen.wear.y;
+    const float scatter = screen.phosphor.z;
+
     float2 c = uv - 0.5;
     float corner = 2.0 * dot(c, c); // 0 in the centre, 1 in the corners
     float current = load.Load(int3(0, 0, 0)).r;
     float2 at = raster(uv);
 
     // The three guns miss each other, more toward the corners.
-    float2 miss = 0.5 * faults.x * c / 0.5 * corner * float2(1.0, picture.x / picture.y);
+    float2 miss = 0.5 * convergence * c / 0.5 * corner * float2(1.0, pictureSize.x / pictureSize.y);
     float3 u = at.x + float3(miss.x, 0.0, -miss.x);
     float3 v = at.y + float3(miss.y, 0.0, -miss.y);
 
-    float2 size = footprint * (1.0 - 2.0 * overscan.xy) / max(power.xy, 0.001);
-    float height = size.y * sizes.w; // scanlines covered by this screen pixel
-    float3 y = v * sizes.w - light.y; // line n is centred at n + 0.5
+    float2 size = footprint * (1.0 - 2.0 * overscan) / max(rasterSize, 0.001);
+    float height = size.y * signalLines; // scanlines covered by this screen pixel
+    float3 y = v * signalLines - fieldOffset; // line n is centred at n + 0.5
     int nearest = int(floor(y.g));
-    float widen = (1.0 + faults.y * corner) * (1.0 + 4.0 * faults.z * current);
+    float widen = (1.0 + defocus * corner) * (1.0 + 4.0 * breathing * current);
 
     float3 emission = 0;
     for (int n = nearest - 3; n <= nearest + 3; ++n)
     {
-        if (n < 0 || n >= int(sizes.w))
+        if (n < 0 || n >= int(signalLines))
             continue;
-        float row = (n + 0.5) / sizes.w;
-        float jitter = faults2.w * (hash(float3(n, carrier.w, 3.0)) - 0.5);
+        float row = (n + 0.5) / signalLines;
+        float jitter = lineJitter * (hash(float3(n, fieldNumber, 3.0)) - 0.5);
         float3 beam = float3(source.SampleLevel(linearClamp, float2(u.r + jitter, row), 0).r,
                              source.SampleLevel(linearClamp, float2(u.g + jitter, row), 0).g,
                              source.SampleLevel(linearClamp, float2(u.b + jitter, row), 0).b);
         // Nothing is drawn outside the signal.
         beam *= saturate(u / size.x + 0.5) * saturate((1.0 - u) / size.x + 0.5);
-        float3 sigma = lerp(float3(spot.x), float3(spot.y), sqrt(saturate(beam))) * widen;
+        float3 sigma = lerp(float3(darkSigma), float3(brightSigma), sqrt(saturate(beam))) * widen;
         beam = saturated(beam);
         float3 d = y - (n + 0.5);
         float3 share = phi((d + 0.5 * height) / sigma) - phi((d - 0.5 * height) / sigma);
@@ -89,12 +110,12 @@ float3 tube(float2 uv, float2 footprint)
     float mean = maskOpen();
     float2 covered = saturate(uv / footprint + 0.5) * saturate((1.0 - uv) / footprint + 0.5);
     float3 slots = slotMask(uv, footprint);
-    float3 lit = emission * slots * light.x;
+    float3 lit = emission * slots * gain;
     // Worn phosphor gives less, and the coating's unevenness is in the light it gives.
-    if (wear.y > 0.0)
-        lit *= 1.0 - wear.y * saturate(burn.SampleLevel(linearClamp, uv, 0).rgb);
+    if (burnIn > 0.0)
+        lit *= 1.0 - burnIn * saturate(burn.SampleLevel(linearClamp, uv, 0).rgb);
     lit *= grain(uv, footprint);
     // Electrons bounced off the mask and the inside of the tube land anywhere, mask or no mask.
-    lit += phosphor.z * current * mean * light.x;
+    lit += scatter * current * mean * gain;
     return lit * covered.x * covered.y * damperShadow(uv, footprint);
 }

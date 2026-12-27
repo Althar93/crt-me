@@ -5,6 +5,7 @@
 // four samples per colour cycle it needs a windowed sinc to keep the colour's size and phase.
 float delayedSignal(int x, int line, float delay)
 {
+    const int samplesPerLine = int(frame.sizes.x); // in the decoding pass
     float at = x - delay;
     int first = int(floor(at)) - 3;
     float sum = 0, total = 0;
@@ -14,7 +15,7 @@ float delayedSignal(int x, int line, float delay)
         float a = 3.14159265 * (abs(d) < 1e-4 ? 1e-4 : d);
         float weight = sin(a) / a * (0.54 + 0.46 * cos(a / 4.0));
         int column = first + i;
-        float2 wire = column >= 0 && column < int(sizes.x) ? source.Load(int3(column, line, 0)).rg : float2(0.0);
+        float2 wire = column >= 0 && column < samplesPerLine ? source.Load(int3(column, line, 0)).rg : float2(0.0);
         sum += weight * (wire.r + wire.g);
         total += weight;
     }
@@ -24,21 +25,30 @@ float delayedSignal(int x, int line, float delay)
 // What arrives at the set: r = luma (S-Video only), g = the signal the chroma circuit sees.
 float2 received(int x, int line)
 {
-    if (x < 0 || x >= int(sizes.x) || line < 0)
+    const int samplesPerLine = int(frame.sizes.x); // in this pass
+    const int connection = int(video.carrier.z);
+    const float cyclesPerSample = video.carrier.x;
+    const float fieldPhase = video.carrier.y;
+    const float fieldNumber = video.carrier.w;
+    const float noise = video.rf.x;
+    const float ghostLevel = video.rf.y;
+    const float ghostDelay = video.rf.z;
+    const float soundBeat = video.rf.w;
+    const float soundBeatRatio = gun.supply.z; // to the subcarrier
+    if (x < 0 || x >= samplesPerLine || line < 0)
         return float2(0.0); // blanking
     float2 wire = source.Load(int3(x, line, 0)).rg;
-    int connection = int(carrier.z);
     if (connection == 1)
         return wire;
     float v = wire.r + wire.g;
     if (connection == 3)
     {
-        v = (v + rf.y * delayedSignal(x, line, rf.z)) / (1.0 + rf.y);
+        v = (v + ghostLevel * delayedSignal(x, line, ghostDelay)) / (1.0 + ghostLevel);
         // Gaussian noise (Box-Muller), new every field.
-        float a = max(hash(float3(x, line, carrier.w)), 1e-4);
-        float b = hash(float3(line, carrier.w + 17.0, x));
-        v += rf.x * sqrt(-2.0 * log(a)) * cos(6.2831853 * b);
-        v += rf.w * sin(6.2831853 * frac(x * supply.z * carrier.x + line * 0.37 + carrier.y));
+        float a = max(hash(float3(x, line, fieldNumber)), 1e-4);
+        float b = hash(float3(line, fieldNumber + 17.0, x));
+        v += noise * sqrt(-2.0 * log(a)) * cos(6.2831853 * b);
+        v += soundBeat * sin(6.2831853 * frac(x * soundBeatRatio * cyclesPerSample + line * 0.37 + fieldPhase));
     }
     return float2(v, v);
 }
@@ -52,13 +62,15 @@ float2 received(int x, int line)
 float tunerStatic(int x, int line)
 {
     const int reach = 8;
+    const float fieldNumber = video.carrier.w;
+    const float ifCutoff = video.tuning.z;
     float2 sum = 0;
     float power_ = 0;
     [loop] for (int n = -reach; n <= reach; ++n)
     {
-        float a = max(hash(float3(x + n, line, carrier.w + 31.0)), 1e-4);
-        float b = hash(float3(line, carrier.w + 59.0, x + n));
-        float h = lowPass(n, tuning.z, reach);
+        float a = max(hash(float3(x + n, line, fieldNumber + 31.0)), 1e-4);
+        float b = hash(float3(line, fieldNumber + 59.0, x + n));
+        float h = lowPass(n, ifCutoff, reach);
         sum += h * sqrt(-2.0 * log(a)) * float2(cos(6.2831853 * b), sin(6.2831853 * b));
         power_ += h * h;
     }
@@ -76,19 +88,22 @@ static float delayShift = 0.0;
 // is the opposite way on alternate lines.
 float2 demodulated(int x, int line)
 {
-    float angle = subcarrier(x, line) + colourError.x + delayShift;
+    const float phaseError = video.colourError.x;
+    float angle = subcarrier(x, line) + phaseError + delayShift;
     return 2.0 * received(x, line).g * float2(sin(angle), vSwitch(line) * cos(angle));
 }
 
 // U and V as an ideal decoder gets them: a sharp filter that takes no time.
 float2 idealColour(int x, int line)
 {
-    int reach = standard.y > 0.5 ? 13 : 24;
+    const bool pal = video.standard.y > 0.5;
+    const float chromaCutoff = video.bands.y;
+    int reach = pal ? 13 : 24;
     float2 sum = 0;
     float total = 0;
     [loop] for (int n = -reach; n <= reach; ++n)
     {
-        float h = lowPass(n, bands.y, reach);
+        float h = lowPass(n, chromaCutoff, reach);
         sum += h * demodulated(x + n, line);
         total += h;
     }
@@ -99,28 +114,36 @@ float2 idealColour(int x, int line)
 // edge, and ringing a little. The weights are worked out in core/chroma.h.
 float2 setColour(int x, int line)
 {
+    const int firstTap = int(video.colourFilter.x);
+    const int tapCount = int(video.colourFilter.y);
     float2 sum = 0;
-    [loop] for (int i = 0; i < int(colourFilter.y); ++i)
-        sum += chromaTaps[i / 4][i % 4] * demodulated(x + int(colourFilter.x) + i, line);
+    [loop] for (int i = 0; i < tapCount; ++i)
+        sum += video.chromaTaps[i / 4][i % 4] * demodulated(x + firstTap + i, line);
     return sum;
 }
 
-// sizes.x is samples per line in this pass. Output: decoded RGB voltage.
+// frame.sizes.x is samples per line in this pass. Output: decoded RGB voltage.
 [shader("fragment")]
 float4 decodeMain(float4 position : SV_Position) : SV_Target
 {
     int x = int(position.x);
     int line = int(position.y);
-    bool pal = standard.y > 0.5;
-    bool filtered = colourFilter.y > 0.0;
+    const bool pal = video.standard.y > 0.5;
+    const bool filtered = video.colourFilter.y > 0.0; // the set has colour circuits of its own
+    const int connection = int(video.carrier.z);
+    const float cyclesPerSample = video.carrier.x;
+    const float delayedSize = video.colourError.y;
+    const float delayedPhaseError = video.colourError.z;
+    const float snow = video.tuning.x; // tuner static
+    const float2 lineAndRows = float2(frame.sizes.x, frame.sizes.w); // samples per line, signal lines
     float2 here = idealColour(x, line); // also what brightness is cleared of, below
 
     float y = received(x, line).r;
-    if (int(carrier.z) != 1)
+    if (connection != 1)
     {
         // One wire: the set traps the subcarrier out of brightness with a notch filter
         // (second order, Q 1.5), run here over the samples leading up to this one.
-        float w = 6.2831853 * carrier.x;
+        float w = 6.2831853 * cyclesPerSample;
         float alpha = sin(w) / 3.0, c = 2.0 * cos(w);
         float in1 = 0, in2 = 0, out1 = 0, out2 = 0;
         [loop] for (int n = x - 24; n <= x; ++n)
@@ -140,20 +163,20 @@ float4 decodeMain(float4 position : SV_Position) : SV_Target
     // and leaves a little less colour. An imperfect line leaves lines unalike: Hanover bars.
     if (pal && line > 0)
     {
-        delayShift = colourError.z;
+        delayShift = delayedPhaseError;
         float2 before = filtered ? setColour(x, line - 1) : idealColour(x, line - 1);
-        uv = (uv + colourError.y * before) / (1.0 + colourError.y);
+        uv = (uv + delayedSize * before) / (1.0 + delayedSize);
     }
     float r = y + uv.y / 0.877;
     float b = y + uv.x / 0.492;
     float g = (y - 0.299 * r - 0.114 * b) / 0.587;
     float3 rgb = float3(r, g, b);
-    if (tuning.x > 0.0)
+    if (snow > 0.0)
     {
         // With no colour burst to find, the set switches its colour off. Its own lettering is
         // added after the detector, so it stays readable.
-        float4 lettering = caption.SampleLevel(linearClamp, position.xy / float2(sizes.x, sizes.w), 0);
-        rgb = lerp(rgb, lerp(float3(tunerStatic(x, line)), lettering.rgb, lettering.a), tuning.x);
+        float4 lettering = caption.SampleLevel(linearClamp, position.xy / lineAndRows, 0);
+        rgb = lerp(rgb, lerp(float3(tunerStatic(x, line)), lettering.rgb, lettering.a), snow);
     }
     return float4(rgb, 1);
 }

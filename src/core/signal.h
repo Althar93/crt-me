@@ -1,6 +1,7 @@
 //! Broadcast colour standards and receiver defects. No OS or GPU code here.
 #ifndef CRTME_CORE_SIGNAL_H
 #define CRTME_CORE_SIGNAL_H
+
 #include <cmath>
 
 #include "core/tube.h"
@@ -27,6 +28,7 @@ namespace crt
         double m_lowpassQ;    //!< above 0.7 it overshoots, ringing after an edge
         double m_lateSeconds; //!< colour arriving after brightness
     };
+
     //! For Settings::m_bleed 1 and 2; 0 is an ideal decoder.
     inline constexpr ColourCircuit kColourCircuits[] = { { 1.0e6, 1.3e6, 0.7, 0.25e-6 }, { 0.6e6, 0.8e6, 0.9, 0.60e-6 } };
 

@@ -1,6 +1,7 @@
 //! Text is held wide in memory; files hold it as UTF-8.
 #ifndef CRTME_CORE_TEXT_H
 #define CRTME_CORE_TEXT_H
+
 #include <filesystem>
 #include <string>
 

@@ -459,6 +459,10 @@ namespace crt
                 {
                     settings.m_bleed = std::clamp( _wtoi( argv[++i] ), 0, 2 );
                 }
+                else if ( option == L"--high-quality" )
+                {
+                    settings.m_highQuality = true;
+                }
                 else if ( option == L"--overscan" )
                 {
                     settings.m_overscan = true;
@@ -592,7 +596,7 @@ namespace crt
                     spent[i] = 0.05 + 0.1 * double( ( i * 5 ) % kCpuStages );
                 }
                 int        tall  = 0;
-                const auto chart = drawChart( spent, made, L"FPS 60\nLatency 12.3 ms", tall );
+                const auto chart = drawChart( spent, made, L"FPS 60\nLatency 12.3 ms\nVRAM 123 MB", tall );
                 renderer.setChart( chart, UINT( kChartWidth ), UINT( tall ) );
             }
             if ( !caption.empty() )

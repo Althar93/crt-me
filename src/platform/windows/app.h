@@ -131,6 +131,7 @@ namespace crt
             kMenuTypical,
             kMenuWorn,
             kMenuOverscan,
+            kMenuHighQuality,
             kMenuTrails,
             kMenuDegauss,
             kMenuMatchPixels,
@@ -247,7 +248,7 @@ namespace crt
             ULONGLONG                       m_aboutSince      = 0; //!< when the About card went up; 0 while it is down
             crt::ShakeMeter                 m_shake;
             crt::UnitSwitch                 m_switched;        //!< by the unit last picked
-            bool                            m_readout = false; //!< frames a second and latency, on the picture
+            bool                            m_readout = false; //!< frames a second, latency and video memory, on the picture
             std::wstring                    m_readoutText;
             std::wstring                    m_captionText;
             CpuTimes                        m_cpuTimes{}; //!< as the panel last charted them

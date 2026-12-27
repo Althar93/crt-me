@@ -3,6 +3,7 @@
     python tools/ab.py before     keep a copy of the build as it is now
     (change the code and build)
     python tools/ab.py compare    render everything with both, and write a page to look through
+                                  (--after=--high-quality gives an option to the changed build only)
 
 Both sides are drawn by the offline renderer (crt-me --render), not the running app. It covers
 window sizes to 4K, signal widths, every signal, standard and TV unit, the magnifying glass and
@@ -53,6 +54,18 @@ def pattern(width, height):
     return path
 
 
+def ramps():
+    """Smooth grey, red, green and blue, over the whole range and over its dark end, to show banding."""
+    path = AB / "in" / "ramps.png"
+    if not path.exists():
+        picture = np.zeros((240, 320, 3), np.uint8)
+        for row, (colour, top) in enumerate((c, t) for t in (255, 48) for c in ((1, 1, 1), (1, 0, 0), (0, 1, 0), (0, 0, 1))):
+            picture[row * 30:(row + 1) * 30] = (np.arange(320) * top // 319)[:, None] * np.array(colour)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(picture).save(path)
+    return path
+
+
 def cases():
     """(group, source image, window width and height, render options) for every comparison."""
     c64 = ROOT / "testcards" / "c64-pal.png"
@@ -96,6 +109,17 @@ def cases():
         for connection in ("rgb", "composite"):
             yield "condition", pattern(320, 240), (1440, 1080), ["--condition", condition, "--input", connection]
     yield "condition", pattern(640, 480), (1440, 1080), ["--interlaced", "--input", "rgb"]
+    for unit in ("default", "sony-kv-13m51", "commodore-1084s", "sony-pvm-14m4u"):
+        for connection in ("rgb", "composite"):
+            yield "ramps", ramps(), (1440, 1080), ["--unit", UNITS / f"{unit}.json", "--input", connection]
+    # The room reflected in the glass, which shows most round a dark picture.
+    black = AB / "in" / "black.png"
+    black.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (320, 240)).save(black)
+    for unit in ("default", "sony-kv-13m51", "commodore-1084s", "sony-cpd-g420", "brandt-55170rh"):
+        for light in (1, 2):   # Dim and Bright
+            for source in (black, games[0]):
+                yield "room", source, (1440, 1080), ["--unit", UNITS / f"{unit}.json", "--room", light]
 
 
 def words(options):
@@ -115,12 +139,12 @@ def words(options):
     return ", ".join(said)
 
 
-def compare_one(number, case):
+def compare_one(number, case, extra):
     """Renders a case with both builds. The result is a row for the page, or None if either failed."""
     group, source, (width, height), options = case
     name = f"{number:04d}.png"
     for side, program in (("before", AB / "build" / "crt-me.exe"), ("after", BUILD / "crt-me.exe")):
-        command = [program, "--render", source, AB / side / name, width, height, *options]
+        command = [program, "--render", source, AB / side / name, width, height, *options, *(extra if side == "after" else [])]
         done = subprocess.run([str(part) for part in command], capture_output=True, timeout=300)
         if done.returncode or not (AB / side / name).exists():
             return None
@@ -133,7 +157,7 @@ def compare_one(number, case):
             "over2": int((changed > 2).sum()), "x": int(x), "y": int(y)}
 
 
-def compare():
+def compare(extra):
     if not (AB / "build" / "crt-me.exe").exists():
         sys.exit("Nothing to compare with. Run: python tools/ab.py before (and then change and build)")
     for side in ("before", "after", "diff"):
@@ -142,7 +166,7 @@ def compare():
     every = list(cases())
     print(f"Comparing {len(every)} cases with the offline renderer...", flush=True)
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        results = list(pool.map(compare_one, range(len(every)), every))
+        results = list(pool.map(compare_one, range(len(every)), every, [extra] * len(every)))
     failed = [every[i] for i, row in enumerate(results) if row is None]
     rows = sorted((row for row in results if row), key=lambda row: (-row["max"], -row["changed"]))
 
@@ -167,8 +191,10 @@ def compare():
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("step", choices=["before", "compare"])
-    if parser.parse_args().step == "compare":
-        return compare()
+    parser.add_argument("--after", action="append", default=[], help="a render option for the changed build only; may be repeated")
+    args = parser.parse_args()
+    if args.step == "compare":
+        return compare(args.after)
     if not (BUILD / "crt-me.exe").exists():
         sys.exit("Build the program first.")
     # The program and what it loads; not the screenshots and settings that collect beside it.

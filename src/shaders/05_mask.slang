@@ -26,7 +26,7 @@ float3 pulses(float x, float3 start, float width, float period, float step)
 // Unbroken vertical stripes, as in a Trinitron.
 float3 grille(float2 at, float2 step)
 {
-    float fill = mask.z;
+    const float fill = screen.mask.z;
     float3 start = float3(0.0, 1.0, 2.0) / 3.0 + (1.0 - fill) / 6.0;
     return max(pulses(at.x, start, fill / 3.0, 1.0, step.x), 0.0);
 }
@@ -47,7 +47,8 @@ float disc(float x)
 // summed as waves so that detail the display cannot show fades out instead of aliasing.
 float3 dots(float2 at, float2 step)
 {
-    float radius = mask.z / (2.0 * 1.7320508);
+    const float fill = screen.mask.z;
+    float radius = fill / (2.0 * 1.7320508);
     float mean = 3.14159265 * radius * radius / 0.8660254;
     float unit = 6.2831853 / 0.8660254; // length of the shortest wave vector
     float2 first = unit * float2(0.8660254, -0.5), second = unit * float2(0.0, 1.0);
@@ -70,7 +71,8 @@ float3 dots(float2 at, float2 step)
 // The columns of one triad and the next are half a slot out of step.
 float3 slotStrip(float2 at, float2 step, float3 left, float wide, float tall)
 {
-    float shorter = 0.5 * (mask.w - tall); // taken off each end, so that the middle stays put
+    const float slotFill = screen.mask.w;
+    float shorter = 0.5 * (slotFill - tall); // taken off each end, so that the middle stays put
     float evenRows = pulses(at.y, float3(shorter), tall, 1.0, step.y).x;
     float oddRows = pulses(at.y, float3(0.5 + shorter), tall, 1.0, step.y).x;
     return pulses(at.x, left, wide, 2.0, step.x) * evenRows +
@@ -80,22 +82,24 @@ float3 slotStrip(float2 at, float2 step, float3 left, float wide, float tall)
 // The staggered slot mask.
 float3 slots(float2 at, float2 step)
 {
-    float fill = mask.z;
-    float slot = mask.w;
+    const float fill = screen.mask.z;
+    const float slot = screen.mask.w;
+    const float rounding = screen.slotEnds.x;
+    const float pitchRatio = screen.slotEnds.y; // triad pitch over slot pitch
     float wide = fill / 3.0;
     float3 start = float3(0.0, 1.0, 2.0) / 3.0 + (1.0 - fill) / 6.0;
-    float radius = slotEnds.x * wide / 2.0; // of the corners, in triads
+    float radius = rounding * wide / 2.0; // of the corners, in triads
     // A corner smaller than a screen pixel cannot be seen: square ends then, shortened to pass as
     // much light, and no extra work.
     if (radius <= step.x)
-        return max(slotStrip(at, step, start, wide, slot - 0.8584 * radius * radius * slotEnds.y / wide), 0.0);
+        return max(slotStrip(at, step, start, wide, slot - 0.8584 * radius * radius * pitchRatio / wide), 0.0);
     // Rounded ends, as a middle strip and two narrower ones down each side, each as long as the
     // round end is on average across it, so that the lit area is exactly right.
     float3 sum = slotStrip(at, step, start + radius, wide - 2.0 * radius, slot);
     float cuts[2] = { 0.0434, 0.3858 }; // of the radius
     for (int i = 0; i < 2; ++i)
     {
-        float tall = slot - 2.0 * cuts[i] * radius * slotEnds.y;
+        float tall = slot - 2.0 * cuts[i] * radius * pitchRatio;
         float in_ = radius * (0.5 - 0.5 * i); // from the slot's edge
         sum += slotStrip(at, step, start + in_, radius / 2.0, tall) +
                slotStrip(at, step, start + wide - in_ - radius / 2.0, radius / 2.0, tall);
@@ -106,12 +110,14 @@ float3 slots(float2 at, float2 step)
 // Whichever mask the set has, at one screen pixel, per colour.
 float3 slotMask(float2 uv, float2 footprint)
 {
-    float2 at = uv * mask.xy; // triads and slot periods
-    float2 step = footprint * mask.xy;
+    const float2 periods = screen.mask.xy; // triads across, slot periods down
+    const float maskKind = screen.unit.x;
+    float2 at = uv * periods; // triads and slot periods
+    float2 step = footprint * periods;
     float3 pattern;
-    if (unit.x > 1.5)
+    if (maskKind > 1.5)
         pattern = dots(at, step);
-    else if (unit.x > 0.5)
+    else if (maskKind > 0.5)
         pattern = grille(at, step);
     else
         pattern = slots(at, step);
@@ -121,23 +127,30 @@ float3 slotMask(float2 uv, float2 footprint)
 // The share of the screen that glows, for one colour. As maskOpen() in core/tube.h.
 float maskOpen()
 {
-    if (unit.x > 1.5)
-        return 0.3023 * mask.z * mask.z;
-    if (unit.x > 0.5)
-        return mask.z / 3.0;
-    float corner = slotEnds.x * mask.z / 6.0;
-    return mask.z / 3.0 * mask.w - 0.8584 * corner * corner * slotEnds.y;
+    const float maskKind = screen.unit.x;
+    const float fill = screen.mask.z;
+    const float slotFill = screen.mask.w;
+    const float rounding = screen.slotEnds.x;
+    const float pitchRatio = screen.slotEnds.y;
+    if (maskKind > 1.5)
+        return 0.3023 * fill * fill;
+    if (maskKind > 0.5)
+        return fill / 3.0;
+    float corner = rounding * fill / 6.0;
+    return fill / 3.0 * slotFill - 0.8584 * corner * corner * pitchRatio;
 }
 
 // The shadows of the wires that steady an aperture grille. Their width and depth are assumed.
 float damperShadow(float2 uv, float2 footprint)
 {
+    const int wires = int(screen.unit.z);
+    const float pictureHeight = optics.picture.y; // mm
     float shadow = 1.0;
-    for (int i = 0; i < int(unit.z); ++i)
+    for (int i = 0; i < wires; ++i)
     {
-        float at = unit.z > 1.5 ? (i + 1.0) / 3.0 : 2.0 / 3.0;
-        float sigma = max(0.05, 0.5 * footprint.y * picture.y); // mm
-        float d = (uv.y - at) * picture.y;
+        float at = wires > 1 ? (i + 1.0) / 3.0 : 2.0 / 3.0;
+        float sigma = max(0.05, 0.5 * footprint.y * pictureHeight); // mm
+        float d = (uv.y - at) * pictureHeight;
         shadow -= 0.2 * (0.05 / sigma) * exp(-d * d / (2.0 * sigma * sigma));
     }
     return shadow;

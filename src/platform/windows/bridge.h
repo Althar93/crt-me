@@ -1,5 +1,6 @@
 #ifndef CRTME_PLATFORM_WINDOWS_BRIDGE_H
 #define CRTME_PLATFORM_WINDOWS_BRIDGE_H
+
 //! Where Direct3D 11, which Windows hands us captured frames and takes finished ones through, meets
 //! the Vulkan renderer: textures both can see, and a fence that says whose turn it is.
 #include <d3d11_4.h>

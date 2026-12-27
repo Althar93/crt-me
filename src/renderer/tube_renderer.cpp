@@ -1,35 +1,84 @@
 #include "renderer/tube_renderer.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstring>
 
 namespace crt
 {
 
+    namespace
+    {
+        //! The nearest 16-bit float to a value that is not negative; brighter than it holds is held to its most.
+        std::uint16_t toHalf( float value )
+        {
+            value = std::clamp( value, 0.0f, 65504.0f );
+            if ( value < 0x1p-14f ) // too small for an exponent: counted in steps of 2^-24
+            {
+                return std::uint16_t( std::lrint( value * 0x1p24f ) );
+            }
+            // Rounded at the last bit kept, and the exponent moved from a bias of 127 to one of 15.
+            return std::uint16_t( ( std::bit_cast<std::uint32_t>( value ) + 0x1000u - 0x38000000u ) >> 13 );
+        }
+    } // namespace
+
     void TubeRenderer::create( const Gpu& gpu, VkCommandBuffer commands, const ShaderLoader& shader, const HdrImage& room )
     {
         m_gpu = gpu;
         m_passes.create( gpu, commands, sizeof( FrameParams ) );
         const std::pair<const char*, VkPipeline*> passes[]{
-            { "signalMain", &m_signalPass },      { "linesMain", &m_linesPass },   { "haloEmissionMain", &m_haloEmissionPass },
+            { "signalMain", &m_signalPass },      { "haloEmissionMain", &m_haloEmissionPass },
             { "haloMain", &m_haloPass },          { "encodeMain", &m_encodePass }, { "decodeMain", &m_decodePass },
             { "supplyMain", &m_supplyPass },      { "trailMain", &m_trailPass },   { "domeMain", &m_domePass },
-            { "burnMain", &m_burnPass },          { "faceMain", &m_facePass },     { "bloomAcrossMain", &m_bloomAcrossPass },
-            { "bloomDownMain", &m_bloomDownPass } };
+            { "burnMain", &m_burnPass } };
+
         for ( auto [entry, pipeline] : passes )
         {
             *pipeline = m_passes.pipeline( shader, "vsMain", entry, VK_FORMAT_R16G16B16A16_SFLOAT );
         }
+
+        // Three channels of 11, 11 and 10 bits in four bytes, where the card can draw to that.
+        VkFormatProperties packed{};
+        vkGetPhysicalDeviceFormatProperties( gpu.m_physical, VK_FORMAT_B10G11R11_UFLOAT_PACK32, &packed );
+        constexpr VkFormatFeatureFlags kNeeded =
+            VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+        m_packedFormat = ( packed.optimalTilingFeatures & kNeeded ) == kNeeded ? VK_FORMAT_B10G11R11_UFLOAT_PACK32 : VK_FORMAT_R16G16B16A16_SFLOAT;
+
+        const std::pair<const char*, VkPipeline*> large[]{ { "linesMain", m_linesPass },
+                                                           { "faceMain", m_facePass },
+                                                           { "bloomAcrossMain", m_bloomAcrossPass },
+                                                           { "bloomDownMain", m_bloomDownPass } };
+        for ( auto [entry, pipelines] : large )
+        {
+            pipelines[0] = m_passes.pipeline( shader, "vsMain", entry, m_packedFormat );
+            pipelines[1] = m_passes.pipeline( shader, "vsMain", entry, VK_FORMAT_R16G16B16A16_SFLOAT );
+        }
+
         m_tubePass       = m_passes.pipeline( shader, "vsMain", "tubeMain", VK_FORMAT_B8G8R8A8_UNORM );
         m_linearTubePass = m_passes.pipeline( shader, "vsMain", "tubeMain", VK_FORMAT_R32G32B32A32_SFLOAT );
 
-        const std::size_t bytes = room.m_rgba.size() * sizeof( float );
-        m_panoramaUpload.create( gpu, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT );
-        std::memcpy( m_panoramaUpload.data(), room.m_rgba.data(), bytes );
-        m_panorama.create( gpu, commands, std::uint32_t( room.m_width ), std::uint32_t( room.m_height ), VK_FORMAT_R32G32B32A32_SFLOAT );
-        m_panorama.copyFrom( commands, m_panoramaUpload.buffer() );
+        // Kept in ordinary memory until the room is first lit. Half floats hold a Radiance picture's
+        // eight bits of precision, and take half the memory.
+        m_roomPixels.resize( room.m_rgba.size() );
+        std::transform( room.m_rgba.begin(), room.m_rgba.end(), m_roomPixels.begin(), toHalf );
+        m_roomWidth  = std::uint32_t( room.m_width );
+        m_roomHeight = std::uint32_t( room.m_height );
         m_roomMean = room.m_meanLuminance;
+    }
+
+    void TubeRenderer::preparePanorama( VkCommandBuffer commands )
+    {
+        if ( m_panorama.image() )
+        {
+            return;
+        }
+        const std::size_t bytes = m_roomPixels.size() * sizeof( std::uint16_t );
+        m_panoramaUpload.create( m_gpu, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT );
+        std::memcpy( m_panoramaUpload.data(), m_roomPixels.data(), bytes );
+        m_panorama.create( m_gpu, commands, m_roomWidth, m_roomHeight, VK_FORMAT_R16G16B16A16_SFLOAT );
+        m_panorama.copyFrom( commands, m_panoramaUpload.buffer() );
+        m_roomPixels = {};
     }
 
     void TubeRenderer::prepareGlass( VkCommandBuffer commands, const Tube& tube )
@@ -50,14 +99,14 @@ namespace crt
         m_kernel.copyFrom( commands, m_kernelUpload.buffer() );
     }
 
-    void TubeRenderer::ensure( VkCommandBuffer commands, GpuImage& image, std::uint32_t width, std::uint32_t height )
+    void TubeRenderer::ensure( VkCommandBuffer commands, GpuImage& image, std::uint32_t width, std::uint32_t height, VkFormat format )
     {
-        if ( image.image() && image.width() == width && image.height() == height )
+        if ( image.image() && image.width() == width && image.height() == height && image.format() == format )
         {
             return;
         }
         // Cleared as it is made: the supply and trail images are read before they are first written.
-        image.create( m_gpu, commands, width, height, VK_FORMAT_R16G16B16A16_SFLOAT );
+        image.create( m_gpu, commands, width, height, format );
     }
 
     void TubeRenderer::pass( VkCommandBuffer commands, Stage stage, VkPipeline pipeline, VkImageView input, const GpuImage& output, VkImageView second,
@@ -80,15 +129,24 @@ namespace crt
         const FrameParams   p      = frameParams( input, tube, settings, { targets.m_pictureWidth, targets.m_pictureHeight, m_roomMean }, width, height );
         // The signal-rate passes and bloom have values of their own to work out.
         const Signal        signal      = signalFor( settings.m_standard );
-        const bool          encoded     = p.m_carrier[2] != float( Connection::Rgb );
+        const bool          encoded     = p.m_video.m_carrier[2] != float( Connection::Rgb );
         const std::uint32_t lineSamples = encoded ? signal.m_samplesPerLine : settings.m_signalWidth;
-        const bool          bloomed     = p.m_tone[3] > 0;
+        const bool          bloomed     = p.m_frame.m_tone[3] > 0;
         m_timer                         = targets.m_timer;
+
+        // The scanlines, face and bloom are the large images: their format and the pipelines to match.
+        const int      high  = settings.m_highQuality ? 1 : 0;
+        const VkFormat large = high ? VK_FORMAT_R16G16B16A16_SFLOAT : m_packedFormat;
 
         m_passes.constants( commands, &p );
         for ( std::uint32_t slot = 0; slot < PassSet::kSlots; ++slot )
         {
             m_passes.bind( slot, VK_NULL_HANDLE );
+        }
+        // With the room dark there is no reflection, and the blank stays bound.
+        if ( settings.m_room > 0 )
+        {
+            preparePanorama( commands );
         }
         m_passes.bind( 3, m_panorama.view() );
         m_passes.bind( 6, targets.m_lettering );
@@ -99,7 +157,7 @@ namespace crt
         if ( settings.m_enabled )
         {
             ensure( commands, m_signal, settings.m_signalWidth, settings.m_signalHeight );
-            ensure( commands, m_lines, width, settings.m_signalHeight );
+            ensure( commands, m_lines, width, settings.m_signalHeight, large );
             pass( commands, Stage::Source, m_signalPass, targets.m_picture, m_signal );
             VkImageView video = m_signal.view();
             if ( encoded )
@@ -108,16 +166,16 @@ namespace crt
                 ensure( commands, m_decoded, lineSamples, settings.m_signalHeight );
                 // Those two passes read their line length from target.x and sizes.x.
                 FrameParams stage = p;
-                stage.m_target[0] = float( lineSamples );
+                stage.m_frame.m_target[0] = float( lineSamples );
                 m_passes.constants( commands, &stage );
                 pass( commands, Stage::Encode, m_encodePass, video, m_wire );
-                stage.m_sizes[0] = float( lineSamples );
+                stage.m_frame.m_sizes[0] = float( lineSamples );
                 m_passes.constants( commands, &stage );
                 pass( commands, Stage::Decode, m_decodePass, m_wire.view(), m_decoded );
                 video = m_decoded.view();
                 m_passes.constants( commands, &p );
             }
-            pass( commands, Stage::Lines, m_linesPass, video, m_lines );
+            pass( commands, Stage::Lines, m_linesPass[high], video, m_lines );
             last = m_lines.view();
 
             if ( settings.m_trails || settings.m_faintTail )
@@ -141,7 +199,7 @@ namespace crt
                 m_domeIndex ^= 1;
                 FrameParams stage = p;
                 // The first frame starts warmed to what it shows, so that a still picture is settled.
-                stage.m_wear[0] = m_domeFresh ? 1.0f : float( 1.0 - std::exp( -input.m_seconds / 3.0 ) );
+                stage.m_screen.m_wear[0] = m_domeFresh ? 1.0f : float( 1.0 - std::exp( -input.m_seconds / 3.0 ) );
                 m_domeFresh     = false;
                 m_passes.constants( commands, &stage );
                 pass( commands, Stage::Doming, m_domePass, last, m_dome[m_domeIndex], m_dome[m_domeIndex ^ 1].view(), current );
@@ -164,7 +222,7 @@ namespace crt
                     m_burnIndex ^= 1;
                     FrameParams stage = p;
                     // Minutes, where a real tube takes months.
-                    stage.m_wear[1] = float( 1.0 - std::exp( -m_burnWaited / 90.0 ) );
+                    stage.m_screen.m_wear[1] = float( 1.0 - std::exp( -m_burnWaited / 90.0 ) );
                     m_burnWaited    = 0;
                     m_passes.constants( commands, &stage );
                     pass( commands, Stage::BurnIn, m_burnPass, last, m_burn[m_burnIndex], m_burn[m_burnIndex ^ 1].view() );
@@ -185,12 +243,12 @@ namespace crt
         m_passes.bind( 5, settings.m_burnIn ? m_burn[m_burnIndex].view() : VK_NULL_HANDLE );
         if ( bloomed )
         {
-            ensure( commands, m_face, width, height );
-            ensure( commands, m_spread[0], width, height );
-            ensure( commands, m_spread[1], width, height );
-            pass( commands, Stage::Face, m_facePass, last, m_face, halo, current );
-            pass( commands, Stage::BloomAcross, m_bloomAcrossPass, m_face.view(), m_spread[0] );
-            pass( commands, Stage::BloomDown, m_bloomDownPass, m_spread[0].view(), m_spread[1] );
+            ensure( commands, m_face, width, height, large );
+            ensure( commands, m_spread[0], width, height, large );
+            ensure( commands, m_spread[1], width, height, large );
+            pass( commands, Stage::Face, m_facePass[high], last, m_face, halo, current );
+            pass( commands, Stage::BloomAcross, m_bloomAcrossPass[high], m_face.view(), m_spread[0] );
+            pass( commands, Stage::BloomDown, m_bloomDownPass[high], m_spread[0].view(), m_spread[1] );
             m_passes.bind( 8, m_face.view() );
             m_passes.bind( 9, m_spread[1].view() );
         }

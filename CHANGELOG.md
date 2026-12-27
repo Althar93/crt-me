@@ -2,6 +2,12 @@
 
 CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork.
 
+## Unreleased
+
+- The scanline, face and bloom images are now packed into half the video memory, at some cost to fine detail. *Effects*, *High quality target (large VRAM cost)* keeps them as they were; `--high-quality` does the same for `--render`.
+- The benchmark shows how much video memory the program is using, below the latency.
+- The room's panorama is put on the graphics card only once the room is lit, and takes half the memory it did.
+
 ## 0.8.0 (27 December 2026)
 
 - The CRT picture is now drawn with Vulkan rather than Direct3D 11, so the graphics card and its driver must support Vulkan 1.3. Direct3D is still used to capture the screen and show the result.

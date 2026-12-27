@@ -38,6 +38,7 @@ namespace crt
             number( "blueDrivePercent", t.m_drive[2], 50, 150 );
             flag( "curvedGlass", t.m_curved );
             flag( "halation", t.m_halation );
+            flag( "highQualityTargets", t.m_highQuality );
             flag( "overscan", t.m_overscan );
             flag( "phosphorTrails", t.m_trails );
             flag( "rollingScan", t.m_rollingScan );

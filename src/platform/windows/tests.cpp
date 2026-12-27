@@ -652,7 +652,7 @@ namespace crt
             // The figures come up on the picture, and go again.
             setReadout( true );
             run( 1500 );
-            const bool figures = app.m_readoutText.find( L"FPS " ) == 0 && app.m_readoutText != L"FPS --\nLatency -- ms";
+            const bool figures = app.m_readoutText.find( L"FPS " ) == 0 && app.m_readoutText != L"FPS --\nLatency -- ms\nVRAM -- MB";
             fprintf( report, "readout=%d (%ls)\n", figures, app.m_readoutText.substr( 0, app.m_readoutText.find( L'\n' ) ).c_str() );
             pass = pass && figures;
             setReadout( false );

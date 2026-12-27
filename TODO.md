@@ -20,6 +20,7 @@ Anything worth a look. Add a line; tick it or delete it when done.
 - [ ] Linux support.
 - [ ] Metal renderer, for macOS. Not anytime soon.
 - [ ] RGB and hue controls for the set.
+- [x] Smaller render targets: scanline, face and bloom images packed as `VK_FORMAT_B10G11R11_UFLOAT_PACK32`, with *High quality target (large VRAM cost)* in the tray for 16-bit floats. Signal and decoded images stay 16-bit: packing them changed up to 152 of 255 and saved almost nothing.
 - [ ] Screen glow outside the set.
 - [ ] Remove Reinhard.
 - [ ] Revisit `"source"` in unit files: `match` is a confusing name, and `keep` and `stretch` are unused. A `"followSource": true` flag may be enough.

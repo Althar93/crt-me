@@ -15,25 +15,30 @@ float lowPass(int n, float cutoff, int reach)
 // Subcarrier angle. Only the fraction of a cycle matters.
 float subcarrier(int sampleIndex, int line)
 {
-    return 6.2831853 * frac((sampleIndex + 0.5) * carrier.x + line * standard.x + carrier.y);
+    const float cyclesPerSample = video.carrier.x;
+    const float fieldPhase = video.carrier.y;
+    const float linePhase = video.standard.x;
+    return 6.2831853 * frac((sampleIndex + 0.5) * cyclesPerSample + line * linePhase + fieldPhase);
 }
 
 // PAL inverts the V component's phase on alternate lines. NTSC does not.
 float vSwitch(int line)
 {
-    return standard.y > 0.5 && (line & 1) != 0 ? -1.0 : 1.0;
+    const bool pal = video.standard.y > 0.5;
+    return pal && (line & 1) != 0 ? -1.0 : 1.0;
 }
 
 // The source's colour averaged over one signal sample, which lasts `width` source pixels.
 // Taking the nearest pixel instead would give equal pixels unequal durations.
 float3 sampleSource(int sampleIndex, int line, float width)
 {
+    const int signalWidth = int(frame.sizes.z);
     float start = sampleIndex * width, end = start + width;
     float3 sum = 0;
     [loop] for (int column = int(floor(start)); column < int(ceil(end)); ++column)
     {
         float share = (min(end, column + 1.0) - max(start, float(column))) / width;
-        if (column >= 0 && column < int(sizes.z)) // outside the picture is black
+        if (column >= 0 && column < signalWidth) // outside the picture is black
             sum += share * source.Load(int3(column, line, 0)).rgb;
     }
     return sum;
@@ -45,8 +50,13 @@ float4 encodeMain(float4 position : SV_Position) : SV_Target
 {
     int x = int(position.x);
     int line = int(position.y);
-    float toPixel = sizes.z / target.x; // target.x is samples per line in this pass
-    bool pal = standard.y > 0.5;
+    const float signalWidth = frame.sizes.z;
+    const float samplesPerLine = frame.target.x; // what the target holds in this pass
+    const bool pal = video.standard.y > 0.5;
+    const float lumaCutoff = video.bands.x;
+    const float firstColourCutoff = video.standard.z;
+    const float secondColourCutoff = video.standard.w;
+    float toPixel = signalWidth / samplesPerLine;
     float2 axis = pal ? float2(0.0, 1.0) : float2(0.544639, 0.838671); // sin, cos of 33 degrees
     int reach = pal ? 13 : 24;          // NTSC's narrow filters need more taps
     float3 sum = 0, total = 0;
@@ -57,8 +67,8 @@ float4 encodeMain(float4 position : SV_Position) : SV_Target
         float2 uv = float2(0.492 * (rgb.b - y), 0.877 * (rgb.r - y));
         // PAL carries U and V as they are; NTSC turns them into I and Q.
         float2 pair = pal ? uv : float2(-uv.x * axis.x + uv.y * axis.y, uv.x * axis.y + uv.y * axis.x);
-        float3 weight = float3(abs(n) <= 8 ? lowPass(n, bands.x, 8) : 0.0,
-                               lowPass(n, standard.z, reach), lowPass(n, standard.w, reach));
+        float3 weight = float3(abs(n) <= 8 ? lowPass(n, lumaCutoff, 8) : 0.0,
+                               lowPass(n, firstColourCutoff, reach), lowPass(n, secondColourCutoff, reach));
         sum += weight * float3(y, pair);
         total += weight;
     }

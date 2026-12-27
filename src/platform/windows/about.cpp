@@ -279,7 +279,7 @@ namespace crt
             fill( dc, 0, 0, kChartWidth, figuresTall, RGB( 15, 15, 15 ) );
             for ( std::size_t n = 0; n < lines.size(); ++n )
             {
-                write( dc, kEdge, 3 + int( n ) * kRow, RGB( 120, 255, 120 ), lines[n].c_str() );
+                write( dc, kEdge, 3 + int( n ) * kRow, RGB( 255, 230, 0 ), lines[n].c_str() );
             }
             int y = figuresTall;
             for ( const Cost& cost : costs )

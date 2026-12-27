@@ -1,8 +1,10 @@
 #ifndef CRTME_RENDERER_TUBE_RENDERER_H
 #define CRTME_RENDERER_TUBE_RENDERER_H
+
 //! The tube on the GPU: a picture that is already an image goes in, and the set showing it is drawn
 //! into another. Nothing here knows of windows, capture or files.
 #include <array>
+#include <vector>
 
 #include "core/frame_params.h"
 #include "core/hdr_image.h"
@@ -66,22 +68,29 @@ namespace crt
         {
             return m_halationTotal;
         }
+
         double halationTruncated() const
         {
             return m_halationTruncated;
         }
 
       private:
-        void ensure( VkCommandBuffer commands, GpuImage& image, std::uint32_t width, std::uint32_t height );
-        void pass( VkCommandBuffer commands, Stage stage, VkPipeline pipeline, VkImageView input, const GpuImage& output, VkImageView second = VK_NULL_HANDLE,
-                   VkImageView third = VK_NULL_HANDLE );
+        void ensure( VkCommandBuffer commands, GpuImage& image, std::uint32_t width, std::uint32_t height, VkFormat format = VK_FORMAT_R16G16B16A16_SFLOAT );
+        void pass( VkCommandBuffer commands, Stage stage, VkPipeline pipeline, VkImageView input, const GpuImage& output, VkImageView second = VK_NULL_HANDLE, VkImageView third = VK_NULL_HANDLE );
+        void preparePanorama( VkCommandBuffer commands ); //!< on the card from the first time it is wanted
         void prepareGlass( VkCommandBuffer commands, const Tube& tube );
 
         Gpu        m_gpu;
         GpuTimer*  m_timer = nullptr; //!< of the frame being recorded
         PassSet    m_passes;
+
+        //! Of the passes that fill large images: packed, and at high quality.
+        VkPipeline m_linesPass[2]{};
+        VkPipeline m_facePass[2]{};
+        VkPipeline m_bloomAcrossPass[2]{};
+        VkPipeline m_bloomDownPass[2]{};
+        VkFormat   m_packedFormat = VK_FORMAT_UNDEFINED; //!< of the large images, below high quality
         VkPipeline m_signalPass{};
-        VkPipeline m_linesPass{};
         VkPipeline m_encodePass{};
         VkPipeline m_decodePass{};
         VkPipeline m_supplyPass{};
@@ -90,9 +99,6 @@ namespace crt
         VkPipeline m_burnPass{};
         VkPipeline m_haloEmissionPass{};
         VkPipeline m_haloPass{};
-        VkPipeline m_facePass{};
-        VkPipeline m_bloomAcrossPass{};
-        VkPipeline m_bloomDownPass{};
         VkPipeline m_tubePass{};
         VkPipeline m_linearTubePass{}; //!< to the screen's kind of image, and to floats
 
@@ -108,6 +114,7 @@ namespace crt
         GpuImage m_burn[2];
         GpuImage m_face;
         GpuImage m_spread[2]; //!< for bloom
+
         int      m_domeIndex  = 0;
         int      m_burnIndex  = 0;
         bool     m_domeFresh  = true;
@@ -119,6 +126,11 @@ namespace crt
         GpuImage             m_panorama;
         GpuBuffer            m_kernelUpload;
         GpuBuffer            m_panoramaUpload;
+
+        std::vector<std::uint16_t> m_roomPixels; //!< the panorama as half floats, until it is on the card
+        std::uint32_t              m_roomWidth  = 0;
+        std::uint32_t              m_roomHeight = 0;
+
         std::array<float, 6> m_kernelShape{}; //!< what the kernel was worked out for
         float                m_roomMean          = 1;
         double               m_halationTotal     = 0;

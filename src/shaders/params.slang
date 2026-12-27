@@ -1,42 +1,87 @@
-// Values and textures the program hands to every pass. Layout must match FrameParams in
-// core/frame_params.h.
+// Values and textures the program hands to every pass. The values are grouped by what they are
+// about. Layout must match FrameParams in core/frame_params.h: the same groups, fields and order.
+
+// Where things are: the source, the signal and the output, and how the output is handed back.
+struct FrameLayoutParams
+{
+    float4 crop;            // source region. xy: origin, zw: size (source pixels)
+    float4 sizes;           // xy: source size, zw: signal size. In decodeMain x: samples per line
+    float4 target;          // xy: output size (in encodeMain x: samples per line), z: CRT enabled, w: unused
+    float4 edge;            // x: reach of the black around the picture as it clears (mm, 0: solid black),
+                            // y: unused, zw: share of the source region, across and down, that is source
+    float4 overscan;        // x: share of the picture hidden at each side, y: at the top and bottom, zw: unused
+    float4 lens;            // magnifying glass. xy: centre, z: radius (output pixels, 0: none), w: unused
+    float4 tone;            // x: hand out linear light (a reference render), y: tone map (0: none,
+                            // 1: Reinhard, 2: Khronos PBR Neutral), z: 1 / Reinhard's white point squared
+                            // (0: none), w: bloom sigma (output pixels, 0: none)
+};
+
+// The signal on the cable, and the set's circuits that decode it.
+struct VideoParams
+{
+    float4 carrier;         // x: subcarrier cycles per sample, y: field phase (cycles),
+                            // z: connection (0: RGB, 1: S-Video, 2: composite, 3: RF), w: field number
+    float4 standard;        // x: line phase (cycles), y: PAL, z: encoder first colour cut-off,
+                            // w: encoder second colour cut-off (cycles per sample)
+    float4 bands;           // x: luma cut-off, y: chroma cut-off (cycles per sample), zw: unused
+    float4 rf;              // x: noise, y: ghost level, z: ghost delay (samples), w: sound beat level
+    float4 tuning;          // x: static, y: muted, z: IF cut-off (cycles per sample), w: unused
+    float4 colourError;     // x: decoder phase error (radians), y: delayed line's size,
+                            // z: delayed line's phase error (radians), w: unused
+    float4 colourFilter;    // the set's colour circuits. x: offset of the first weight,
+                            // y: how many weights (0: ideal), zw: unused
+    float4 chromaTaps[16];  // the weights of colourFilter, four to a row
+};
+
+// The electron gun: its beam, its deflection, its supply and their faults.
+struct GunParams
+{
+    float4 spot;            // beam's sigma. x: dark, y: bright (lines), z: horizontal, w: video amplifier
+                            // (input samples)
+    float4 drive;           // rgb: gain on the voltage at the red, green and blue guns, w: unused
+    float4 light;           // x: gain, y: field's offset (lines, 0 when progressive),
+                            // z: rolling scan depth, w: rolling scan position
+    float4 supply;          // x: supply smoothing, y: unused, z: sound beat / subcarrier,
+                            // w: source rows to a scanline (0: fill them)
+    float4 faults;          // x: convergence (picture widths), y: defocus, z: breathing, w: limiter
+    float4 faults2;         // x: pincushion, y: tilt, z: hum, w: line jitter (picture widths)
+    float4 power;           // x: raster width, y: raster height, z: brightness, w: degauss
+    float4 collapse;        // switching off. x: glow, y: spread (mm), z: beams apart (mm), w: time (s)
+};
+
+// The mask and the phosphors behind it.
+struct ScreenParams
+{
+    float4 mask;            // x: triads across, y: slot periods down, z: stripe fill, w: slot fill
+    float4 slotEnds;        // x: rounding of the slots' ends (0: square, 1: half circles),
+                            // y: triad pitch over slot pitch, zw: unused
+    float4 unit;            // x: mask kind (0: slot, 1: grille, 2: dot),
+                            // y: faceplate (0: sphere, 1: cylinder, 2: flat), z: damper wires, w: unused
+    float4 phosphor;        // x: saturation of green, y: of blue, z: electron scatter, w: grain
+    float4 wear;            // x: doming (in domeMain: its share of this frame), y: burn-in (likewise),
+                            // z: faint tail's level, w: faint tail's decay
+    float4 trail;           // rgb: light carried over to the next field, w: unused
+    float4 toRed, toGreen, toBlue;  // phosphor light to linear sRGB (rgb)
+};
+
+// The glass in front, the viewer and the room.
+struct OpticsParams
+{
+    float4 view;            // xy: apparent picture size on the front plane (mm), z: eye distance,
+                            // w: face radius (mm)
+    float4 glass;           // x: thickness (mm), y: refractive index, z: curved, w: halation
+    float4 halation;        // x: halation image width, y: height, z: kernel radius (texels), w: unused
+    float4 picture;         // xy: picture size (mm), z: unused, w: samples per line into linesMain
+    float4 room;            // x: ambient radiance, y: panorama scale, z: tint transmission, w: phosphor albedo
+};
 
 cbuffer Params : register(b0)
 {
-    float4 crop;                    // source region: origin.xy, size.xy
-    float4 sizes;                   // source.xy, signal.xy
-    float4 target;                  // output.xy, CRT enabled
-    float4 mask;                    // triads across, slot periods down, stripe fill, slot fill
-    float4 spot;                    // dark sigma, bright sigma (lines); horizontal, amp sigma (input samples)
-    float4 light;                   // gain, field's offset (lines, 0 when progressive), rolling scan depth, its position
-    float4 toRed, toGreen, toBlue;  // phosphor light to linear sRGB
-    float4 view;                    // apparent picture size on the front plane (mm).xy, eye distance, face radius
-    float4 glass;                   // thickness, refractive index, curved, halation
-    float4 room;                    // ambient radiance, panorama scale, tint transmission, phosphor albedo
-    float4 picture;                 // picture size (mm).xy, halation kernel radius, samples per line into linesMain
-    float4 carrier;                 // subcarrier cycles per sample, field phase (cycles), connection, field number
-    float4 rf;                      // noise, ghost level, ghost delay (samples), sound beat level
-    float4 bands;                   // luma, chroma cut-off (cycles per sample)
-    float4 faults;                  // convergence (picture widths), defocus, breathing, limiter
-    float4 faults2;                 // pincushion, tilt, hum, line jitter (picture widths)
-    float4 power;                   // raster width, height, brightness, degauss
-    float4 collapse;                // switching off: glow, spread (mm), beams apart (mm); time (s)
-    float4 supply;                  // supply smoothing, unused, sound beat / subcarrier, source rows to a scanline (0: fill them)
-    float4 trail;                   // light carried over to the next field, per colour
-    float4 standard;                // line phase (cycles), PAL, encoder first and second colour cut-off
-    float4 colourFilter;            // the set's colour circuits: offset of the first weight, how many (0: ideal)
-    float4 unit;                    // mask kind (slot, grille, dot), faceplate (sphere, cylinder, flat), damper wires
-    float4 edge;                    // shadow: how far the black around the picture reaches (mm, 0 for solid black); unused; share of the source region, across and down, that is source
-    float4 phosphor;                // saturation of green and of blue, electron scatter, grain
-    float4 wear;                    // doming (in domeMain: its share of this frame), burn-in (likewise), tail level and decay
-    float4 tuning;                  // static, muted, IF cut-off (cycles per sample)
-    float4 colourError;             // decoder phase error (radians), delayed line's size, its phase error (radians)
-    float4 slotEnds;                // rounding of the slots' ends (0 square, 1 half circles), triad pitch over slot pitch
-    float4 lens;                    // magnified part of the picture: centre.xy (output pixels), radius (0: none)
-    float4 tone;                    // x 1: hand out linear light (a reference render); y tone map: 1 Reinhard, 2 Khronos PBR Neutral; z 1/Reinhard's white point squared (0: none); w bloom sigma (output pixels, 0: none)
-    float4 drive;                   // gain on the voltage at the red, green and blue guns
-    float4 overscan;                // share of the picture hidden at each side, and at the top and bottom
-    float4 chromaTaps[16];          // the weights of colourFilter, four to a row
+    FrameLayoutParams frame;
+    VideoParams       video;
+    GunParams         gun;
+    ScreenParams      screen;
+    OpticsParams      optics;
 };
 
 Texture2D<float4> source   : register(t0);  // each pass reads its input here

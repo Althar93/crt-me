@@ -394,6 +394,7 @@ namespace crt
         colour.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
         colour.loadOp      = VK_ATTACHMENT_LOAD_OP_LOAD;
         colour.storeOp     = VK_ATTACHMENT_STORE_OP_STORE;
+
         VkRenderingInfo rendering{ VK_STRUCTURE_TYPE_RENDERING_INFO };
         rendering.renderArea = { { 0, 0 }, { width, height } };
         rendering.layerCount = rendering.colorAttachmentCount = 1;

@@ -330,7 +330,7 @@ namespace crt
             app.m_renderer.setChart( chart, UINT( kChartWidth ), UINT( height ) );
         }
 
-        // Twice a second: what each stage costs the GPU and the CPU, the frames drawn a second, and the middle delay from a change on the screen
+        // Twice a second: what each stage costs the GPU and the CPU, the frames drawn a second, the video memory in use, and the middle delay from a change on the screen
         // being captured to its being shown here. A still screen captures nothing, so has no delay.
         void updateReadout()
         {
@@ -364,7 +364,10 @@ namespace crt
                 std::nth_element( delays.begin(), delays.begin() + delays.size() / 2, delays.end() );
                 swprintf_s( text, L"FPS %.0f\nLatency %.1f ms", fps, delays[delays.size() / 2] * 1000 );
             }
-            app.m_readoutText  = text;
+            // What the graphics card holds for the whole program, Vulkan's and Direct3D's alike.
+            wchar_t memory[32];
+            swprintf_s( memory, L"\nVRAM %.0f MB", app.m_renderer.videoMemoryBytes() / 1048576.0 );
+            app.m_readoutText  = std::wstring( text ) + memory;
             app.m_readoutSince = now;
             app.m_readoutDraws = 0;
             // With nothing drawn, the last costs stand.
@@ -391,7 +394,7 @@ namespace crt
         void setReadout( bool on )
         {
             app.m_readout      = on;
-            app.m_readoutText  = L"FPS --\nLatency -- ms";
+            app.m_readoutText  = L"FPS --\nLatency -- ms\nVRAM -- MB";
             app.m_readoutSince = seconds();
             app.m_readoutDraws = 0;
             app.m_samples.clear();

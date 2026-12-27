@@ -159,6 +159,7 @@ namespace crt
                        item( kMenuCurved, L"Curved faceplate", s.m_curved );
                        item( kMenuHalation, L"Halation", s.m_halation );
                        item( kMenuOverscan, L"Overscan (as much as the set's)", s.m_overscan );
+                       item( kMenuHighQuality, L"High quality target (large VRAM cost)", s.m_highQuality );
                        item( kMenuWarmUp, L"Realistic warm-up", app.m_realWarmUp );
                        item( kMenuShutDown, L"Realistic shut-down", app.m_realShutDown );
                        item( kMenuDegauss, L"Degauss", false );
@@ -455,6 +456,9 @@ namespace crt
                 break;
             case kMenuWorn:
                 app.m_settings.m_condition = crt::Condition::Worn;
+                break;
+            case kMenuHighQuality:
+                app.m_settings.m_highQuality = !app.m_settings.m_highQuality;
                 break;
             case kMenuOverscan:
                 app.m_settings.m_overscan = !app.m_settings.m_overscan;
