@@ -23,11 +23,10 @@ bool readUnit(const std::filesystem::path& file, Unit& unit, std::wstring& error
     return parseUnit(text, unit, error);
 }
 
-// The shape of the picture of the set in use. Sizes within a whisker of 4:3 are exactly that.
+// The shape of the picture of the set in use.
 double pictureAspect()
 {
-    const double shape = double(app.tube.widthMm) / app.tube.heightMm;
-    return std::abs(shape - 4.0 / 3.0) < 0.02 ? 4.0 / 3.0 : shape;
+    return aspectOf(app.tube);
 }
 
 // Gives a locked window the shape of a newly chosen set: the same height about the same centre,
@@ -101,24 +100,12 @@ bool freeShape()
     return app.unit.tube.fit == crt::Fit::Match && !app.separateFrames;
 }
 
-// A signal standard brings its line count with it, and the C64's its pixels across.
 void setStandard(crt::Standard standard)
 {
-    crt::Settings& s = app.settings;
-    s.standard = standard;
-    if (standard == crt::Standard::C64Pal)
-    {
-        s.signalHeight = 288;
-        s.signalWidth = 410; // the VIC-II's pixels across the active line
-    }
-    else if (standard != crt::Standard::Native)
-    {
-        s.signalWidth = 320;
-        s.signalHeight = standard == crt::Standard::Ntsc ? 240 : 288;
-    }
+    applyStandard(app.settings, standard);
     // The enlargement found still holds; this standard's size is what to go back to.
-    app.chosenWidth = s.signalWidth;
-    app.chosenHeight = s.signalHeight;
+    app.chosenWidth = app.settings.signalWidth;
+    app.chosenHeight = app.settings.signalHeight;
     app.lookedAt = {};
 }
 
@@ -128,25 +115,10 @@ void applyUnit(const Unit& unit)
     const double before = pictureAspect();
     app.unit = unit;
     app.tube = unit.tube;
-    if (!(unit.inputs & (1u << int(app.settings.connection))))
+    app.settings.connection = takenConnection(unit, app.settings.connection);
+    if (const crt::Standard standard = takenStandard(unit, app.settings.standard); standard != app.settings.standard)
     {
-        for (const crt::Connection input : {crt::Connection::Composite, crt::Connection::SVideo, crt::Connection::Rgb, crt::Connection::Rf})
-        {
-            if (unit.inputs & (1u << int(input)))
-            {
-                app.settings.connection = input;
-                break;
-            }
-        }
-    }
-    if (!(unit.signals & (1u << int(app.settings.standard))))
-    {
-        int standard = 0;
-        while (standard < 3 && !(unit.signals & (1u << standard)))
-        {
-            ++standard;
-        }
-        setStandard(crt::Standard(standard));
+        setStandard(standard);
     }
     if (!matchSource() && pictureAspect() != before && !freeShape())
     {
@@ -168,12 +140,6 @@ void chooseUnit(const std::wstring& file)
     app.unitFile = file;
     app.unitStamp = file.empty() ? std::filesystem::file_time_type{} : std::filesystem::last_write_time(unitsFolder() / file, ignored);
     applyUnit(unit);
-}
-
-// Which of the choices a set has this one is, as "2/4".
-std::wstring placeAmong(unsigned offered, int chosen)
-{
-    return std::to_wstring(std::popcount(offered & ((2u << chosen) - 1))) + L"/" + std::to_wstring(std::popcount(offered & 15u));
 }
 
 // The standard's name. Its lines are the source's business, and are told there.
@@ -215,7 +181,7 @@ std::wstring choiceCaption(Button button)
         const int down = file ? int(app.image.height) : in.bottom - in.top;
         const std::wstring input = std::to_wstring(across) + L" x " + std::to_wstring(down);
         const View view = currentView();
-        const crt::Settings sent = signalled(view, app.tube, app.settings).settings;
+        const crt::Settings sent = signalled(view, app.tube, app.settings, file, sourceEnlargement()).settings;
         if (!app.settings.enabled)
         {
             return L"Source\n" + input;
@@ -253,73 +219,34 @@ std::wstring choiceCaption(Button button)
 // The signal button: on to the next standard the set in use takes, saying which.
 void nextSignal(int way)
 {
-    for (int step = 1; step <= 4; ++step)
+    const int standard = nextOffered(app.unit.signals, int(app.settings.standard), way);
+    if (standard < 0)
     {
-        const int standard = (int(app.settings.standard) + way * step + 4) % 4;
-        if (app.unit.signals & (1u << standard))
-        {
-            if (standard != int(app.settings.standard))
-            {
-                setStandard(crt::Standard(standard));
-            }
-            showCaption(choiceCaption(kSignalButton));
-            redraw();
-            return;
-        }
+        return;
     }
+    if (standard != int(app.settings.standard))
+    {
+        setStandard(crt::Standard(standard));
+    }
+    showCaption(choiceCaption(kSignalButton));
+    redraw();
 }
 
 // Choosing a set by hand, which may switch the input too: unlike chooseUnit, which also serves to
 // restore what was saved.
 void pickUnit(const std::wstring& file)
 {
-    const int was = app.unit.picks;
-    const bool wasNative = app.unit.native;
-    // The standard wanted is the one in use, unless the last set switched to it.
-    crt::Standard wanted = app.settings.standard;
-    if (int(wanted) == app.standardForced || (wasNative && wanted == crt::Standard::Native))
-    {
-        wanted = app.standardBefore >= 0 ? crt::Standard(app.standardBefore) : crt::Standard::Pal;
-    }
+    const int lastPicks = app.unit.picks;
+    const crt::Standard wanted = standardWanted(app.switched, app.unit, app.settings.standard);
     chooseUnit(file);
     if (app.unitFile != file)
     {
         return; // it would not read
     }
-    const int picks = app.unit.picks;
-    if (picks >= 0)
+    const crt::Standard standard = settleSwitch(app.switched, app.unit, lastPicks, wanted, app.settings.connection);
+    if (standard != app.settings.standard)
     {
-        if (was < 0)
-        {
-            app.inputBefore = int(app.settings.connection);
-        }
-        app.settings.connection = crt::Connection(picks);
-    }
-    else if (was >= 0 && app.inputBefore >= 0 && int(app.settings.connection) == was && (app.unit.inputs & (1u << app.inputBefore)))
-    {
-        app.settings.connection = crt::Connection(app.inputBefore);
-    }
-    // What the set takes: its own choice, else what was wanted, else the first it has.
-    int want = int(wanted);
-    if (app.unit.native)
-    {
-        want = int(crt::Standard::Native);
-    }
-    else if (!(app.unit.signals & (1u << want)))
-    {
-        for (want = 0; want < 3 && !(app.unit.signals & (1u << want));)
-        {
-            ++want;
-        }
-    }
-    app.standardForced = want == int(wanted) ? -1 : want;
-    if (app.standardForced >= 0)
-    {
-        app.standardBefore = int(wanted);
-    }
-    if (want != int(app.settings.standard))
-    {
-        setStandard(crt::Standard(want));
+        setStandard(standard);
     }
     redraw();
 }
@@ -327,17 +254,14 @@ void pickUnit(const std::wstring& file)
 // The cable button: on to the next input the set in use has, saying which.
 void nextInput(int way)
 {
-    for (int step = 1; step <= 4; ++step)
+    const int input = nextOffered(app.unit.inputs, int(app.settings.connection), way);
+    if (input < 0)
     {
-        const int input = (int(app.settings.connection) + way * step + 4) % 4;
-        if (app.unit.inputs & (1u << input))
-        {
-            app.settings.connection = crt::Connection(input);
-            showCaption(choiceCaption(kInputButton));
-            redraw();
-            return;
-        }
+        return;
     }
+    app.settings.connection = crt::Connection(input);
+    showCaption(choiceCaption(kInputButton));
+    redraw();
 }
 
 // Every set in the order it is offered: the default, and then the other files by name.

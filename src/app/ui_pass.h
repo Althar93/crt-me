@@ -1,12 +1,11 @@
 #pragma once
 // Draws the program's own marks over the tube's picture: handles, frames, buttons and the like
 // (shaders/ui/overlay.slang).
+#include "app/view.h"
 #include "renderer/gpu.h"
 
 namespace crt
 {
-
-struct View;
 
 class UiPass
 {

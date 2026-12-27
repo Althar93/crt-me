@@ -17,118 +17,16 @@ long long currentField()
     return static_cast<long long>(seconds() * crt::signalFor(app.settings.standard).fieldsPerSecond);
 }
 
-crt::PowerState powerState(double now)
-{
-    const double since = now - app.switchedAt;
-    crt::PowerState state = app.powered ? crt::poweringOn(since)
-                                        // Without the shut-down the set is simply already off.
-                                        : crt::poweringOff(app.realShutDown ? since : std::max(since, crt::kPowerOffSeconds + 0.01));
-    const double ringing = now - app.degaussedAt;
-    if (app.powered && ringing < 2.0)
-    {
-        state.degauss = std::max(state.degauss, float(std::exp(-ringing / 0.4)));
-    }
-    // Knocked about, by being dragged or going to or from full screen, the scan is thrown off and
-    // settles again, rippling, much as at warm-up (emulated: a real set knows nothing of its window).
-    const double jolted = now - app.disturbedAt;
-    if (app.powered && jolted < kJoltSeconds)
-    {
-        const float fading = app.disturbance * float(std::exp(-jolted / 0.18));
-        // By the clock, so that it goes on swinging while the knocks keep coming.
-        const float swing = fading * float(std::cos(now * 30.0));
-        state.height *= 1.0f - 0.12f * swing;
-        state.width *= 1.0f + 0.05f * swing;
-        state.brightness *= 1.0f - 0.35f * fading;
-        state.degauss = std::max(state.degauss, 0.8f * fading);
-    }
-    return state;
-}
-
-// Dots, noise, hum, the supply and switching all change while the screen is still.
 bool animating()
 {
-    if (!app.ready || !app.settings.enabled || !IsWindowVisible(app.hwnd))
-    {
-        return false;
-    }
-    const double now = seconds();
-    if (now - app.retunedAt < kSnowSeconds + 0.1)
-    {
-        return true;
-    }
-    if (now - app.switchedAt < (app.powered ? crt::kPowerOnSeconds : crt::kPowerOffSeconds) + 0.2)
-    {
-        return true;
-    }
-    if (!app.powered)
-    {
-        return false;
-    }
-    if (now - app.disturbedAt < kJoltSeconds + 0.1)
-    {
-        return true;
-    }
-    return app.settings.interlacing() // the other field is due even on a still picture
-           || app.settings.connection == crt::Connection::Composite || app.settings.connection == crt::Connection::Rf ||
-           app.settings.condition != crt::Condition::Ideal || app.settings.trails || app.settings.wearPercent || app.settings.faintTail ||
-           app.settings.doming || app.settings.burnIn || app.settings.rollingScan || now - app.degaussedAt < 2.2;
+    return app.ready && app.settings.enabled && IsWindowVisible(app.hwnd) && stillChanging(app, app.settings, seconds());
 }
 
-// Where the set keeps the source's shape, black goes at its sides or above and below. Left to
-// itself a 4:3 set takes whatever it is given and a widescreen one keeps the shape.
-void keepProportions(View& view, double sourceShape, const crt::Tube& tube)
+// How many times the source's pixels are enlarged, as far as it has been found out.
+float sourceEnlargement()
 {
-    const double screen = double(tube.widthMm) / tube.heightMm;
-    view.kept[0] = view.kept[1] = 1;
-    const bool keep = tube.fit == crt::Fit::Keep || (tube.fit == crt::Fit::Auto && std::abs(screen - 4.0 / 3.0) >= 0.02);
-    if (!keep || std::abs(sourceShape - screen) < 0.01)
-    {
-        return;
-    }
-    const int axis = sourceShape < screen ? 0 : 1;
-    view.kept[axis] = float(axis == 0 ? sourceShape / screen : screen / sourceShape);
-    const float grown = view.cropSize[axis] / view.kept[axis];
-    view.cropOrigin[axis] -= (grown - view.cropSize[axis]) / 2;
-    view.cropSize[axis] = grown;
-}
-
-Signalled signalled(const View& view, const crt::Tube& tube, const crt::Settings& settings)
-{
-    Signalled s{settings, tube};
-    if (settings.standard != crt::Standard::Native && view.widthGiven)
-    {
-        return s;
-    }
-    if (settings.standard == crt::Standard::C64Pal)
-    {
-        s.settings.signalWidth = 410; // the VIC-II's pixels across the active line
-    }
-    if (settings.standard == crt::Standard::C64Pal || (view.card && !showingImage()) || view.cropSize[0] < 1 || view.cropSize[1] < 1)
-    {
-        return s;
-    }
     // The enlargement found on the screen is not that of a picture file.
-    const int found = showingImage() ? app.imageScale : app.detectedScale;
-    const float enlarged = app.matchPixels ? float(std::max(found, 1)) : 1.0f;
-    // PAL and NTSC set the line count, but their width is the source's own.
-    if (settings.standard != crt::Standard::Native)
-    {
-        s.settings.signalWidth = int(std::lround(std::max(view.cropSize[0] / enlarged, 64.0f)));
-        return s;
-    }
-    s.settings.signalWidth = std::max(int(std::lround(view.cropSize[0] / enlarged)), 64);
-    s.settings.signalHeight = std::max(int(std::lround(view.cropSize[1] / enlarged)), 16);
-    // A real set's beam is the size it is, whatever it is fed. A matching set is imagined as built
-    // for the source, so its beam is as fine as the source's pixels and lines.
-    if (tube.fit == crt::Fit::Match)
-    {
-        const float across = 320.0f / s.settings.signalWidth, down = 240.0f / s.settings.signalHeight;
-        s.tube.spotHorizontal *= across;
-        s.tube.videoAmp *= across;
-        s.tube.spotDark *= down;
-        s.tube.spotBright *= down;
-    }
-    return s;
+    return app.matchPixels ? float(std::max(showingImage() ? app.imageScale : app.detectedScale, 1)) : 1.0f;
 }
 
 // What the overlay is showing, without the frames and controls drawn around it.
@@ -158,7 +56,7 @@ View currentView()
     view.uiScale = float(GetDpiForWindow(app.hwnd)) / 96.0f;
     view.field = currentField();
     view.time = seconds();
-    view.power = powerState(view.time);
+    view.power = powerState(app, view.time);
     // A picture file goes through the set in place of the screen. It is the signal as it arrives, so
     // it fills the screen as the live source does.
     if (showingImage())
@@ -181,11 +79,7 @@ View currentView()
         }
         keepProportions(view, double(app.image.width) / app.image.height, drawn);
     }
-    // The enlargement found on the screen is not that of a picture file.
-    if (app.matchPixels)
-    {
-        view.enlarged = float(std::max(showingImage() ? app.imageScale : app.detectedScale, 1));
-    }
+    view.enlarged = sourceEnlargement();
     return view;
 }
 
@@ -302,26 +196,13 @@ void redraw()
         keepProportions(view, 4.0 / 3.0, drawn);
     }
     view.caption = !app.aboutSince && app.captionUntil != 0;
-    const int tuned = int(app.settings.connection) * 8 + int(app.settings.standard);
-    const bool otherUnit = app.unitFile != app.tunedUnit;
-    if (app.tunedTo >= 0 && (tuned != app.tunedTo || otherUnit))
-    {
-        app.retunedAt = seconds();
-        // Only a tuner makes static: another input is just blank while the set changes over.
-        app.showsStatic = otherUnit || app.settings.connection == crt::Connection::Rf;
-    }
-    app.tunedTo = tuned;
-    app.tunedUnit = app.unitFile;
-    // Full at first, the picture coming back through it over the last third.
-    const double since = seconds() - app.retunedAt;
-    const float changing = float(std::clamp((kSnowSeconds - since) / (kSnowSeconds / 3), 0.0, 1.0));
-    (app.showsStatic ? view.snow : view.muted) = changing;
+    retune(app, app.settings, app.unitFile, seconds(), view);
     view.activeZone = app.zone;
     view.seconds = view.time - app.drawnAt;
     app.drawnAt = view.time;
     app.drawnField = view.field;
     const double drawStart = seconds();
-    const Signalled as = signalled(view, app.tube, app.settings);
+    const Signalled as = signalled(view, app.tube, app.settings, showingImage(), sourceEnlargement());
     const double drawCall = seconds();
     app.renderer.draw(view, as.tube, as.settings);
     if (app.measuring || app.readout)
@@ -383,20 +264,9 @@ void animate()
     }
 }
 
-// The tube keeps its heat for a while, so the set comes back sooner than from cold.
 void switchPower(bool on)
 {
-    const double now = seconds();
-    if (on && !app.powered)
-    {
-        app.switchedAt = now - (app.realWarmUp ? crt::warmthLeft(app.warmedFor, now - app.switchedAt) : crt::kPowerOnSeconds);
-    }
-    else if (!on && app.powered)
-    {
-        app.warmedFor = now - app.switchedAt;
-        app.switchedAt = now;
-    }
-    app.powered = on;
+    switchSet(app, on, seconds());
 }
 
 void showAbout(bool show)
@@ -555,13 +425,9 @@ void showStartup()
     app.captionUntil = GetTickCount64() + (app.realWarmUp ? ULONGLONG(crt::kPowerOnSeconds * 1000) : 0) + 3000;
 }
 
-// Adds a knock to whatever is left of the last.
 void jolt(float strength, float most)
 {
-    const double now = seconds();
-    const float left = app.disturbance * float(std::exp(-(now - app.disturbedAt) / 0.18));
-    app.disturbance = std::min(left + strength, std::max(left, most));
-    app.disturbedAt = now;
+    knock(app, strength, most, seconds());
 }
 
 void noteShownFrames()

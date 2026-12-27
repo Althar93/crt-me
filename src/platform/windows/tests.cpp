@@ -583,7 +583,7 @@ int unitTest(const std::wstring& reportPath)
     run(300);
     const bool unlocked = !(GetWindowLongPtrW(app.hwnd, GWL_EXSTYLE) & WS_EX_TRANSPARENT) && IsWindowVisible(app.source.hwnd());
     setSeparateFrames(false);
-    UINT modifiers = 0, key = 0;
+    unsigned modifiers = 0, key = 0;
     const bool parsed = parseHotkey(L"ctrl+shift+F12", modifiers, key) && key == VK_F12 && !parseHotkey(L"S", modifiers, key) &&
                         !parseHotkey(L"Shift+S", modifiers, key) && !parseHotkey(L"Ctrl+", modifiers, key);
     fprintf(report, "locks=%d\nunlocks=%d\nhotkeys_parse=%d\n", locked, unlocked, parsed);

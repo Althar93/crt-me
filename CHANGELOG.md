@@ -4,6 +4,8 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- A unit file holding an absurdly large number is now reported as an error, where it closed the program. A settings file saved with a byte order mark is now read, where it was replaced with the defaults. A unit file must now be saved as UTF-8.
+- `--render` can average several fields (`--fields N`), or write each to its own file (`--separate`). An interlaced render, an average of two, now leaves trails out, as a screenshot does.
 - The benchmark now charts what each stage of the picture costs the graphics card, the dearest first, and above that what the program's own work on a frame costs the processor, at the bottom left of the window. The frame rate and latency moved off the picture to above them.
 - With no room light, the default, the glass's reflection of the room is no longer worked out, which saves a little of the graphics card's time with no change to the picture.
 - Drawing the scanlines takes much less of the graphics card's time where the source is large and sharp, with no visible change.

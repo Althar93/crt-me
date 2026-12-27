@@ -4,6 +4,22 @@
 namespace crt::overlay
 {
 
+namespace
+{
+
+// The settings file's rectangles, to and from Windows' own.
+Rect toRect(const RECT& r)
+{
+    return {r.left, r.top, r.right, r.bottom};
+}
+
+RECT toWindows(const Rect& r)
+{
+    return {r.left, r.top, r.right, r.bottom};
+}
+
+} // namespace
+
 std::filesystem::path programFolder()
 {
     wchar_t exe[MAX_PATH];
@@ -79,10 +95,12 @@ void saveState()
     state.fullscreenDimPercent = app.fullDimPercent;
     state.lockHotkey = app.lockHotkey;
     state.screenshotHotkey = app.screenshotHotkey;
-    GetWindowRect(app.hwnd, &state.output);
+    RECT output{};
+    GetWindowRect(app.hwnd, &output);
+    state.output = toRect(output);
     if (app.separateFrames)
     {
-        state.source = app.source.sourceRect();
+        state.source = toRect(app.source.sourceRect());
     }
     state.sourceScale = app.source.scale();
     state.sourceExact = app.source.exact();
@@ -148,17 +166,15 @@ bool saveScreenshot(const std::wstring& folder, std::wstring& path)
     {
         return false;
     }
-    const Signalled as = signalled(view, app.tube, app.settings);
+    const Signalled as = signalled(view, app.tube, app.settings, showingImage(), sourceEnlargement());
     // As a camera would take it, with a shutter open over several fields: the colour carrier's
     // pattern, and an interlaced picture's two halves, blend as they do to the eye. Averaging them
     // stands in for the phosphor's trails, which would pile up over repeated draws.
     crt::Settings settings = as.settings;
     settings.trails = settings.faintTail = false;
     std::vector<std::vector<std::uint8_t>> fields;
-    for (int i = 0; i < 4; ++i, ++view.field)
-    {
-        fields.push_back(app.renderer.drawImage(image.width, image.height, view, as.tube, settings, gpuMs, true));
-    }
+    drawFields(app.renderer, image.width, image.height, view, as.tube, settings, 4, false, 0, gpuMs,
+               [&](std::vector<std::uint8_t>&& field) { fields.push_back(std::move(field)); });
     image.bgra = blendFields(fields, false);
     for (size_t i = 3; i < image.bgra.size(); i += 4)
     {
@@ -291,21 +307,22 @@ void restoreState()
     auto onScreen = [](const RECT& r) { return !IsRectEmpty(&r) && MonitorFromRect(&r, MONITOR_DEFAULTTONULL); };
     auto moveOutput = [&]
     {
-        if (onScreen(state.output))
+        const RECT r = toWindows(state.output);
+        if (onScreen(r))
         {
-            SetWindowPos(app.hwnd, nullptr, state.output.left, state.output.top, state.output.right - state.output.left, state.output.bottom - state.output.top,
-                         SWP_NOZORDER | SWP_NOACTIVATE);
+            SetWindowPos(app.hwnd, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
         }
     };
     moveOutput();
     if (state.separateFrames)
     {
         setSeparateFrames(true);
-        if (onScreen(state.source))
+        const RECT source = toWindows(state.source);
+        if (onScreen(source))
         {
             if (state.sourceExact)
             {
-                app.source.setArea(state.source);
+                app.source.setArea(source);
             }
             else
             {

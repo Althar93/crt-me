@@ -194,6 +194,26 @@ std::vector<std::uint8_t> blendFields(const std::vector<std::vector<std::uint8_t
     return out;
 }
 
+void drawFields(Renderer& renderer, UINT width, UINT height, View view, const crt::Tube& tube, const crt::Settings& settings, int count, bool settle,
+                double fieldSeconds, double& gpuMs, const std::function<void(std::vector<std::uint8_t>&&)>& take)
+{
+    for (int i = 0; i < count; ++i)
+    {
+        if (i > 0)
+        {
+            ++view.field;
+            view.time += fieldSeconds;
+            view.seconds = fieldSeconds;
+        }
+        double ms = 0;
+        take(renderer.drawImage(width, height, view, tube, settings, ms, i > 0 || !settle));
+        if (i == 0)
+        {
+            gpuMs = ms;
+        }
+    }
+}
+
 // Runs the tube on a still image: crt-me --render in.png out.png width height [options]
 // An out.exr instead gets the reference render, in linear light.
 int renderStill(int argc, wchar_t** argv)
@@ -214,6 +234,8 @@ int renderStill(int argc, wchar_t** argv)
     float lens[3]{};      // magnifying glass: centre and radius in pixels
     float toneWhite = -1; // tone mapped, see View
     bool oneField = false;
+    int fieldCount = 0;    // --fields; 0: one, or an interlaced picture's two
+    bool separate = false; // each field to a file of its own, not averaged
     float enlarged = 1;
     double displayNits = 0; // the monitor's white, to report nits against; 0 for no report
     for (int i = 6; i < argc; ++i)
@@ -472,6 +494,18 @@ int renderStill(int argc, wchar_t** argv)
         {
             enlarged = std::clamp(float(_wtof(argv[++i])), 1.0f, 16.0f);
         }
+        else if (option == L"--fields" && i + 1 < argc)
+        {
+            fieldCount = _wtoi(argv[++i]);
+            if (fieldCount < 1)
+            {
+                return 2;
+            }
+        }
+        else if (option == L"--separate")
+        {
+            separate = true;
+        }
         else if (option == L"--unit" && i + 1 < argc)
         {
             std::wstring error;
@@ -580,7 +614,7 @@ int renderStill(int argc, wchar_t** argv)
         View earlier = view;
         earlier.cropSize[0] = float(before.width);
         earlier.cropSize[1] = float(before.height);
-        const Signalled then = signalled(earlier, unit.tube, settings);
+        const Signalled then = signalled(earlier, unit.tube, settings, false, 1);
         renderer.drawImage(UINT(width), UINT(height), earlier, then.tube, then.settings, gpuMs, true);
         renderer.setSourcePixels(input.bgra, input.width, input.height);
         view.seconds = 1.0 / crt::signalFor(settings.standard).fieldsPerSecond;
@@ -596,21 +630,53 @@ int renderStill(int argc, wchar_t** argv)
     {
         return 2;
     }
-    const Signalled as = signalled(view, unit.tube, settings);
-    output.bgra = renderer.drawImage(output.width, output.height, view, as.tube, as.settings, gpuMs, !previous.empty());
-    if (settings.interlaced && !oneField)
+    const Signalled as = signalled(view, unit.tube, settings, false, 1);
+    const int count = fieldCount ? fieldCount : settings.interlaced && !oneField ? 2 : 1;
+    // An average is held in memory; a sequence is written as it goes.
+    if ((separate && !fieldCount) || count > (separate ? 600 : 64))
     {
-        ++view.field;
-        const std::vector<std::uint8_t> other = renderer.drawImage(output.width, output.height, view, as.tube, as.settings, gpuMs, !previous.empty());
-        output.bgra = blendFields({output.bgra, other}, view.linear);
+        return 2;
     }
-    if (view.linear)
+    const auto save = [&](const std::wstring& path)
     {
-        saveLinear(argv[3], output);
+        if (view.linear)
+        {
+            saveLinear(path.c_str(), output);
+        }
+        else
+        {
+            saveImage(path, output);
+        }
+    };
+    crt::Settings shot = as.settings;
+    // Averaging the fields stands in for the trails, which would count the light twice.
+    if (!separate && count > 1)
+    {
+        shot.trails = shot.faintTail = false;
     }
-    else
+    const double fieldSeconds = separate ? 1.0 / crt::signalFor(settings.standard).fieldsPerSecond : 0;
+    std::vector<std::vector<std::uint8_t>> drawn;
+    int number = 0;
+    drawFields(renderer, output.width, output.height, view, as.tube, shot, count, previous.empty(), fieldSeconds, gpuMs,
+               [&](std::vector<std::uint8_t>&& pixels)
+               {
+                   if (!separate)
+                   {
+                       drawn.push_back(std::move(pixels));
+                       return;
+                   }
+                   // out.png gives out-000.png, out-001.png and so on.
+                   std::filesystem::path path = out;
+                   wchar_t suffix[8];
+                   swprintf_s(suffix, L"-%03d", number++);
+                   path.replace_filename(path.stem().wstring() + suffix + path.extension().wstring());
+                   output.bgra = std::move(pixels);
+                   save(path.wstring());
+               });
+    if (!separate)
     {
-        saveImage(argv[3], output);
+        output.bgra = count > 1 ? blendFields(drawn, view.linear) : std::move(drawn.front());
+        save(out);
     }
 
     FILE* report = nullptr;

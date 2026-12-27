@@ -178,3 +178,5 @@ Copyright (C) 2026 Craig Hupin (Althar93).
 CRT-me is free software under the [GNU General Public License, version 3](LICENSE) only. It comes with no warranty. Versions 0.1.0 to 0.6.0 were released under the MIT licence.
 
 The room panorama (CC0, from [Poly Haven](assets/room/README.md)) the Camel Park screenshot (public domain, [details](testcards/camelpark/README.md)) and the [*Zyron*](https://github.com/wagiminator/C64-Games/tree/main/C64_Zyron) and [*Sunrush*](https://github.com/wagiminator/C64-Games/tree/main/C64_Sunrush) screenshots and pictures made from them (CC BY-SA 3.0, [details](testcards/zyron/README.md)) are not the author's work.
+
+Unit and settings files are read with [JSON for Modern C++](https://github.com/nlohmann/json), copyright (c) 2013-2022 Niels Lohmann, under the [MIT licence](third_party/nlohmann/LICENSE.MIT).

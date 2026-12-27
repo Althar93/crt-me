@@ -23,16 +23,20 @@
 #include <thread>
 #include <utility>
 
+#include "app/picture.h"
+#include "app/set.h"
+#include "app/settings.h"
+#include "app/unit_switch.h"
 #include "core/signal.h"
 #include "core/testcard.h"
+#include "core/unit.h"
+#include "core/unit_file.h"
 #include "platform/windows/screen_renderer.h"
 #include "platform/windows/about.h"
-#include "platform/windows/profile.h"
 #include "platform/windows/shadow.h"
 #include "platform/windows/capture.h"
 #include "platform/windows/image_io.h"
 #include "platform/windows/source_frame.h"
-#include "platform/windows/user_settings.h"
 #include "platform/windows/window_snap.h"
 
 namespace crt::overlay
@@ -173,7 +177,7 @@ struct Sample
     CpuTimes cpu; // the program's own work on it
 };
 
-struct App
+struct App : crt::SetState // power, knocks and changing over
 {
     Shadow shadow;
     HWND dim = nullptr; // darkens everything behind a selected output (separate frames)
@@ -232,19 +236,13 @@ struct App
     long long drawnField = -1;
     ULONGLONG aboutSince = 0; // when the About card went up; 0 while it is down
     crt::ShakeMeter shake;
-    int inputBefore = -1;     // in use before a set switched it, to be put back
-    int standardBefore = -1;  // likewise
-    int standardForced = -1;  // and what the set switched it to
-    int tunedTo = -1;         // input and standard last drawn
-    std::wstring tunedUnit;   // and the TV unit
-    bool showsStatic = false; // the change in hand brings static, not a blank
+    crt::UnitSwitch switched; // by the unit last picked
     bool readout = false;     // frames a second and latency, on the picture
     std::wstring readoutText, captionText;
     CpuTimes cpuTimes{};     // as the panel last charted them
     crt::StageTimes gpuTimes;
     double readoutSince = 0; // when the figures now being gathered began
     int readoutDraws = 0;
-    double retunedAt = -10;     // when any of those last changed
     Button hovered = kNoButton; // the button the pointer is on, which is named
     bool locked = false;        // the mouse is left to whatever is being used beneath
     std::wstring lockHotkey = L"Ctrl+Alt+L";
@@ -261,18 +259,10 @@ struct App
     std::filesystem::file_time_type unitStamp{}; // when that file was last read
     std::vector<std::wstring> unitList;          // the files offered by the open menu
     double drawnAt = 0;
-    bool powered = true;
-    double switchedAt = 0; // when the power last changed
-    double warmedFor = 0;  // how long the cathode had been heating when it was switched off
-    double degaussedAt = -100;
-    double disturbedAt = -100; // when the picture was last knocked: moved, or full screen
-    float disturbance = 0;     // how hard, then, 0 to 1
     POINT movedFrom{};         // where the output was at its last move
 
     // Signal size taken from enlarged pixels in the source.
     bool matchPixels = true;
-    bool realWarmUp = true;
-    bool realShutDown = true;
     bool shotJpeg = false;
     int detectedScale = 0;                 // 0 while the signal size is the user's own choice
     int chosenWidth = 0, chosenHeight = 0; // what to go back to
@@ -305,30 +295,20 @@ struct App
 };
 extern App app; // main.cpp
 
-constexpr double kJoltSeconds = 0.8;
-
-constexpr double kSnowSeconds = 0.35; // of static or blank when the set changes over
-
-// The Native signal has the source's resolution: a pixel for each of the source's and a line for
-// each of its lines (of the original ones, where it was found enlarged), up to a limit. The beam
-// is scaled with it, so that spot and scanline keep their proportions.
-struct Signalled
-{
-    crt::Settings settings;
-    crt::Tube tube;
-};
-
 // picture.cpp
 double seconds();
 long long currentField();
-crt::PowerState powerState(double now);
 bool animating();
-void keepProportions(View& view, double sourceShape, const crt::Tube& tube);
-Signalled signalled(const View& view, const crt::Tube& tube, const crt::Settings& settings);
 View currentView();
 // The average of several fields' pictures, in linear light.
 std::vector<std::uint8_t> blendFields(const std::vector<std::vector<std::uint8_t>>& fields, bool linear);
+// Draws fields one after another, as they follow each other on the set, and hands each to take.
+// settle runs the first until the supply and trails are steady. Each later field moves them on by
+// fieldSeconds; 0 leaves them, and the clock, where they are. gpuMs is that of the first.
+void drawFields(Renderer& renderer, UINT width, UINT height, View view, const crt::Tube& tube, const crt::Settings& settings, int count, bool settle,
+                double fieldSeconds, double& gpuMs, const std::function<void(std::vector<std::uint8_t>&&)>& take);
 bool showingImage();
+float sourceEnlargement();
 void openImage(const std::wstring& path);
 void closeImage();
 int aboutWidth();
@@ -408,7 +388,6 @@ bool freeShape();
 void setStandard(crt::Standard standard);
 void applyUnit(const Unit& unit);
 void chooseUnit(const std::wstring& file);
-std::wstring placeAmong(unsigned offered, int chosen);
 void nextSignal(int way = 1); // -1 steps back
 std::wstring signalName();
 std::wstring choiceCaption(Button button);

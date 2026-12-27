@@ -1,6 +1,4 @@
-#include "platform/windows/ui_pass.h"
-
-#include "platform/windows/screen_renderer.h"
+#include "app/ui_pass.h"
 
 namespace crt
 {

@@ -15,18 +15,25 @@ file(TO_NATIVE_PATH "${CMAKE_SOURCE_DIR}/" SOURCE_ROOT)
 find_package(Vulkan REQUIRED)
 find_program(SLANGC slangc HINTS "$ENV{VULKAN_SDK}/Bin" REQUIRED)
 
-# The layers, each seeing only those above it: the CRT model, then the tube on the GPU, then the
-# program. So that the first two can be built into something else.
-add_library(crt-me-core INTERFACE)
-target_include_directories(crt-me-core INTERFACE src)
-
-add_library(crt-me-renderer STATIC
+# The CRT model and the tube on the GPU, to be built into the program or anything else.
+add_library(crt-me-lib STATIC
+  src/core/unit.cpp
+  src/core/unit_file.cpp
   src/renderer/gpu.cpp
   src/renderer/device.cpp
   src/renderer/tube_renderer.cpp)
-target_link_libraries(crt-me-renderer PUBLIC crt-me-core Vulkan::Vulkan)
+target_include_directories(crt-me-lib PUBLIC src)
+target_include_directories(crt-me-lib SYSTEM PRIVATE third_party) # nlohmann/json
+target_link_libraries(crt-me-lib PUBLIC Vulkan::Vulkan)
 
-add_executable(crt-me WIN32
+# The program: what any platform would do (src/app, where nothing may need Windows) and what is
+# Windows' own.
+add_executable(crt-me-app WIN32
+  src/app/picture.cpp
+  src/app/set.cpp
+  src/app/settings.cpp
+  src/app/ui_pass.cpp
+  src/app/unit_switch.cpp
   src/platform/windows/main.cpp
   src/platform/windows/picture.cpp
   src/platform/windows/controls.cpp
@@ -41,32 +48,35 @@ add_executable(crt-me WIN32
   src/platform/windows/about.cpp
   src/platform/windows/capture.cpp
   src/platform/windows/image_io.cpp
-  src/platform/windows/profile.cpp
   src/platform/windows/shadow.cpp
   src/platform/windows/source_frame.cpp
-  src/platform/windows/user_settings.cpp
   src/platform/windows/window_snap.cpp
   src/platform/windows/bridge.cpp
   src/platform/windows/presenter.cpp
   src/platform/windows/screen_renderer.cpp
-  src/platform/windows/ui_pass.cpp
   src/platform/windows/crt-me.rc)
+set_target_properties(crt-me-app PROPERTIES OUTPUT_NAME crt-me)
+target_include_directories(crt-me-app SYSTEM PRIVATE third_party) # nlohmann/json
 
-# Headers are compiled through the files that include them; they are listed for the IDE.
-file(GLOB HEADERS CONFIGURE_DEPENDS
-  "${CMAKE_SOURCE_DIR}/src/core/*.h" "${CMAKE_SOURCE_DIR}/src/renderer/*.h" "${CMAKE_SOURCE_DIR}/src/platform/windows/*.h")
-target_sources(crt-me PRIVATE ${HEADERS})
+# Headers are compiled through the files that include them; they are listed for the IDE, each with the
+# target whose code it is.
+file(GLOB LIB_HEADERS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/core/*.h" "${CMAKE_SOURCE_DIR}/src/renderer/*.h")
+target_sources(crt-me-lib PRIVATE ${LIB_HEADERS})
+file(GLOB APP_HEADERS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/app/*.h" "${CMAKE_SOURCE_DIR}/src/platform/windows/*.h")
+target_sources(crt-me-app PRIVATE ${APP_HEADERS})
 # Show the files in the IDE in the folders they have on disk.
-get_target_property(SOURCES crt-me SOURCES)
-source_group(TREE "${CMAKE_SOURCE_DIR}" FILES ${SOURCES})
+foreach(target crt-me-lib crt-me-app)
+  get_target_property(SOURCES ${target} SOURCES)
+  source_group(TREE "${CMAKE_SOURCE_DIR}" FILES ${SOURCES})
+endforeach()
 
-target_compile_definitions(crt-me PRIVATE CRTME_VERSION=L"${PROJECT_VERSION}")
-target_compile_definitions(crt-me PRIVATE VK_USE_PLATFORM_WIN32_KHR)
-foreach(target crt-me-renderer crt-me)
+target_compile_definitions(crt-me-app PRIVATE CRTME_VERSION=L"${PROJECT_VERSION}")
+target_compile_definitions(crt-me-app PRIVATE VK_USE_PLATFORM_WIN32_KHR)
+foreach(target crt-me-lib crt-me-app)
   target_compile_definitions(${target} PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
   target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 "/d1trimfile:${SOURCE_ROOT}")
 endforeach()
-target_link_libraries(crt-me PRIVATE crt-me-renderer d3d11 dxgi dcomp windowsapp windowscodecs ole32 oleaut32 dwmapi user32 shell32 comdlg32 comctl32 magnification)
+target_link_libraries(crt-me-app PRIVATE crt-me-lib d3d11 dxgi dcomp windowsapp windowscodecs ole32 oleaut32 dwmapi user32 shell32 comdlg32 comctl32 magnification)
 
 set(SHADER_SRC "${CMAKE_SOURCE_DIR}/src/shaders/crt.slang")
 # Every part is included by crt.slang, so a change to any of them rebuilds all entry points.
@@ -102,10 +112,10 @@ endforeach()
 # SOURCES only lists the files in the IDE's project.
 add_custom_target(shaders DEPENDS ${SHADER_OUT} SOURCES ${SHADER_PARTS} ${OVERLAY_SRC})
 source_group(TREE "${CMAKE_SOURCE_DIR}" FILES ${SHADER_PARTS} ${OVERLAY_SRC})
-add_dependencies(crt-me shaders)
+add_dependencies(crt-me-app shaders)
 
-add_custom_command(TARGET crt-me POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_BINARY_DIR}/shaders" "$<TARGET_FILE_DIR:crt-me>/shaders"
-  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/assets/room" "$<TARGET_FILE_DIR:crt-me>/room"
-  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/units" "$<TARGET_FILE_DIR:crt-me>/units"
+add_custom_command(TARGET crt-me-app POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_BINARY_DIR}/shaders" "$<TARGET_FILE_DIR:crt-me-app>/shaders"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/assets/room" "$<TARGET_FILE_DIR:crt-me-app>/room"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/units" "$<TARGET_FILE_DIR:crt-me-app>/units"
   VERBATIM)

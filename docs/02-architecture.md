@@ -73,15 +73,27 @@ Vulkan everywhere means one renderer. On Windows, captured frames are D3D11 text
 
 ```
 src/
-  core/            CRT model, parameters and the shader constants (no OS or GPU code)
+  core/            CRT model, parameters, TV unit files and the shader constants (no OS or GPU code)
   shaders/         Slang: the tube; ui/ holds what the program draws over it
   renderer/        the tube on the GPU, in Vulkan: an image in, an image out
+  app/             what the program does on any platform (no OS code)
   platform/        windows/  (capture, overlay window, tray)
 tools/             glass ray tracer, calibration, regression tests
 assets/, units/, testcards/   data
 ```
 
-Each layer sees only those above it in this list, which CMake enforces for `core` and `renderer`. A plain C API (`src/api/`) is to make the renderer a library.
+Each layer uses only those above it in this list. CMake builds `core` and `renderer` as a library of their own, `crt-me-lib`, and the program, `crt-me-app` (`crt-me.exe`), on top of it. Nothing stops a file in `app` including a Windows header. A plain C API (`src/api/`) is to make the renderer a library.
+
+`src/app/` holds what any platform would share. More of the program is to move there as it is freed from Windows.
+
+| File | What is in it |
+|---|---|
+| `view.h` | what to draw: the tube's input and the program's marks |
+| `picture.cpp` | the shape a source is shown in and the signal it is sent as |
+| `set.cpp` | power, degauss, knocks and changing over |
+| `unit_switch.cpp` | changing over from one TV unit, input or signal to another |
+| `settings.cpp` | the settings file and its shortcuts |
+| `ui_pass.cpp` | the program's marks over the picture |
 
 The Windows program, in `src/platform/windows/`, shares one `App` (`app.h`) between these files:
 
@@ -97,7 +109,7 @@ The Windows program, in `src/platform/windows/`, shares one `App` (`app.h`) betw
 | `tests.cpp`, `cli.cpp` | command line checks and still rendering |
 | `screen_renderer.cpp` | the captured screen through the tube, to the window or to memory |
 | `bridge.cpp` | textures and a fence shared between D3D11 and Vulkan |
-| `presenter.cpp`, `ui_pass.cpp` | the see-through swap chain; the program's marks over the picture |
+| `presenter.cpp` | the see-through swap chain |
 
 The renderer must run on a still image without any capture, so accuracy can be tested against photos.
 

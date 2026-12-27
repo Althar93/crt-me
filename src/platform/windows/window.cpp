@@ -218,7 +218,9 @@ void updateDim()
     const float target = !wanted ? 0.0f : float(full ? app.fullDimPercent : app.dimPercent);
     // Into black over a second or so, back quickly. A separate output drops behind other windows
     // when it is let go, so there the dimming goes at once rather than fade over it.
-    float next = target > app.dimNow ? std::min(target, app.dimNow + (app.dimNow < app.dimPercent ? 37.5f : 1.5f)) : std::max(target, app.dimNow - 37.5f);
+    // Percent per tick of the hover timer: eased all the way into black when just being watched.
+    const float rise = !full ? 37.5f : app.dimNow < app.dimPercent ? 5.0f : 1.0f;
+    float next = target > app.dimNow ? std::min(target, app.dimNow + rise) : std::max(target, app.dimNow - 37.5f);
     if (!wanted && (app.separateFrames || minimised))
     {
         next = 0;
@@ -413,6 +415,9 @@ void setLocked(bool locked)
     redraw();
 }
 
+// The settings file's shortcuts are in Windows' numbers, so they go to it as they are.
+static_assert(kModAlt == MOD_ALT && kModControl == MOD_CONTROL && kModShift == MOD_SHIFT && kModWin == MOD_WIN && kKeyF1 == VK_F1);
+
 // Claims the hotkeys in the settings, saying so if another program has one already. The lock's
 // goes first, so that it wins if both are set to the same.
 void registerHotkeys()
@@ -420,7 +425,7 @@ void registerHotkeys()
     auto claim = [](int id, const std::wstring& hotkey, const wchar_t* setting, const wchar_t* instead)
     {
         UnregisterHotKey(app.hwnd, id);
-        UINT modifiers = 0, key = 0;
+        unsigned modifiers = 0, key = 0;
         if (parseHotkey(hotkey, modifiers, key) && !RegisterHotKey(app.hwnd, id, modifiers | MOD_NOREPEAT, key))
         {
             notify(hotkey + L" is in use. Set " + setting + L" in the settings file to another; " + instead);

@@ -60,6 +60,29 @@ def cases():
     # What is drawn over and around the picture, and the parts of the tube no card above reaches.
     for name, options in FEATURES.items():
         yield f"c64 [{name}]", c64, ["--standard", "c64", "--input", "composite", *options.split()]
+    for name, options in FIELDS.items():
+        after = ["--after", sorted(LOCAL.glob("nes - *.png"))[0]] if name.startswith("trails") else []
+        yield f"c64 [{name}]", c64, [*options.split(), *after]
+
+
+def outputs(out, options):
+    """The files a render writes: one, or with --separate one for each field."""
+    if "--separate" not in options:
+        return [out]
+    count = int(options[options.index("--fields") + 1])
+    return [out.with_name(f"{out.stem}-{i:03}{out.suffix}") for i in range(count)]
+
+
+# Cases of several fields, which catch what moves from one to the next: (options, game screenshot
+# first and drawn before, so that trails have something to fade).
+FIELDS = {
+    "composite, 4 fields": "--standard ntsc --input composite --fields 4",
+    "composite, sequence": "--standard ntsc --input composite --fields 4 --separate",
+    "pal aerial, 4 fields": "--standard pal --input rf --fields 4",
+    "interlaced": "--standard ntsc --input composite --interlaced",
+    "interlaced, sequence": "--standard pal --input rgb --interlaced --fields 4 --separate",
+    "trails, sequence": "--standard pal --input rgb --trails --fields 3 --separate",
+}
 
 
 def load(path):
@@ -121,26 +144,31 @@ def main():
     target = BASELINE if args.update else RESULTS
     target.mkdir(parents=True, exist_ok=True)
 
-    failures, total = [], 0
+    failures, total, failed = [], 0, 0
     for name, source, options in cases():
         total += 1
         out = target / f"{name}.png"
-        out.unlink(missing_ok=True)
+        written = outputs(out, options)
+        for path in written:
+            path.unlink(missing_ok=True)
         run = subprocess.run([args.exe, "--render", source, out, str(WIDTH), str(HEIGHT), *options, *args.options.split()], timeout=120)
-        if run.returncode or not out.exists():
+        before = len(failures)
+        if run.returncode or not all(path.exists() for path in written):
             failures.append(f"{name}: render failed, exit {run.returncode}")
         elif not args.update:
-            reference = BASELINE / out.name
-            if not reference.exists():
-                failures.append(f"{name}: no baseline")
-                continue
-            worst, share = difference(load(out), load(reference))
-            if worst > TOLERANCE:
-                failures.append(f"{name}: differs by up to {worst} in {share:.2%} of channels")
+            for path in written:
+                reference = BASELINE / path.name
+                if not reference.exists():
+                    failures.append(f"{path.stem}: no baseline")
+                    continue
+                worst, share = difference(load(path), load(reference))
+                if worst > TOLERANCE:
+                    failures.append(f"{path.stem}: differs by up to {worst} in {share:.2%} of channels")
+        failed += len(failures) > before
 
     for failure in failures:
         print("FAIL ", failure)
-    print(f"{total - len(failures)}/{total} {'stored as baseline' if args.update else 'match the baseline'}")
+    print(f"{total - failed}/{total} {'stored as baseline' if args.update else 'match the baseline'}")
     return 1 if failures else 0
 
 
