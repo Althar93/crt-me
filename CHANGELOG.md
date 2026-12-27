@@ -2,7 +2,7 @@
 
 CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork.
 
-## Unreleased
+## 0.8.0 (27 December 2026)
 
 - The CRT picture is now drawn with Vulkan rather than Direct3D 11, so the graphics card and its driver must support Vulkan 1.3. Direct3D is still used to capture the screen and show the result.
 - A unit file holding an absurdly large number is now reported as an error, where it closed the program. A settings file saved with a byte order mark is now read, where it was replaced with the defaults. A unit file must now be saved as UTF-8.

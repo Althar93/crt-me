@@ -60,6 +60,7 @@ jobs:
           New-Item -ItemType Directory "package\$name" | Out-Null
           Copy-Item build\Release\crt-me.exe, LICENSE, CHANGELOG.md "package\$name"
           Copy-Item docs\05-guide.md "package\$name\GUIDE.md"
+          Copy-Item third_party\nlohmann\LICENSE.MIT "package\$name\LICENSE-nlohmann-json.txt"
           foreach ($folder in 'room', 'shaders', 'units') { Copy-Item "build\Release\$folder" "package\$name" -Recurse }
           "name=$name" >> $env:GITHUB_OUTPUT
 
