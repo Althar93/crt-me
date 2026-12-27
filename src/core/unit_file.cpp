@@ -183,6 +183,8 @@ namespace crt
                      {
                          s.number( "widthMm", t.m_widthMm, 50, 1000 );
                          s.number( "heightMm", t.m_heightMm, 40, 800 );
+                         s.number( "cornerRadiusMm", t.m_cornerRadiusMm, 0, 80 );
+                         s.number( "edgeBowMm", t.m_edgeBowMm, 0, 20 );
                          s.choice( "source", t.m_fit, { L"auto", L"keep", L"stretch", L"match" } );
                          s.number( "overscanAcrossPercent", t.m_overscanAcross, 0.0, 15.0 );
                          s.number( "overscanDownPercent", t.m_overscanDown, 0.0, 15.0 );

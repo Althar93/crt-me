@@ -33,6 +33,7 @@ namespace crt
             number( "toneMapExposure", t.m_toneExposure, 0, 65536 ); // up to 16 stops above 1
             flag( "bloom", t.m_bloom );
             flag( "whitePoint9300K", t.m_white9300K );
+            number( "contrastPercent", t.m_contrast, 50, 150 );
             number( "redDrivePercent", t.m_drive[0], 50, 150 );
             number( "greenDrivePercent", t.m_drive[1], 50, 150 );
             number( "blueDrivePercent", t.m_drive[2], 50, 150 );

@@ -1,9 +1,12 @@
 # Changelog
 
-CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork.
+CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork. [How AI was used](README.md#made-with-ai).
 
 ## Unreleased
 
+- The Commodore 1702's overscan is now 0% across and 2% down, measured from a photograph, instead of an assumed 5%.
+- A contrast slider, with the red, green and blue drive.
+- Unit files can round the corners of the picture, as a bezel does (`screen.cornerRadiusMm`) and bow its edges (`screen.edgeBowMm`); the Commodore 1702 does both.
 - The picture wobbles with any drag, in step with its speed. Before, slow movements left it still.
 - Wear takes a harder shake: wider swings, and more of them. At 100% the screen says *Shake to reset*.
 - No move handle or resize handles in full screen, and no resize handles while *True size* is on: turn it off to size the window by hand.

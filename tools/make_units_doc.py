@@ -32,12 +32,13 @@ def diag(n): s=db(n); return x(S,s,"diagonal; millimetres computed at 4:3")
 def three(n,keys): return {k:x(S,db(n)) for k in keys}
 K={
  "ibm-8513":{"screen":x(S,SPEC),"type":x(S,db("ibm/ibm-8513"),"the specification sheet gives a dot pitch"),"pitchMm":x(S,SPEC,"dot pitch"),"radiusMm":x(S,SPEC,"screen curvature"),"inputs":x(S,db("ibm/ibm-8513"))},
- "commodore-1702":{"screen":diag("commodore/commodore-1702a"),**three("commodore/commodore-1702a",["inputs"]),"type":x(S,UM,"vertical stripe"),"pitchMm":x(S,UM)},
+ "commodore-1702":{"screen":diag("commodore/commodore-1702a"),**three("commodore/commodore-1702a",["inputs"]),"cornerRadiusMm":x(M,"a photograph of this set and two drawings of it","the photograph gives 14 mm, the drawings 8 to 12"),"edgeBowMm":x(M,"a photograph of this set and two drawings of it","rough: they differ"),"type":x(S,UM,"vertical stripe"),"pitchMm":x(S,UM)},
  "roadstar-ctv-1020":{"screen":x(W,link("https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv","retailer listing"),"diagonal; millimetres computed at 4:3"),"inputs":x(W,link("https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv","retailer listing"),"SCART and aerial; that SCART has no RGB is assumed")},
  "sony-kv-13m51":{**{k:x(F,"two photographs of the sibling KV-13M53","fitted to scanline depth") for k in ("spotDark","spotBright")},"overscan":x(M,"photographs of the sibling KV-13M53","estimated by eye; checked against screenshots, which put across about 1 point high"),"screen":x(R,db("sony/sony-kv-13m53")),"type":x(R,db("sony/sony-kv-13m53")),"pitchMm":x(M,WACK),"inputs":x(R,db("sony/sony-kv-13m53"))},
  "sony-pvm-14m4u":{"screen":diag("sony/sony-pvm-14m4u"),**three("sony/sony-pvm-14m4u",["type","pitchMm","inputs"])},
 }
-BASE={"widthMm":270,"heightMm":203,"overscanAcrossPercent":5,"overscanDownPercent":5,"type":"slot","pitchMm":0.6,"slotPitchMm":0.7,"stripeFill":0.7,"slotFill":0.85,"slotRound":0,"damperWires":0,
+for k,v in {"overscan":x(M,"a photograph of a 1702 showing an NES","measured against the game's own picture; one set, with its controls as found")}.items(): K["commodore-1702"][k]=v
+BASE={"cornerRadiusMm":0,"edgeBowMm":0,"widthMm":270,"heightMm":203,"overscanAcrossPercent":5,"overscanDownPercent":5,"type":"slot","pitchMm":0.6,"slotPitchMm":0.7,"stripeFill":0.7,"slotFill":0.85,"slotRound":0,"damperWires":0,
  "spotDark":0.14,"spotBright":0.21,"horizontalSpot":0.35,"videoAmp":0.3,"shape":"spherical","radiusMm":600,"thicknessMm":11,"index":1.53,"transmission":0.6,"viewingDistanceMm":700,
  "red":[0.63,0.34],"green":[0.31,0.595],"blue":[0.155,0.07],"reflectance":0.35,"whiteNits":100,"persistence":[0.008,0.003,0.002]}
 m=re.search(r"kTrail\[3\]\s*=\s*\{([^}]*)\}",open("src/core/tube.h").read())
@@ -80,6 +81,8 @@ for f in files:
     mask=flat["type"]
     rows=[("Picture size","screen",f"{flat['widthMm']} × {flat['heightMm']} mm","widthMm" in given),("Mask type","type",{"slot":"slot","grille":"aperture grille","dot":"dot"}[mask],"type" in given),("Mask pitch","pitchMm",f"{flat['pitchMm']} mm","pitchMm" in given)]
     rows.insert(1,("Overscan (across, down)","overscan",f"{flat['overscanAcrossPercent']}%, {flat['overscanDownPercent']}% at each edge","overscanAcrossPercent" in given))
+    rows.insert(1,("Corner radius","cornerRadiusMm",f"{flat['cornerRadiusMm']} mm","cornerRadiusMm" in given))
+    rows.insert(2,("Edge bow","edgeBowMm",f"{flat['edgeBowMm']} mm","edgeBowMm" in given))
     if mask=="slot": rows.append(("Slot pitch","slotPitchMm",f"{flat['slotPitchMm']} mm","slotPitchMm" in given))
     rows.append(("Dot size" if mask=="dot" else "Stripe fill","stripeFill",str(flat["stripeFill"]),"stripeFill" in given))
     if mask=="slot": rows+=[("Slot fill","slotFill",str(flat["slotFill"]),"slotFill" in given),("Slot end rounding","slotRound",str(flat["slotRound"]),"slotRound" in given)]

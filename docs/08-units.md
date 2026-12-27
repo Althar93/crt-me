@@ -44,6 +44,8 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 264 × 198 mm | Arbitrary (assumed) | none |
+| Corner radius | 0 mm *(default)* | Arbitrary (assumed) | none |
+| Edge bow | 0 mm *(default)* | Arbitrary (assumed) | none |
 | Overscan (across, down) | 0%, 0% at each edge | Arbitrary (assumed) | nothing hidden: a computer monitor, or a made-up set |
 | Mask type | slot | Arbitrary (assumed) | none |
 | Mask pitch | 0.75 mm | Arbitrary (assumed) | none |
@@ -69,7 +71,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 
 ## Commodore 1702 monitor
 
-[`commodore-1702.json`](../units/commodore-1702.json). Pitch, mask, size and inputs are sourced; its service manual lists the tube as a 370FVB22(E), or a Toshiba 370NVB22-AB in sets marked T. The glass, beam and phosphor figures are assumed. The source lists the NTSC model; a PAL one was sold in Europe.
+[`commodore-1702.json`](../units/commodore-1702.json). Pitch, mask, size and inputs are sourced; its service manual lists the tube as a 370FVB22(E), or a Toshiba 370NVB22-AB in sets marked T. The outline of the picture, its corners and bowed edges, is estimated from a photograph and drawings; the glass, beam and phosphor figures are assumed. The source lists the NTSC model; a PAL one was sold in Europe.
 
 ![The C64 test card over S-Video on the Commodore 1702 monitor](images/units/commodore-1702.jpg)
 
@@ -78,7 +80,9 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 264 × 198 mm | Sourced | [CRT Database: Commodore 1702A page](https://crtdatabase.com/crts/commodore/commodore-1702a); diagonal; millimetres computed at 4:3 |
-| Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
+| Corner radius | 10 mm | Measured from photos | a photograph of this set and two drawings of it; the photograph gives 14 mm, the drawings 8 to 12 |
+| Edge bow | 4 mm | Measured from photos | a photograph of this set and two drawings of it; rough: they differ |
+| Overscan (across, down) | 0%, 2% at each edge | Measured from photos | a photograph of a 1702 showing an NES; measured against the game's own picture; one set, with its controls as found |
 | Mask type | slot | Sourced | [1702 user manual](https://www.manualslib.com/manual/896391/Commodore-1702.html?page=9); vertical stripe |
 | Mask pitch | 0.64 mm | Sourced | [1702 user manual](https://www.manualslib.com/manual/896391/Commodore-1702.html?page=9) |
 | Slot pitch | 0.75 mm | Arbitrary (assumed) | none |
@@ -113,6 +117,8 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 212 × 155 mm | Sourced | [IBM specification sheet, archived](https://infania.net/misc/pcpartnerinfo/ctstips/3646.html) |
+| Corner radius | 0 mm *(default)* | Arbitrary (assumed) | none |
+| Edge bow | 0 mm *(default)* | Arbitrary (assumed) | none |
 | Overscan (across, down) | 0%, 0% at each edge | Arbitrary (assumed) | nothing hidden: a computer monitor, or a made-up set |
 | Mask type | dot | Sourced | [CRT Database: IBM 8513 page](https://crtdatabase.com/crts/ibm/ibm-8513); the specification sheet gives a dot pitch |
 | Mask pitch | 0.28 mm | Sourced | [IBM specification sheet, archived](https://infania.net/misc/pcpartnerinfo/ctstips/3646.html); dot pitch |
@@ -145,6 +151,8 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 188 × 141 mm | Weak: general or second-hand | [retailer listing](https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv); diagonal; millimetres computed at 4:3 |
+| Corner radius | 0 mm *(default)* | Arbitrary (assumed) | none |
+| Edge bow | 0 mm *(default)* | Arbitrary (assumed) | none |
 | Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | slot | Arbitrary (assumed) | none |
 | Mask pitch | 0.6 mm | Arbitrary (assumed) | none |
@@ -180,6 +188,8 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 264 × 198 mm | From a related model | [CRT Database: Sony KV-13M53 page](https://crtdatabase.com/crts/sony/sony-kv-13m53) |
+| Corner radius | 0 mm *(default)* | Arbitrary (assumed) | none |
+| Edge bow | 0 mm *(default)* | Arbitrary (assumed) | none |
 | Overscan (across, down) | 2%, 5% at each edge | Measured from photos | photographs of the sibling KV-13M53; estimated by eye; checked against screenshots, which put across about 1 point high |
 | Mask type | aperture grille | From a related model | [CRT Database: Sony KV-13M53 page](https://crtdatabase.com/crts/sony/sony-kv-13m53) |
 | Mask pitch | 0.56 mm | Measured from photos | [wackoid photos](https://wackoid.com/game/10-pictures-that-show-why-crt-tvs-are-better-for-gaming/) |
@@ -213,6 +223,8 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 264 × 198 mm | Sourced | [CRT Database: Sony PVM-14M4U page](https://crtdatabase.com/crts/sony/sony-pvm-14m4u); diagonal; millimetres computed at 4:3 |
+| Corner radius | 0 mm *(default)* | Arbitrary (assumed) | none |
+| Edge bow | 0 mm *(default)* | Arbitrary (assumed) | none |
 | Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | aperture grille | Sourced | [CRT Database: Sony PVM-14M4U page](https://crtdatabase.com/crts/sony/sony-pvm-14m4u) |
 | Mask pitch | 0.25 mm | Sourced | [CRT Database: Sony PVM-14M4U page](https://crtdatabase.com/crts/sony/sony-pvm-14m4u) |

@@ -67,6 +67,8 @@ namespace crt
         //! Faceplate: two concentric surfaces.
         Faceplate m_faceplate         = Faceplate::Spherical;
         float     m_faceRadiusMm      = 600.0f;
+        float     m_cornerRadiusMm    = 0.0f; //!< rounding of the visible picture's corners by the bezel
+        float     m_edgeBowMm         = 0.0f; //!< how far the bezel's opening draws in from each edge's middle to its ends
         float     m_thicknessMm       = 11.0f;
         float     m_index             = 1.53f;
         float     m_transmission      = 0.60f; //!< tint, straight through
@@ -189,6 +191,7 @@ namespace crt
             return interlacing() ? 2 * m_signalHeight : m_signalHeight;
         }
         bool      m_white9300K   = true;
+        int       m_contrast     = 100;               //!< the video voltage at all three guns, per cent
         int       m_drive[3]     = { 100, 100, 100 }; //!< the video voltage at the red, green and blue guns, per cent
         int       m_wearPercent  = 0;                 //!< emulated: built up by shaking the window; not saved
         bool      m_softEdge     = true;              //!< emulated: the black around the picture fades out onto the desktop

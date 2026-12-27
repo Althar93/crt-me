@@ -56,7 +56,7 @@ struct ScreenParams
     float4 slotEnds;        // x: rounding of the slots' ends (0: square, 1: half circles),
                             // y: triad pitch over slot pitch, zw: unused
     float4 unit;            // x: mask kind (0: slot, 1: grille, 2: dot),
-                            // y: faceplate (0: sphere, 1: cylinder, 2: flat), z: damper wires, w: unused
+                            // y: faceplate (0: sphere, 1: cylinder, 2: flat), z: damper wires, w: bow of the picture's edges (mm)
     float4 phosphor;        // x: saturation of green, y: of blue, z: electron scatter, w: grain
     float4 wear;            // x: doming (in domeMain: its share of this frame), y: burn-in (likewise),
                             // z: faint tail's level, w: faint tail's decay
@@ -71,7 +71,7 @@ struct OpticsParams
                             // w: face radius (mm)
     float4 glass;           // x: thickness (mm), y: refractive index, z: curved, w: halation
     float4 halation;        // x: halation image width, y: height, z: kernel radius (texels), w: unused
-    float4 picture;         // xy: picture size (mm), z: unused, w: samples per line into linesMain
+    float4 picture;         // xy: picture size (mm), z: radius of its corners (mm), w: samples per line into linesMain
     float4 room;            // x: ambient radiance, y: panorama scale, z: tint transmission, w: phosphor albedo
 };
 
@@ -95,3 +95,16 @@ Texture2D<float4> face     : register(t8);  // for bloom: the light leaving the 
 Texture2D<float4> spread   : register(t9);  // and that light blurred
 
 SamplerState linearClamp   : register(s0);
+
+// How far a place lies outside the visible picture, in millimetres, negative within it. The bezel
+// may round the corners, and draw its edges in from their middles towards their ends.
+float outsidePicture(float2 uv)
+{
+    const float2 pictureSize = optics.picture.xy; // mm
+    const float cornerRadius = optics.picture.z;  // mm
+    const float edgeBow = screen.unit.w;          // mm
+    float2 p = abs(uv - 0.5) * pictureSize;       // mm from the middle
+    float2 along = saturate(p.yx / (0.5 * pictureSize.yx)); // how far towards each edge's end
+    float2 q = p - (0.5 * pictureSize - edgeBow * along * along) + cornerRadius;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - cornerRadius;
+}

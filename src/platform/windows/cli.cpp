@@ -375,6 +375,10 @@ namespace crt
                         percent = std::clamp( _wtoi( argv[++i] ), 50, 150 );
                     }
                 }
+                else if ( option == L"--contrast" && i + 1 < argc ) // per cent
+                {
+                    settings.m_contrast = std::clamp( _wtoi( argv[++i] ), 50, 150 );
+                }
                 else if ( option == L"--off" )
                 {
                     settings.m_enabled = false;

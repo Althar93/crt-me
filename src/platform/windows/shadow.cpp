@@ -65,7 +65,14 @@ namespace crt
                             mmX = std::abs( px / outputW - 0.5 ) * tube.m_widthMm;
                             mmY = std::abs( py / outputH - 0.5 ) * tube.m_heightMm;
                         }
-                        const double outside = std::hypot( std::max( mmX - tube.m_widthMm / 2, 0.0 ), std::max( mmY - tube.m_heightMm / 2, 0.0 ) );
+                        // As outsidePicture() in shaders/params.slang: the corners may be rounded.
+                        const double corner = tube.m_cornerRadiusMm;
+                        const double alongX = std::min( mmX / ( tube.m_widthMm / 2 ), 1.0 );
+                        const double alongY = std::min( mmY / ( tube.m_heightMm / 2 ), 1.0 );
+                        const double qx     = mmX - ( tube.m_widthMm / 2 - tube.m_edgeBowMm * alongY * alongY ) + corner;
+                        const double qy     = mmY - ( tube.m_heightMm / 2 - tube.m_edgeBowMm * alongX * alongX ) + corner;
+                        const double edge   = std::hypot( std::max( qx, 0.0 ), std::max( qy, 0.0 ) ) + std::min( std::max( qx, qy ), 0.0 ) - corner;
+                        const double outside = std::max( edge, 0.0 );
                         const double t       = std::clamp( outside / reach, 0.0, 1.0 );
                         alpha                = std::uint32_t( std::lround( 255 * ( 1 - t * t * ( 3 - 2 * t ) ) ) );
                     }
@@ -112,14 +119,15 @@ namespace crt
             ShowWindow( m_hwnd, SW_HIDE );
             return;
         }
-        const std::array<float, 8> shape{ float( outputW ),
+        const std::array<float, 10> shape{ float( outputW ),
                                           float( outputH ),
                                           tube.m_widthMm,
                                           tube.m_heightMm,
                                           float( tube.m_faceplate ) + ( curved ? 0.0f : 10.0f ),
                                           tube.m_faceRadiusMm,
                                           tube.m_thicknessMm,
-                                          tube.m_viewingDistanceMm + 10000 * tube.m_index };
+                                          tube.m_viewingDistanceMm + 10000 * tube.m_index,
+                                          tube.m_cornerRadiusMm, tube.m_edgeBowMm };
         const int                  margin = int( std::ceil( shadowWidthMm( tube ) / tube.m_heightMm * outputH ) ) + 2;
         const Size                 size{ outputW + 2 * margin, outputH + 2 * margin, margin };
         const RECT                 at{ r.left - margin, r.top - margin, r.right + margin, r.bottom + margin };

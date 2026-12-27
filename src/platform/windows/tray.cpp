@@ -148,7 +148,8 @@ namespace crt
                                   item( kMenuWhite9300, L"9300 K", s.m_white9300K );
                                   item( kMenuWhiteD65, L"D65", !s.m_white9300K );
                               } );
-                       item( kMenuDrive, L"Red, green and blue drive\u2026", s.m_drive[0] != 100 || s.m_drive[1] != 100 || s.m_drive[2] != 100 );
+                       item( kMenuDrive, L"Contrast and colour drive\u2026",
+                             s.m_contrast != 100 || s.m_drive[0] != 100 || s.m_drive[1] != 100 || s.m_drive[2] != 100 );
                        group( L"Glare",
                               [&]
                               {

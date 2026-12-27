@@ -173,13 +173,15 @@ namespace crt
         {
             std::vector<Slider>  wanted;
             const wchar_t* const names[]{ L"Red", L"Green", L"Blue" };
+            wanted.push_back( { 50, 150, 5, 25, 100, [] { return app.m_settings.m_contrast; }, []( int percent ) { app.m_settings.m_contrast = percent; },
+                                [] { return L"Contrast " + std::to_wstring( app.m_settings.m_contrast ) + L"%"; } } );
             for ( int gun = 0; gun < 3; ++gun )
             {
                 wanted.push_back( { 50, 150, 5, 25, 100, [gun] { return app.m_settings.m_drive[gun]; },
                                     [gun]( int percent ) { app.m_settings.m_drive[gun] = percent; }, [gun, name = names[gun]]
                                     { return std::wstring( name ) + L" drive " + std::to_wstring( app.m_settings.m_drive[gun] ) + L"%"; } } );
             }
-            open( L"CRT-me: red, green and blue", std::move( wanted ) );
+            open( L"CRT-me: contrast and drive", std::move( wanted ) );
         }
 
     } // namespace overlay

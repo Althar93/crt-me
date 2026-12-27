@@ -19,7 +19,16 @@ CRT-me is a Windows overlay that redraws whatever is behind it as it would look 
 
 Rather than laying a filter of scanlines over the picture, it follows the signal through the set: encoding (PAL or NTSC), the connection into the TV, the electron beam, the slot mask and phosphors, and the curved glass in front of them. A few effects are emulated instead, and are labelled as such.
 
-> **Made with AI.** CRT-me was built with Claude, Anthropic's AI, under the direction of its author. That includes the code, the design, the testing, the documents and the artwork made for it (the icon and test card). The demo and game screenshots and the room panorama are other people's work, credited where they appear.
+## Made with AI
+
+CRT-me was built with Claude, Anthropic's AI. I direct it: the AI does much of the work, under close supervision and heavy human orchestration.
+
+1. **Code.** The AI writes and refactors the code.
+2. **Documents and diagrams.** It writes the documentation and draws the diagrams, both to show what the program does and to make learning material, such as [How a CRT works](docs/01-crt-physics.md).
+3. **Testing.** It helps run A/B comparisons ([`tools/ab.py`](tools/ab.py)), [performance measurements](docs/04-performance.md) and regression tests ([`tools/regress.py`](tools/regress.py)).
+4. **TV units.** It iterates on each unit's parameters, a step at a time, testing each against reference footage, so far mostly photographs. [TV units](docs/08-units.md) says where each figure comes from, including those that are only assumed.
+
+The design and the artwork made for the program (the icon and test card) were made with AI too. The demo and game screenshots and the room panorama are other people's work, credited where they appear.
 
 ## Why
 
