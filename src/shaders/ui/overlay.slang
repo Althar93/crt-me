@@ -14,7 +14,7 @@ cbuffer UiParams : register(b0)
     float4 chart;  // the benchmark's panel: left, top, width, height (output pixels); width 0 for none
 };
 
-Texture2D<float4> labelText : register(t0); // the hovered button's name
+Texture2D<float4> labelText    : register(t0); // the hovered button's name
 Texture2D<float4> chartPicture : register(t1); // the benchmark's panel
 
 [shader("vertex")]

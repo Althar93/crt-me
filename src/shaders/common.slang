@@ -23,8 +23,7 @@ float3 phi(float3 x)
 {
     float3 z = abs(x) * 0.70710678;
     float3 s = 1.0 / (1.0 + 0.3275911 * z);
-    float3 poly = s * (0.254829592 + s * (-0.284496736 + s * (1.421413741 +
-                  s * (-1.453152027 + s * 1.061405429))));
+    float3 poly = s * (0.254829592 + s * (-0.284496736 + s * (1.421413741 + s * (-1.453152027 + s * 1.061405429))));
     float3 erfValue = 1.0 - poly * exp(-z * z);
     return 0.5 + 0.5 * select(x < 0.0, -erfValue, erfValue);
 }
