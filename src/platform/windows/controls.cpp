@@ -186,6 +186,25 @@ Button buttonAt(POINT p)
     return kNoButton;
 }
 
+void placeChart(const Renderer& renderer, View& view, int width, int height, float scale)
+{
+    const int across = int(renderer.chartWidth()), tall = int(renderer.chartHeight());
+    if (!across)
+    {
+        return;
+    }
+    const int edge = int(std::lround(8 * scale));
+    const int below = int(std::lround(76 * scale)); // clear of the buttons and their names
+    // Whole pixels to each dot, smaller than the names of the buttons, no more than half the window
+    // across and no taller than the room under those, if that can be helped.
+    const int room = std::max(height - below - edge, 0);
+    const int dot = std::clamp(std::min(width / 2 / across, room / tall), 1, std::max(int(std::lround(scale)), 1));
+    view.chart[0] = float(edge);
+    view.chart[1] = float(height - edge - tall * dot);
+    view.chart[2] = float(across * dot);
+    view.chart[3] = float(tall * dot);
+}
+
 // Puts a button's name under it, held within the window.
 void nameButton(Renderer& renderer, View& view, Button button, int width, float scale)
 {

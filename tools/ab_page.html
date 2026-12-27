@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<!-- The page tools/ab.py writes to testcards/local/ab/, with its results put in place of ROWS. -->
+<meta charset="utf-8">
+<title>Before and after</title>
+<style>
+  body { margin: 0; background: #111; color: #ddd; font: 14px sans-serif; height: 100vh; display: flex; flex-direction: column }
+  header { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 8px; background: #222 }
+  button, select, input { font: inherit; padding: 6px 10px; background: #333; color: #eee; border: 1px solid #555; border-radius: 4px }
+  button.on { background: #c80; color: #000; font-weight: bold }
+  #pick { flex: 1; min-width: 240px }
+  #panes { flex: 1; display: flex; gap: 4px; min-height: 0; background: #444 }
+  .pane { flex: 1; position: relative; overflow: hidden; cursor: grab; background: #111 }
+  .pane img { position: absolute; left: 0; top: 0; transform-origin: 0 0; image-rendering: pixelated; user-select: none; -webkit-user-drag: none }
+  .tag { position: absolute; left: 12px; top: 12px; z-index: 2; pointer-events: none; font: bold 20px sans-serif; background: #000c; padding: 6px 12px }
+  footer { padding: 6px 8px; background: #222; color: #aaa }
+</style>
+<header>
+  <button id="previous">&#9664;</button><select id="pick"></select><button id="next">&#9654;</button>
+  <input id="filter" placeholder="filter, e.g. magnified or sony" size="24">
+  <button id="before">Before</button><button id="after">After</button><button id="diff">Difference</button>
+  <button id="split">Side by side</button><button id="flicker">Flicker</button>
+  <button id="fit">Fit</button><button id="actual">Actual size</button><button id="worst">Zoom to biggest change</button>
+</header>
+<div id="panes">
+  <div class="pane"><div class="tag"></div><img data-side="before"><img data-side="after"><img data-side="diff"></div>
+  <div class="pane" hidden><div class="tag">AFTER</div><img data-side="after"></div>
+</div>
+<footer>Offline renderer, not the running app. Largest change first. Space or B: swap before and after. S: side by side.
+  Wheel: zoom. Drag: move. Left and right arrows: previous and next. Zoom and position stay put.</footer>
+<script>
+const rows = /*ROWS*/[];  // already in order: the largest change first
+const byId = id => document.getElementById(id);
+const panes = [...document.querySelectorAll('.pane')];
+const images = [...document.querySelectorAll('.pane img')];
+const names = { before: 'BEFORE', after: 'AFTER', diff: 'DIFFERENCE (x50)' };
+let shown = [], at = 0, side = 'before', zoom = 1, x = 0, y = 0, fitted = true, flickering = null;
+
+function paint() {
+  for (const image of images) image.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+  // Side by side, the left pane keeps to "before" unless the difference is asked for.
+  const left = split() && side !== 'diff' ? 'before' : side;
+  for (const image of panes[0].querySelectorAll('img')) image.style.visibility = image.dataset.side === left ? 'visible' : 'hidden';
+  panes[0].querySelector('.tag').textContent = names[left];
+  for (const name in names) byId(name).classList.toggle('on', name === left);
+  byId('split').classList.toggle('on', split());
+}
+const split = () => !panes[1].hidden;
+
+function fit() {
+  const image = images[0], pane = panes[0];
+  zoom = Math.min(pane.clientWidth / image.naturalWidth, pane.clientHeight / image.naturalHeight);
+  x = (pane.clientWidth - image.naturalWidth * zoom) / 2;
+  y = (pane.clientHeight - image.naturalHeight * zoom) / 2;
+  fitted = true;
+  paint();
+}
+// Zooms so that what is under (px, py) stays there.
+function zoomTo(next, px = panes[0].clientWidth / 2, py = panes[0].clientHeight / 2) {
+  x = px - (px - x) * next / zoom;
+  y = py - (py - y) * next / zoom;
+  zoom = next;
+  fitted = false;
+  paint();
+}
+
+function load() {
+  if (!shown.length) return;
+  const row = rows[shown[at]];
+  byId('pick').value = shown[at];
+  images[0].onload = () => fitted ? fit() : paint();
+  for (const image of images) image.src = image.dataset.side + '/' + row.file;
+  paint();
+}
+function list() {
+  const wanted = byId('filter').value.toLowerCase();
+  shown = rows.map((row, i) => i).filter(i => (rows[i].group + ' ' + rows[i].what).toLowerCase().includes(wanted));
+  byId('pick').replaceChildren(...shown.map(i => new Option(`${rows[i].max}  |  ${rows[i].group}: ${rows[i].what}`, i)));
+  at = 0;
+  load();
+}
+function step(by) {
+  if (!shown.length) return;
+  at = (at + by + shown.length) % shown.length;
+  load();
+}
+const swap = () => { side = side === 'before' ? 'after' : 'before'; paint(); };
+const toggleSplit = () => { panes[1].hidden = !panes[1].hidden; side = 'before'; fitted ? fit() : paint(); };
+
+byId('pick').onchange = () => { at = shown.indexOf(+byId('pick').value); load(); byId('pick').blur(); };
+byId('filter').oninput = list;
+byId('previous').onclick = () => step(-1);
+byId('next').onclick = () => step(1);
+for (const name in names) byId(name).onclick = () => { side = name; paint(); };
+byId('split').onclick = toggleSplit;
+byId('flicker').onclick = () => {
+  if (flickering) { clearInterval(flickering); flickering = null; }
+  else flickering = setInterval(swap, 600);
+  byId('flicker').classList.toggle('on', !!flickering);
+};
+byId('fit').onclick = fit;
+byId('actual').onclick = () => zoomTo(1);
+byId('worst').onclick = () => {
+  if (!shown.length) return;
+  const row = rows[shown[at]];
+  zoom = 12;
+  x = panes[0].clientWidth / 2 - (row.x + 0.5) * zoom;
+  y = panes[0].clientHeight / 2 - (row.y + 0.5) * zoom;
+  fitted = false;
+  paint();
+};
+for (const pane of panes) {
+  pane.onwheel = event => {
+    event.preventDefault();
+    const box = pane.getBoundingClientRect();
+    zoomTo(Math.min(Math.max(zoom * (event.deltaY < 0 ? 1.25 : 0.8), 0.05), 64), event.clientX - box.left, event.clientY - box.top);
+  };
+  pane.onpointerdown = down => {
+    pane.setPointerCapture(down.pointerId);
+    let lastX = down.clientX, lastY = down.clientY;
+    pane.onpointermove = move => {
+      x += move.clientX - lastX;
+      y += move.clientY - lastY;
+      lastX = move.clientX;
+      lastY = move.clientY;
+      fitted = false;
+      paint();
+    };
+    pane.onpointerup = () => pane.onpointermove = null;
+  };
+}
+document.onkeydown = event => {
+  if (event.target.id === 'filter') return;
+  if (event.key === ' ' || event.key === 'b') swap();
+  else if (event.key === 's') toggleSplit();
+  else if (event.key === 'ArrowLeft') step(-1);
+  else if (event.key === 'ArrowRight') step(1);
+  else return;
+  event.preventDefault();
+};
+// So that Space swaps, and does not press the last button again.
+document.querySelectorAll('button').forEach(button => button.addEventListener('mouseup', () => button.blur()));
+window.onresize = () => { if (fitted) fit(); };
+list();
+</script>

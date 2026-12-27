@@ -1,4 +1,5 @@
 #pragma once
+
 // A device of the renderer's own, for programs that have none to lend it.
 #include <cstdint>
 #include <span>

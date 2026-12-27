@@ -207,7 +207,7 @@ int renderStill(int argc, wchar_t** argv)
     std::wstring caption;
     Unit unit; // the program's fallback values unless --unit names a file
     bool snow = false;
-    std::wstring corner;
+    bool readout = false; // the benchmark's panel
     int hovered = 0, sized = 1;
     bool buttons = false; // the corner buttons without the yellow frame
     bool full = false;    // drawn as when filling the screen
@@ -306,7 +306,7 @@ int renderStill(int argc, wchar_t** argv)
         }
         else if (option == L"--readout")
         {
-            corner = L"FPS 60\nLatency 12.3 ms"; // made-up figures, to see the lettering
+            readout = true;
         }
         else if (option == L"--snow")
         {
@@ -528,13 +528,29 @@ int renderStill(int argc, wchar_t** argv)
     view.buttons = framed || buttons ? 1.0f : 0.0f;
     view.trueSize = sized;
     view.full = full;
-    view.readout = !corner.empty();
+    view.readout = readout;
     view.magnify = lens[2] > 0;
     std::copy(lens, lens + 3, view.lens);
-    if (!caption.empty() || !corner.empty())
+    if (readout)
+    {
+        StageTimes made; // made-up figures, to see the panel
+        for (std::size_t i = 0; i < kStages; ++i)
+        {
+            made.ms[i] = 0.05 + 0.04 * double((i * 7) % kStages);
+        }
+        CpuTimes spent{};
+        for (std::size_t i = 0; i < kCpuStages; ++i)
+        {
+            spent[i] = 0.05 + 0.1 * double((i * 5) % kCpuStages);
+        }
+        int tall = 0;
+        const auto chart = drawChart(spent, made, L"FPS 60\nLatency 12.3 ms", tall);
+        renderer.setChart(chart, UINT(kChartWidth), UINT(tall));
+    }
+    if (!caption.empty())
     {
         const int wide = settings.signalWidth <= 410 ? std::max(settings.signalWidth, 256) : 320;
-        renderer.setCaption(drawCaption(wide, settings.signalHeight, caption, corner), UINT(wide), UINT(settings.signalHeight));
+        renderer.setCaption(drawCaption(wide, settings.signalHeight, caption), UINT(wide), UINT(settings.signalHeight));
         view.caption = true;
     }
     // An .exr is a reference render: the set's light as it is, to measure and to compare with
@@ -574,6 +590,7 @@ int renderStill(int argc, wchar_t** argv)
     {
         nameButton(renderer, view, Button(hovered), int(output.width), view.uiScale);
     }
+    placeChart(renderer, view, int(output.width), height, view.uiScale);
     // Only broadcast PAL and NTSC interlace.
     if (settings.interlaced && settings.standard != crt::Standard::Pal && !ntsc)
     {

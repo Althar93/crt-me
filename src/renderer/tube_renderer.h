@@ -10,6 +10,34 @@
 namespace crt
 {
 
+// The stretches of a frame that can be timed apart, in the order they run.
+enum class Stage
+{
+    Source,
+    Encode,
+    Decode,
+    Lines,
+    Trails,
+    Supply,
+    Doming,
+    BurnIn,
+    HaloLight,
+    HaloSpread,
+    Face,
+    BloomAcross,
+    BloomDown,
+    Tube,
+    Overlay, // whatever the host draws over the tube
+};
+constexpr std::size_t kStages = std::size_t(Stage::Overlay) + 1;
+
+// Mean GPU milliseconds a frame of each stage. A stage that did not run is zero.
+struct StageTimes
+{
+    std::array<double, kStages> ms{};
+    int frames = 0; // how many the means are of
+};
+
 // Where one frame comes from and goes to. The images are in the general layout.
 struct TubeTargets
 {
@@ -19,6 +47,7 @@ struct TubeTargets
     VkImageView output = VK_NULL_HANDLE;
     VkFormat format = VK_FORMAT_B8G8R8A8_UNORM; // of the output: that, or four floats for linear light
     std::uint32_t width = 0, height = 0;        // of the output
+    GpuTimer* timer = nullptr;                  // if each stage is to be timed; it has been started
 };
 
 // One screen: it keeps what lasts from frame to frame (trails, supply, heat, burn-in).
@@ -41,11 +70,12 @@ class TubeRenderer
 
   private:
     void ensure(VkCommandBuffer commands, GpuImage& image, std::uint32_t width, std::uint32_t height);
-    void pass(VkCommandBuffer commands, VkPipeline pipeline, VkImageView input, const GpuImage& output, VkImageView second = VK_NULL_HANDLE,
+    void pass(VkCommandBuffer commands, Stage stage, VkPipeline pipeline, VkImageView input, const GpuImage& output, VkImageView second = VK_NULL_HANDLE,
               VkImageView third = VK_NULL_HANDLE);
     void prepareGlass(VkCommandBuffer commands, const Tube& tube);
 
     Gpu gpu_;
+    GpuTimer* timer_ = nullptr; // of the frame being recorded
     PassSet passes_;
     VkPipeline signalPass_{}, linesPass_{}, encodePass_{}, decodePass_{}, supplyPass_{}, trailPass_{}, domePass_{}, burnPass_{};
     VkPipeline haloEmissionPass_{}, haloPass_{}, facePass_{}, bloomAcrossPass_{}, bloomDownPass_{};

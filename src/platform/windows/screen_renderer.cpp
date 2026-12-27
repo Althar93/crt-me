@@ -5,6 +5,7 @@
 #include <vulkan/vulkan_win32.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -61,6 +62,7 @@ void Renderer::initDevice()
 
     fence_.create(device_.get(), vulkan_.gpu);
     commands_.create(vulkan_.gpu);
+    timer_.create(vulkan_.gpu, std::uint32_t(crt::kStages));
     VkCommandBuffer commands = commands_.begin();
     tube_.create(vulkan_.gpu, commands, loadShader, loadRoom());
     ui_.create(vulkan_.gpu, commands, loadShader);
@@ -156,6 +158,17 @@ void Renderer::setCaption(const std::vector<std::uint8_t>& bgra, UINT width, UIN
     upload(caption_, bgra, width, height);
 }
 
+void Renderer::setChart(const std::vector<std::uint8_t>& bgra, UINT width, UINT height)
+{
+    if (bgra.empty())
+    {
+        commands_.wait();
+        chart_.reset();
+        return;
+    }
+    upload(chart_, bgra, width, height);
+}
+
 void Renderer::setLabel(const std::wstring& name, const std::vector<std::uint8_t>& bgra, UINT width, UINT height)
 {
     upload(label_, bgra, width, height);
@@ -163,7 +176,7 @@ void Renderer::setLabel(const std::wstring& name, const std::vector<std::uint8_t
 }
 
 void Renderer::render(VkCommandBuffer commands, VkImageView output, VkFormat format, std::uint32_t width, std::uint32_t height, const View& view,
-                      const crt::Tube& tube, const crt::Settings& settings)
+                      const crt::Tube& tube, const crt::Settings& settings, GpuTimer* timer)
 {
     const bool card = view.card && card_.view();
     TubeTargets targets;
@@ -175,8 +188,13 @@ void Renderer::render(VkCommandBuffer commands, VkImageView output, VkFormat for
     targets.format = format;
     targets.width = width;
     targets.height = height;
+    targets.timer = timer;
     tube_.render(commands, targets, view, tube, settings);
-    ui_.draw(commands, view, label_.view(), output, format, width, height);
+    ui_.draw(commands, view, label_.view(), chart_.view(), output, format, width, height);
+    if (timer)
+    {
+        timer->mark(commands, std::uint32_t(crt::Stage::Overlay));
+    }
 }
 
 void Renderer::draw(const View& view, const crt::Tube& tube, const crt::Settings& settings)
@@ -185,14 +203,33 @@ void Renderer::draw(const View& view, const crt::Tube& tube, const crt::Settings
     {
         return;
     }
+    using Clock = std::chrono::steady_clock;
+    Clock::time_point since = Clock::now();
+    drawTimes_ = {};
+    auto lap = [&](CpuStage stage)
+    {
+        const Clock::time_point now = Clock::now();
+        drawTimes_[std::size_t(stage)] = std::chrono::duration<double, std::milli>(now - since).count();
+        since = now;
+    };
     VkCommandBuffer commands = commands_.begin();
+    lap(CpuStage::Wait);
+    collectTimes(); // the frame before has run by now
+    GpuTimer* timer = view.readout ? &timer_ : nullptr;
+    if (timer)
+    {
+        timer->start(commands);
+    }
     source_.acquire(commands);
     output_.acquire(commands);
-    render(commands, output_.view(), VK_FORMAT_B8G8R8A8_UNORM, output_.width(), output_.height(), view, tube, settings);
+    render(commands, output_.view(), VK_FORMAT_B8G8R8A8_UNORM, output_.width(), output_.height(), view, tube, settings, timer);
     output_.release(commands);
     source_.release(commands);
+    lap(CpuStage::Record);
     fence_.run(commands_);
+    lap(CpuStage::Submit);
     presenter_.present(output_.texture());
+    lap(CpuStage::Present);
 }
 
 std::vector<std::uint8_t> Renderer::drawImage(UINT width, UINT height, const View& view, const crt::Tube& tube, const crt::Settings& settings, double& gpuMs,
@@ -240,6 +277,54 @@ std::vector<std::uint8_t> Renderer::drawImage(UINT width, UINT height, const Vie
 
     const auto* pixels = static_cast<const std::uint8_t*>(read.data());
     return {pixels, pixels + std::size_t(width) * height * bytes};
+}
+
+void Renderer::collectTimes()
+{
+    if (timer_.read(times_.ms))
+    {
+        ++times_.frames;
+    }
+}
+
+crt::StageTimes Renderer::takeStageTimes()
+{
+    commands_.wait();
+    collectTimes();
+    crt::StageTimes mean = times_;
+    for (double& ms : mean.ms)
+    {
+        ms /= std::max(mean.frames, 1);
+    }
+    times_ = {};
+    return mean;
+}
+
+crt::StageTimes Renderer::timeStages(UINT width, UINT height, const View& view, const crt::Tube& tube, const crt::Settings& settings)
+{
+    constexpr int kWarmUp = 5, kTimed = 60;
+    takeStageTimes(); // start from nothing
+    GpuImage image;
+    for (int i = 0; i < kWarmUp + kTimed; ++i)
+    {
+        VkCommandBuffer commands = commands_.begin();
+        if (i == 0)
+        {
+            image.create(vulkan_.gpu, commands, width, height, VK_FORMAT_B8G8R8A8_UNORM);
+        }
+        GpuTimer* timer = i < kWarmUp ? nullptr : &timer_;
+        if (timer)
+        {
+            timer->start(commands);
+        }
+        source_.acquire(commands);
+        render(commands, image.view(), VK_FORMAT_B8G8R8A8_UNORM, width, height, view, tube, settings, timer);
+        source_.release(commands);
+        fence_.run(commands_);
+        commands_.wait();
+        collectTimes();
+    }
+    return takeStageTimes();
 }
 
 crt::PixelGrid Renderer::pixelGrid(RECT region)

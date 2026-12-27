@@ -261,6 +261,7 @@ void redraw()
         return;
     }
 
+    const double setupStart = seconds();
     View view = currentView();
     view.separateFrames = app.separateFrames;
     view.frameOpacity = app.outputFrame;
@@ -275,6 +276,10 @@ void redraw()
         RECT r;
         GetWindowRect(app.hwnd, &r);
         nameButton(app.renderer, view, app.hovered, r.right - r.left, view.uiScale);
+        if (app.readout)
+        {
+            placeChart(app.renderer, view, r.right - r.left, r.bottom - r.top, view.uiScale);
+        }
     }
     view.borderWidth = app.editMode ? 6.0f : 0.0f;
     view.shadow = true;
@@ -296,7 +301,7 @@ void redraw()
         drawn.fit = crt::Fit::Keep; // the card is drawn for a 4:3 screen, whatever the set
         keepProportions(view, 4.0 / 3.0, drawn);
     }
-    view.caption = !app.aboutSince && (app.captionUntil != 0 || app.readout);
+    view.caption = !app.aboutSince && app.captionUntil != 0;
     const int tuned = int(app.settings.connection) * 8 + int(app.settings.standard);
     const bool otherUnit = app.unitFile != app.tunedUnit;
     if (app.tunedTo >= 0 && (tuned != app.tunedTo || otherUnit))
@@ -317,6 +322,7 @@ void redraw()
     app.drawnField = view.field;
     const double drawStart = seconds();
     const Signalled as = signalled(view, app.tube, app.settings);
+    const double drawCall = seconds();
     app.renderer.draw(view, as.tube, as.settings);
     if (app.measuring || app.readout)
     {
@@ -326,7 +332,10 @@ void redraw()
         if (app.capture.frameTime() != app.sampledCapture)
         {
             app.sampledCapture = app.capture.frameTime();
-            app.samples.push_back({app.sampledCapture, app.arrivedAt, drawStart, seconds(), 0, app.renderer.lastPresentId()});
+            CpuTimes cpu = app.renderer.drawTimes();
+            cpu[std::size_t(CpuStage::Capture)] = app.captureMs;
+            cpu[std::size_t(CpuStage::Setup)] = (drawCall - setupStart) * 1000;
+            app.samples.push_back({app.sampledCapture, app.arrivedAt, drawStart, seconds(), 0, app.renderer.lastPresentId(), cpu});
         }
     }
 }
@@ -350,10 +359,12 @@ void followMonitor()
 
 void pumpCapture()
 {
+    const double start = seconds();
     if (app.ready && app.capture.poll(app.renderer))
     {
         ++app.frames;
         app.arrivedAt = seconds();
+        app.captureMs = (app.arrivedAt - start) * 1000;
         redraw(); // at once: waiting for the next field would add up to 20 ms
     }
 }
@@ -429,15 +440,22 @@ void updateAbout()
     }
 }
 
-// What is lettered on the picture: the message of the moment, and the figures if asked for.
+// What is lettered on the picture: the message of the moment.
 void drawLettering()
 {
-    app.renderer.setCaption(drawCaption(aboutWidth(), app.settings.signalHeight, app.captionUntil ? app.captionText : std::wstring(),
-                                        app.readout ? app.readoutText : std::wstring()),
+    app.renderer.setCaption(drawCaption(aboutWidth(), app.settings.signalHeight, app.captionUntil ? app.captionText : std::wstring()),
                             UINT(aboutWidth()), UINT(app.settings.signalHeight));
 }
 
-// Twice a second: the frames drawn a second, and the middle delay from a change on the screen
+// The benchmark's panel, beside the picture: the costs and the figures as they stand.
+static void drawPanel()
+{
+    int height = 0;
+    const auto chart = drawChart(app.cpuTimes, app.gpuTimes, app.readoutText, height);
+    app.renderer.setChart(chart, UINT(kChartWidth), UINT(height));
+}
+
+// Twice a second: what each stage costs the GPU and the CPU, the frames drawn a second, and the middle delay from a change on the screen
 // being captured to its being shown here. A still screen captures nothing, so has no delay.
 void updateReadout()
 {
@@ -447,11 +465,16 @@ void updateReadout()
         return;
     }
     std::vector<double> delays;
+    CpuTimes cpu{}; // of the same frames the delay is of
     for (const Sample& s : app.samples)
     {
         if (s.shown > s.captured && s.captured > 0)
         {
             delays.push_back(s.shown - s.captured);
+            for (std::size_t i = 0; i < kCpuStages; ++i)
+            {
+                cpu[i] += s.cpu[i];
+            }
         }
     }
     wchar_t text[64];
@@ -468,11 +491,24 @@ void updateReadout()
     app.readoutText = text;
     app.readoutSince = now;
     app.readoutDraws = 0;
+    // With nothing drawn, the last costs stand.
+    if (const StageTimes times = app.renderer.takeStageTimes(); times.frames)
+    {
+        app.gpuTimes = times;
+    }
+    if (!delays.empty())
+    {
+        for (double& ms : cpu)
+        {
+            ms /= double(delays.size());
+        }
+        app.cpuTimes = cpu;
+    }
     if (!app.measuring)
     {
         app.samples.clear();
     }
-    drawLettering();
+    drawPanel();
     redraw();
 }
 
@@ -483,7 +519,17 @@ void setReadout(bool on)
     app.readoutSince = seconds();
     app.readoutDraws = 0;
     app.samples.clear();
-    drawLettering();
+    app.renderer.takeStageTimes(); // forget what was timed before
+    app.cpuTimes = {};
+    app.gpuTimes = {};
+    if (on)
+    {
+        drawPanel();
+    }
+    else
+    {
+        app.renderer.setChart({}, 0, 0);
+    }
     redraw();
 }
 

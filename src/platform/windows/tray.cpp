@@ -212,7 +212,7 @@ void showTrayMenu()
     group(L"Debug",
           [&]
           {
-              item(kMenuReadout, L"Benchmark: show FPS and latency", app.readout);
+              item(kMenuReadout, L"Benchmark: show FPS, latency and costs", app.readout);
               item(kMenuTestCard, L"Test card", app.testCard);
           });
     line();

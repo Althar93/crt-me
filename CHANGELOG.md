@@ -4,6 +4,9 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- The benchmark now charts what each stage of the picture costs the graphics card, the dearest first, and above that what the program's own work on a frame costs the processor, at the bottom left of the window. The frame rate and latency moved off the picture to above them.
+- With no room light, the default, the glass's reflection of the room is no longer worked out, which saves a little of the graphics card's time with no change to the picture.
+- Drawing the scanlines takes much less of the graphics card's time where the source is large and sharp, with no visible change.
 - The KV-13M51 has a beam spot of its own, 0.23 to 0.35 lines, fitted to the scanlines in photographs of its sibling.
 - Overscan is now a percentage that each TV unit sets for itself, across and down (5 where a unit gives none). The KV-13M51 has 2 and 5, from photographs; the other sets have an assumed 5, and the CPD-G420 and the Default unit 0.
 - Each original row of the source, enlarged or not, now gets a scanline of its own, with black above and below, as a console draws it, instead of being rescaled to fill every line. It applies where the rows number between two thirds of the lines and all of them, and not to interlaced signals.

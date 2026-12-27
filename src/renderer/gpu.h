@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <vector>
 
 namespace crt
@@ -136,6 +137,32 @@ class Commands
     VkCommandBuffer commands_ = VK_NULL_HANDLE;
     VkFence fence_ = VK_NULL_HANDLE;
     bool queued_ = false;
+};
+
+// Times the stretches of a command buffer on the GPU: each mark closes the stretch since the one
+// before and counts it to a numbered row.
+class GpuTimer
+{
+  public:
+    GpuTimer() = default;
+    GpuTimer(const GpuTimer&) = delete;
+    GpuTimer& operator=(const GpuTimer&) = delete;
+    ~GpuTimer();
+
+    // marks: the most there will be in one command buffer.
+    void create(const Gpu& gpu, std::uint32_t marks);
+    void start(VkCommandBuffer commands);
+    void mark(VkCommandBuffer commands, std::uint32_t row);
+    // Adds each row's milliseconds to total. The commands must have run. False if nothing was
+    // timed since the last read.
+    bool read(std::span<double> total);
+
+  private:
+    VkDevice device_ = VK_NULL_HANDLE;
+    VkQueryPool pool_ = VK_NULL_HANDLE;
+    std::vector<std::uint32_t> rows_; // of the marks made
+    std::uint32_t capacity_ = 0;
+    double tick_ = 0; // milliseconds
 };
 
 // A set of shaders that are handed their values the same way: one block of constants, a few

@@ -14,6 +14,7 @@
 #include "platform/windows/presenter.h"
 #include "platform/windows/ui_pass.h"
 #include "renderer/device.h"
+#include "platform/windows/about.h"
 #include "renderer/tube_renderer.h"
 
 namespace crt
@@ -36,6 +37,7 @@ struct View : TubeInput
     bool magnify = false;        // the magnifying glass is out, so its button is lit
     bool readout = false;        // the benchmark figures are up, so the bug is lit
     float label[4]{};            // where the hovered button's name goes: left, top, width, height
+    float chart[4]{};            // where the benchmark's panel goes, the same way
     float frameOpacity = 1;      // of that frame
     float buttons = 0;           // opacity of the buttons at the top right
 };
@@ -66,6 +68,25 @@ class Renderer
     {
         return labelName_;
     }
+    // The benchmark's panel, shown where View::chart says; no pixels takes it away.
+    void setChart(const std::vector<std::uint8_t>& bgra, UINT width, UINT height);
+    UINT chartWidth() const
+    {
+        return chart_.width();
+    }
+    UINT chartHeight() const
+    {
+        return chart_.height();
+    }
+    // The processor's time in the last draw(), from CpuStage::Wait on; the rest are zero.
+    const CpuTimes& drawTimes() const
+    {
+        return drawTimes_;
+    }
+    // Each stage's cost in the frames drawn with View::readout since this was last asked.
+    crt::StageTimes takeStageTimes();
+    // The same for one frame drawn off screen over and over, as drawImage does.
+    crt::StageTimes timeStages(UINT width, UINT height, const View& view, const crt::Tube& tube, const crt::Settings& settings);
     // Lettering that View::caption lays over the picture, clear where its alpha is zero.
     void setCaption(const std::vector<std::uint8_t>& bgra, UINT width, UINT height);
     void draw(const View& view, const crt::Tube& tube, const crt::Settings& settings);
@@ -101,7 +122,9 @@ class Renderer
     void sizeOutput();
     // Records the tube and the program's marks into an image of the given kind.
     void render(VkCommandBuffer commands, VkImageView output, VkFormat format, std::uint32_t width, std::uint32_t height, const View& view,
-                const crt::Tube& tube, const crt::Settings& settings);
+                const crt::Tube& tube, const crt::Settings& settings, GpuTimer* timer = nullptr);
+    // Adds up the frame the timer last timed, which must have run.
+    void collectTimes();
     // Puts our own pixels into an image only Vulkan sees.
     void upload(GpuImage& image, const std::vector<std::uint8_t>& bgra, UINT width, UINT height);
 
@@ -120,7 +143,10 @@ class Renderer
     Presenter presenter_;
     SharedFence fence_;
     SharedTexture source_, output_; // the captured frame, and the finished one
-    GpuImage card_, caption_, label_;
+    GpuImage card_, caption_, label_, chart_;
+    CpuTimes drawTimes_{};
+    GpuTimer timer_;
+    crt::StageTimes times_; // added up, not yet divided
     TubeRenderer tube_;
     UiPass ui_;
     Commands commands_; // last, so that it waits for the GPU before anything goes

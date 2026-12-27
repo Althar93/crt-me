@@ -13,9 +13,10 @@ class UiPass
   public:
     // commands receives the first uploads.
     void create(const Gpu& gpu, VkCommandBuffer commands, const ShaderLoader& shader);
-    // label is the hovered button's name, drawn where View::label says; may be null. The output is
+    // label is the hovered button's name and chart the benchmark's, drawn where View::label and
+    // View::chart say; either may be null. The output is
     // of the screen's kind of image, or four floats.
-    void draw(VkCommandBuffer commands, const View& view, VkImageView label, VkImageView output, VkFormat format, std::uint32_t width, std::uint32_t height);
+    void draw(VkCommandBuffer commands, const View& view, VkImageView label, VkImageView chart, VkImageView output, VkFormat format, std::uint32_t width, std::uint32_t height);
 
   private:
     PassSet passes_;

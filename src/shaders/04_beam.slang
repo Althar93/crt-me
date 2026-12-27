@@ -7,14 +7,21 @@ float3 voltage(float u, int line)
 {
     float sigma = max(spot.w, 0.01);
     int centre = int(floor(u));
-    // A fine source puts several of its pixels under the amplifier's blur.
-    int reach = clamp(int(ceil(3.0 * sigma)), 3, 8);
+    // A fine source puts several of its pixels under the amplifier's blur. Samples are read to three
+    // sigma each side, but never more than 8: beyond a sigma of 8/3 samples the blur is cut shorter,
+    // and with much wider blur the picture would darken and lose softness. Today that takes a source
+    // about 2850 samples wide on a set with the softest amplifier. Raise the cap, at a cost in time,
+    // or blur in two steps, before widening the blur.
+    int reach = clamp(int(ceil(3.0 * sigma)), 1, 8);
     float3 v = 0;
+    // Each sample's weight is the blur between its two edges, and each edge is shared with the next.
+    float before = phi(float3((u - (centre - reach)) / sigma)).x;
     [loop] for (int i = centre - reach; i <= centre + reach; ++i)
     {
-        if (i < 0 || i >= int(picture.w))
-            continue; // blanking
-        v += source.Load(int3(i, line, 0)).rgb * (phi((u - i) / sigma).x - phi((u - i - 1) / sigma).x);
+        float after = phi(float3((u - i - 1) / sigma)).x;
+        if (i >= 0 && i < int(picture.w)) // else blanking
+            v += source.Load(int3(i, line, 0)).rgb * (before - after);
+        before = after;
     }
     return v;
 }

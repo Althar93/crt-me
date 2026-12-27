@@ -49,12 +49,15 @@ float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal)
     // Room light: diffusely off the screen (in and out through the tint) ...
     if (onPicture)
         colour += room.x * room.w * room.z * room.z;
-    // ... and mirrored by the front surface.
-    float cosIn = saturate(-dot(incoming, normal));
-    float f0 = pow((glass.y - 1.0) / (glass.y + 1.0), 2.0);
-    float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosIn, 5.0);
-    float3 mirrored = curved ? reflect(incoming, normal) : reflect(incoming, float3(0, 0, 1));
-    colour += fresnel * roomRadiance(mirrored);
+    // ... and mirrored by the front surface. A dark room, the usual one, has nothing to mirror.
+    if (room.y > 0.0)
+    {
+        float cosIn = saturate(-dot(incoming, normal));
+        float f0 = pow((glass.y - 1.0) / (glass.y + 1.0), 2.0);
+        float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosIn, 5.0);
+        float3 mirrored = curved ? reflect(incoming, normal) : reflect(incoming, float3(0, 0, 1));
+        colour += fresnel * roomRadiance(mirrored);
+    }
     return colour;
 }
 

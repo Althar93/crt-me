@@ -223,6 +223,59 @@ void Commands::wait()
     }
 }
 
+GpuTimer::~GpuTimer()
+{
+    if (device_)
+    {
+        vkDestroyQueryPool(device_, pool_, nullptr);
+    }
+}
+
+void GpuTimer::create(const Gpu& gpu, std::uint32_t marks)
+{
+    device_ = gpu.device;
+    capacity_ = marks + 1; // and the start
+    VkQueryPoolCreateInfo info{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, nullptr, 0, VK_QUERY_TYPE_TIMESTAMP, capacity_};
+    check(vkCreateQueryPool(device_, &info, nullptr, &pool_), "creating a timer");
+    VkPhysicalDeviceProperties properties;
+    vkGetPhysicalDeviceProperties(gpu.physical, &properties);
+    tick_ = properties.limits.timestampPeriod * 1e-6;
+}
+
+void GpuTimer::start(VkCommandBuffer commands)
+{
+    rows_.clear();
+    vkCmdResetQueryPool(commands, pool_, 0, capacity_);
+    vkCmdWriteTimestamp(commands, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, pool_, 0);
+}
+
+void GpuTimer::mark(VkCommandBuffer commands, std::uint32_t row)
+{
+    if (rows_.size() + 1 < capacity_)
+    {
+        rows_.push_back(row);
+        vkCmdWriteTimestamp(commands, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, pool_, std::uint32_t(rows_.size()));
+    }
+}
+
+bool GpuTimer::read(std::span<double> total)
+{
+    if (rows_.empty())
+    {
+        return false;
+    }
+    std::vector<std::uint64_t> ticks(rows_.size() + 1);
+    check(vkGetQueryPoolResults(device_, pool_, 0, std::uint32_t(ticks.size()), ticks.size() * sizeof(ticks[0]), ticks.data(), sizeof(ticks[0]),
+                                VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT),
+          "reading the timer");
+    for (std::size_t i = 0; i < rows_.size(); ++i)
+    {
+        total[rows_[i]] += double(ticks[i + 1] - ticks[i]) * tick_;
+    }
+    rows_.clear();
+    return true;
+}
+
 PassSet::~PassSet()
 {
     if (!gpu_.device)

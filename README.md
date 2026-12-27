@@ -120,7 +120,7 @@ Move the mouse over the picture and buttons fade in at its top corners, in the s
 | <img src="docs/images/button-screenshot.png" width="32" alt="Camera"> | Screenshot | Saves the picture beside `crt-me.exe`, as PNG or JPG. So does `Ctrl+Alt+P`, which can be changed in the settings file. |
 | <img src="docs/images/button-folder.png" width="32" alt="Folder"> | Screenshot folder | Opens the folder screenshots are saved in. |
 | <img src="docs/images/button-magnifier.png" width="32" alt="Magnifying glass"> | Magnifying glass | On or off: a lens, 2 cm in radius on the monitor, follows the pointer and shows the CRT picture three times as large. |
-| <img src="docs/images/button-bug.png" width="32" alt="Bug"> | Benchmark | Shows or hides the frame rate and latency at the bottom right of the picture. |
+| <img src="docs/images/button-bug.png" width="32" alt="Bug"> | Benchmark | Shows or hides the frame rate, latency, and GPU and CPU cost. |
 | <img src="docs/images/button-unit.png" width="32" alt="Monitor"> | TV unit | Steps through the sets in the `units` folder, showing each name on the screen for a moment. |
 | <img src="docs/images/button-source.png" width="32" alt="Arrow into a box"> | Source | Drag it onto a window or video to show that in the picture. A plain click goes back to showing what is behind the window. |
 | <img src="docs/images/button-signal.png" width="32" alt="Square wave"> | Signal | Steps through the signal standards the set takes (PAL, NTSC, C64, Native), showing each on the screen for a moment. |
@@ -142,10 +142,12 @@ Press `Ctrl+Alt+L` to lock: CRT-me stops reacting to the mouse, so nothing pops 
 
 Both are under *Debug* on the tray icon. *Test card* puts SMPTE colour bars (NTSC) or a PAL card through the set in place of the source.
 
-The bug button, or *Benchmark: show FPS and latency* in the tray menu, shows both at the bottom right of the picture, updated twice a second.
+The bug button, or *Benchmark: show FPS, latency and costs* in the tray menu, shows them updated twice a second at the bottom left of the window, over the picture but not part of it.
 
 - **FPS:** frames the overlay draws each second. It can fall when nothing changes.
 - **Latency:** from a change on the screen being captured to it showing in the overlay. Your display's own delay is not included, and a still screen shows `--`.
+- **CPU cost:** milliseconds a frame, as one bar divided among the stages, with each listed below, the dearest first. It runs from taking a captured frame to presenting it, and is part of the latency.
+- **GPU cost:** the same for the graphics card, beneath it.
 
 For a longer report from the command line, see the [guide](docs/05-guide.md#benchmark).
 

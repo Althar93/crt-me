@@ -170,6 +170,7 @@ struct Sample
 {
     double captured, arrived, drawStart, drawEnd, shown;
     UINT present;
+    CpuTimes cpu; // the program's own work on it
 };
 
 struct App
@@ -198,6 +199,7 @@ struct App
     RECT heldRect{};
     bool measuring = false; // the benchmark is collecting samples
     double arrivedAt = 0, sampledCapture = 0;
+    double captureMs = 0; // spent taking the latest captured frame
     int draws = 0;
     std::vector<Sample> samples;
     HWND hwnd = nullptr;
@@ -238,6 +240,8 @@ struct App
     bool showsStatic = false; // the change in hand brings static, not a blank
     bool readout = false;     // frames a second and latency, on the picture
     std::wstring readoutText, captionText;
+    CpuTimes cpuTimes{};     // as the panel last charted them
+    crt::StageTimes gpuTimes;
     double readoutSince = 0; // when the figures now being gathered began
     int readoutDraws = 0;
     double retunedAt = -10;     // when any of those last changed
@@ -352,6 +356,8 @@ void updateHover();
 int buttonAcross(Button button, int width, float scale);
 Button buttonAt(POINT p);
 void nameButton(Renderer& renderer, View& view, Button button, int width, float scale);
+// Puts the benchmark's panel, if there is one, at the bottom left of an output of this size.
+void placeChart(const Renderer& renderer, View& view, int width, int height, float scale);
 void noteCursor();
 void updateFrames();
 bool pointerStill();

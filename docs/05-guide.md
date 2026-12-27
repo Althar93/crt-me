@@ -29,7 +29,7 @@ Move the pointer over the picture to show them, and rest it on one to see its na
 | Top left | Screenshot (camera) | Saves the picture beside `crt-me.exe`, as PNG or JPG |
 | Top left | Screenshot folder | Opens where they are saved |
 | Top left | Magnifying glass | On or off: a lens 2 cm in radius follows the pointer and shows the picture three times as large, phosphors and lines drawn afresh. It hides over the buttons and while locked, and is lit while on |
-| Top left | Benchmark (bug) | Shows or hides the frame rate and latency; lit while on |
+| Top left | Benchmark (bug) | Shows or hides the frame rate, latency, and GPU and CPU cost; lit while on |
 | Top right | TV unit (monitor) | The next set |
 | Top right | Source (arrow into a box) | Drag it onto a window or video; a plain click drops the source |
 | Top right | Signal (square wave) | The next signal standard the set takes |
@@ -70,7 +70,7 @@ For pixel art, set the line count to match the game (usually 240), then line the
 | Play with the mouse | `Ctrl+Alt+L` or *Lock* in the tray: no frames or buttons, and every click goes to what is beneath. The same again unlocks |
 | Change the TV unit, input or signal | The buttons above (right-click steps backwards), or *TV unit*, *Signal* and *Input* in the tray menu. Switching to the aerial input, or changing signal on it or the TV unit, brings a moment of static; other changes blank the picture briefly |
 | Show a test card | *Debug > Test card* in the tray menu: SMPTE bars on NTSC, otherwise a PAL card with bars, grey steps, a circle, a grid and gratings |
-| Show FPS and latency | The bug button, or *Debug > Benchmark* in the tray menu; see [Benchmark](#benchmark) |
+| Show FPS, latency and costs | The bug button, or *Debug > Benchmark* in the tray menu; see [Benchmark](#benchmark) |
 | Wear the set | Drag the window and shake it hard: each shake adds 20% wear (emulated), shown on screen; a shake at 100% brings it back to 0%. It is not saved: closing the program clears it. *Wear from shaking* in the tray repairs it |
 | Pick the source | Drag the source button (arrow into a box, top right) onto a window or video and let go; from the single window this switches to separate frames. A plain click drops the source: the window shows what is behind it again, and lets clicks through |
 | Snap to a window | Hold `Shift` while moving either frame: over a title bar or border it takes the whole window, over the inside its content |
@@ -148,6 +148,22 @@ After it, compare. Any difference is listed:
 python tools/regress.py
 ```
 
+## Before and after
+
+For a change that should look the same, or whose effect you want to see, `tools/ab.py` renders a few hundred cases with the old build and the new: window sizes up to 4K, signal widths, every signal, standard and TV unit, the magnifying glass and the set's condition. It needs NumPy and Pillow.
+
+Keep a copy of the current build, make the change and build it, then compare:
+
+```powershell
+python tools/ab.py before
+```
+
+```powershell
+python tools/ab.py compare
+```
+
+Open `testcards/local/ab/index.html` to look through the results, largest change first. It swaps between before and after, shows them side by side or their difference, and zooms to the pixel that changed most. All of it is drawn by the offline renderer, so it says nothing about capture, presenting or timing.
+
 ## Settings
 
 `lockHotkey`, `Ctrl+Alt+L` by default, locks and unlocks. Use any of `Ctrl`, `Alt`, `Shift` and `Win` with a letter, digit or `F1`-`F24`.
@@ -170,7 +186,22 @@ Locked, a pointer resting on the picture is hidden after two seconds and returns
 
 ## Benchmark
 
-The bug button at the top left, or *Debug > Benchmark: show FPS and latency* in the tray menu, puts both at the bottom right of the picture, through the tube. FPS is the frames the overlay draws a second, which falls when nothing changes. Latency is from a change on the screen being captured to its being shown, without the display's own delay; a still screen has none to measure.
+The bug button at the top left, or *Debug > Benchmark: show FPS, latency and costs* in the tray menu, shows a panel at the bottom left of the window: FPS and latency, then the CPU cost, then the GPU cost. FPS is the frames the overlay draws a second, which falls when nothing changes. Latency is from a change on the screen being captured to its being shown, without the display's own delay; a still screen has none to measure.
+
+The CPU cost is what a frame costs the processor in milliseconds, as one bar divided among the stages, with each stage's time and share listed below, the dearest first. It is CRT-me's own work on each captured frame, up to handing it to Windows. It covers only the frames the latency is measured on, and is part of that latency. Most of the latency is neither chart's: a finished picture waits for the compositor to take it and for the monitor's next refresh (16.7 ms apart at 60 Hz). The stages:
+
+| Stage | What the time goes on |
+| --- | --- |
+| CAPTURE | Taking the frame from Windows and copying it |
+| SETUP | Working out what to draw |
+| GPU WAIT | Not work: held until the graphics card has finished the frame before |
+| RECORD | Writing the graphics card's commands |
+| SUBMIT | Handing them over |
+| PRESENT | Handing the finished picture to Windows |
+
+These are averages, and the latency is a median.
+
+The GPU cost is the same for the graphics card. The times are averages over half a second. A card that is not busy slows its clock, so they can be longer than under load; compare the shares.
 
 For a fuller report:
 
@@ -180,6 +211,6 @@ With no other copy running:
 .\build\Release\crt-me.exe --bench bench.txt
 ```
 
-It takes about a minute and reports the delay from screen to overlay by stage, CPU use, memory and GPU time per frame. A small grey patch changes behind the overlay while it runs.
+It takes about a minute and reports the delay from screen to overlay by stage, the CPU time within it, CPU use, memory and GPU time per frame, whole and by stage. A small grey patch changes behind the overlay while it runs.
 
 The reflected room is a CC0 panorama from Poly Haven (see [assets/room](../assets/room/README.md)).

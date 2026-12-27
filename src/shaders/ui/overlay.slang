@@ -11,9 +11,11 @@ cbuffer UiParams : register(b0)
     float4 lens;   // magnifying glass: centre.xy (output pixels), radius (0: none to show), its button is on
     float4 label;  // the hovered button's name: left, top, width, height (output pixels); width 0 for none
     float4 flags;  // benchmark figures on
+    float4 chart;  // the benchmark's panel: left, top, width, height (output pixels); width 0 for none
 };
 
 Texture2D<float4> labelText : register(t0); // the hovered button's name
+Texture2D<float4> chartPicture : register(t1); // the benchmark's panel
 
 [shader("vertex")]
 float4 vsOverlay(uint id : SV_VertexID) : SV_Position
@@ -281,5 +283,13 @@ float4 overlayMain(float4 position : SV_Position) : SV_Target
         pixel = lerp(pixel, float4(1.0, 0.9, 0.0, 1.0), state.x);
     if (state.y > 0.0)
         pixel = cornerButtons(position.xy, pixel);
+    float2 at = position.xy - chart.xy;
+    if (chart.z > 0.0 && all(at >= 0.0) && all(at < chart.zw))
+    {
+        uint w, h;
+        chartPicture.GetDimensions(w, h);
+        float4 dot = chartPicture.Load(int3(at / chart.zw * float2(w, h), 0));
+        pixel = lerp(pixel, float4(dot.rgb, 1.0), dot.a); // clear between its parts
+    }
     return pixel;
 }

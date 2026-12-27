@@ -900,6 +900,12 @@ int benchTest(const std::wstring& reportPath)
             fprintf(report, "  reaches the app    %s\n", spread(s, [](const Sample& a) { return a.arrived - a.captured; }).c_str());
             fprintf(report, "  wait before draw   %s\n", spread(s, [](const Sample& a) { return a.drawStart - a.arrived; }).c_str());
             fprintf(report, "  draw (CPU)         %s\n", spread(s, [](const Sample& a) { return a.drawEnd - a.drawStart; }).c_str());
+            static constexpr const char* kCpuNames[]{"capture", "setup", "GPU wait", "record", "submit", "present"}; // as CpuStage
+            static_assert(std::size(kCpuNames) == kCpuStages);
+            for (std::size_t i = 0; i < kCpuStages; ++i)
+            {
+                fprintf(report, "    CPU %-12s %s\n", kCpuNames[i], spread(s, [i](const Sample& a) { return a.cpu[i] / 1000; }).c_str());
+            }
             fprintf(report, "  present to screen  %s\n", spread(s, [](const Sample& a) { return a.shown - a.drawEnd; }).c_str());
             fprintf(report, "  behind the screen  %s\n", spread(s, [](const Sample& a) { return a.shown - a.captured; }).c_str());
         }
@@ -939,6 +945,23 @@ int benchTest(const std::wstring& reportPath)
         }
         fprintf(report, "\n");
     }
+
+    // The same broken down, each frame recorded on its own as when live.
+    fprintf(report, "\nGPU ms per stage, PAL composite, 1152 x 864:\n");
+    View view;
+    view.cropSize[0] = app.renderer.sourceWidth();
+    view.cropSize[1] = app.renderer.sourceHeight();
+    const StageTimes times = app.renderer.timeStages(1152, 864, view, app.tube, defaults);
+    double total = 0;
+    for (std::size_t i = 0; i < kStages; ++i)
+    {
+        if (times.ms[i] > 0)
+        {
+            fprintf(report, "  stage %2zu: %6.3f\n", i, times.ms[i]);
+            total += times.ms[i];
+        }
+    }
+    fprintf(report, "  total    %6.3f\n", total);
     fclose(report);
     return 0;
 }
