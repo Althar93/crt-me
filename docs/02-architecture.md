@@ -26,6 +26,7 @@ The passes, in the order they run. Their entry points are pulled together by [`c
 | Doming | `06_supply` | heat in the mask | with doming |
 | Burn-in | `06_supply` | phosphor wear, once a second | with burn-in |
 | Halation | `08_halation` | light reflected inside the glass and back to the phosphor | with halation |
+| Stored mask | `13_output` | the mask, grain and screen edges at each output pixel | when the set or the window changes |
 | Face, bloom | `13_output` | the lit face, and a glow around its bright spots | with bloom |
 | Tube | `13_output` | what reaches the eye: the mask (`05`), deflection (`07`), glass (`09`), screen (`10`) and effects (`11`) | always |
 

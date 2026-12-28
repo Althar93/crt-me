@@ -1,4 +1,4 @@
-// The CRT simulation. This file only pulls the parts together: they are compiled as one unit,
+// The CRT-me simulation. This file only pulls the parts together: they are compiled as one unit,
 // once for each entry point, and each part is in the order the signal travels.
 //
 //   desktop -> signal -> cable (PAL/NTSC) -> electron beam -> phosphor screen -> glass -> you
@@ -9,6 +9,7 @@
 //   linesMain                   04_beam
 //   trailMain, supplyMain, domeMain, burnMain       06_supply
 //   haloEmissionMain, haloMain  08_halation
+//   fixedMaskMain               13_output   (only when the set or the window changes)
 //   faceMain, bloomAcrossMain, bloomDownMain    13_output   (with bloom only)
 //   tubeMain                    13_output, which calls 05, 07, 09, 10 and 11
 // A part may only use what is included above it.

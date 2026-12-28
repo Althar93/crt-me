@@ -55,6 +55,7 @@ namespace crt
             pass.second[1] = m_passes.pipeline( shader, "vsMain", pass.first, VK_FORMAT_R16G16B16A16_SFLOAT );
         }
 
+        m_fixedMaskPass  = m_passes.pipeline( shader, "vsMain", "fixedMaskMain", VK_FORMAT_R16G16B16A16_SFLOAT );
         m_tubePass       = m_passes.pipeline( shader, "vsMain", "tubeMain", VK_FORMAT_B8G8R8A8_UNORM );
         m_linearTubePass = m_passes.pipeline( shader, "vsMain", "tubeMain", VK_FORMAT_R32G32B32A32_SFLOAT );
 
@@ -120,6 +121,26 @@ namespace crt
         {
             m_timer->mark( commands, std::uint32_t( stage ) );
         }
+    }
+
+    void TubeRenderer::prepareMask( VkCommandBuffer commands, const FrameParams& p, std::uint32_t width, std::uint32_t height )
+    {
+        // The constants fixedMaskMain reads. None of them moves from one frame to the next.
+        const float  grain[4]{ p.m_screen.m_phosphor[3] };
+        const float* read[7]{ p.m_screen.m_mask,  p.m_screen.m_slotEnds, p.m_screen.m_unit, grain,
+                              p.m_optics.m_view,  p.m_optics.m_glass,    p.m_optics.m_picture };
+        std::array<float, 28> shape{};
+        for ( std::size_t i = 0; i < 7; ++i )
+        {
+            std::copy_n( read[i], 4, shape.begin() + 4 * i );
+        }
+        if ( m_fixedMask.image() && m_fixedMask.width() == width && m_fixedMask.height() == height && shape == m_maskShape )
+        {
+            return;
+        }
+        m_maskShape = shape;
+        ensure( commands, m_fixedMask, width, height );
+        m_passes.draw( commands, m_fixedMaskPass, m_fixedMask.view(), width, height );
     }
 
     void TubeRenderer::render( VkCommandBuffer commands, const TubeTargets& targets, const TubeInput& input, const Tube& tube, const Settings& settings )
@@ -238,6 +259,8 @@ namespace crt
                 pass( commands, Stage::HaloSpread, m_haloPass, m_haloEmission.view(), m_halo, m_kernel.view() );
                 halo = m_halo.view();
             }
+            prepareMask( commands, p, width, height );
+            m_passes.bind( 7, m_fixedMask.view() );
         }
         m_passes.bind( 4, settings.m_doming ? m_dome[m_domeIndex].view() : VK_NULL_HANDLE );
         m_passes.bind( 5, settings.m_burnIn ? m_burn[m_burnIndex].view() : VK_NULL_HANDLE );

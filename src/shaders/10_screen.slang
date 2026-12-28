@@ -51,9 +51,19 @@ float grain(float2 uv, float2 footprint)
                                + mottle(mm, pixel, 0.11, 13.0));
 }
 
-// uv and footprint are positions on the glass, in picture units. The mask is fixed there;
-// the raster moves over it.
-float3 tube(float2 uv, float2 footprint)
+// What the screen does to the light at one place that stays the same from frame to frame, so that
+// it can be worked out once and kept. rgb: the mask's pattern with the coating's grain, a: the share
+// of the pixel that is on the screen and clear of the damper wires' shadows.
+float4 screenMask(float2 uv, float2 footprint)
+{
+    const float2 covered = saturate(uv / footprint + 0.5) * saturate((1.0 - uv) / footprint + 0.5);
+    const float3 pattern = slotMask(uv, footprint) * grain(uv, footprint);
+    return float4(pattern, covered.x * covered.y * damperShadow(uv, footprint));
+}
+
+// uv and footprint are positions on the glass, in picture units. The mask (screenMask) is fixed
+// there; the raster moves over it.
+float3 tube(float2 uv, float2 footprint, float4 mask)
 {
     const float convergence = gun.faults.x;
     const float defocus = gun.faults.y;
@@ -108,14 +118,11 @@ float3 tube(float2 uv, float2 footprint)
 
     emission = domed(emission, uv);
     float mean = maskOpen();
-    float2 covered = saturate(uv / footprint + 0.5) * saturate((1.0 - uv) / footprint + 0.5);
-    float3 slots = slotMask(uv, footprint);
-    float3 lit = emission * slots * gain;
-    // Worn phosphor gives less, and the coating's unevenness is in the light it gives.
+    float3 lit = emission * mask.rgb * gain;
+    // Worn phosphor gives less.
     if (burnIn > 0.0)
         lit *= 1.0 - burnIn * saturate(burn.SampleLevel(linearClamp, uv, 0).rgb);
-    lit *= grain(uv, footprint);
     // Electrons bounced off the mask and the inside of the tube land anywhere, mask or no mask.
     lit += scatter * current * mean * gain;
-    return lit * covered.x * covered.y * damperShadow(uv, footprint);
+    return lit * mask.a;
 }

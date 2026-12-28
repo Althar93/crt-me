@@ -72,9 +72,9 @@ namespace crt
         winrt::com_ptr<ID3D11DeviceContext> context;
         m_device->GetImmediateContext( context.put() );
         context->CopyResource( back.get(), frame );
-        // Interval 0: a frame still waiting for the screen is replaced by this newer one rather than
-        // shown first. The compositor shows whole frames either way, so nothing tears.
-        check_hresult( m_swapChain->Present( 0, 0 ) );
+        // Interval 1: each frame has a screen refresh to itself, so the frame slot opens no more often
+        // than the screen refreshes. Drawing any faster would only be work that is never seen.
+        check_hresult( m_swapChain->Present( 1, 0 ) );
     }
 
     UINT Presenter::lastPresentId()

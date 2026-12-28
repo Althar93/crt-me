@@ -184,7 +184,6 @@ namespace crt
                             tray.item( kMenuCurved, L"Curved faceplate", s.m_curved );
                             tray.item( kMenuHalation, L"Halation", s.m_halation );
                             tray.item( kMenuOverscan, L"Overscan (as much as the set's)", s.m_overscan );
-                            tray.item( kMenuHighQuality, L"High quality target (large VRAM cost)", s.m_highQuality );
                             tray.item( kMenuWarmUp, L"Realistic warm-up", app.m_realWarmUp );
                             tray.item( kMenuShutDown, L"Realistic shut-down", app.m_realShutDown );
                             tray.item( kMenuDegauss, L"Degauss", false );
@@ -209,6 +208,9 @@ namespace crt
                                         } );
                             tray.item( kMenuBloom, L"Bloom, with the tone map (emulated)", s.m_bloom, s.m_toneExposure > 0 );
                             tray.item( kMenuSoftEdge, L"Shadow around the set (emulated)", s.m_softEdge );
+                            tray.line();
+                            tray.item( 0, L"Rendering quality", false, false );
+                            tray.item( kMenuHighQuality, L"High quality target (large VRAM cost)", s.m_highQuality );
                         } );
             tray.group( L"Frame and snapping",
                         [&]

@@ -76,14 +76,12 @@ namespace crt
         }
 
         // With separate frames the output is an ordinary window: it can be selected, covered and
-        // brought back from the taskbar. Otherwise it floats over everything and lets clicks through.
+        // brought back. Otherwise it floats over everything and lets clicks through.
         void setOutputWindowed( bool windowed )
         {
             const bool visible = IsWindowVisible( app.m_hwnd ) != FALSE;
-            ShowWindow( app.m_hwnd, SW_HIDE ); // the taskbar only notices a style change on showing
+            ShowWindow( app.m_hwnd, SW_HIDE ); // Windows only notices a style change on showing
             LONG_PTR style = GetWindowLongPtrW( app.m_hwnd, GWL_EXSTYLE );
-            // The window has a hidden owner, so only this gives it a taskbar button.
-            style = windowed ? style | WS_EX_APPWINDOW : style & ~LONG_PTR( WS_EX_APPWINDOW );
             style = windowed ? style | WS_EX_NOACTIVATE : style & ~LONG_PTR( WS_EX_NOACTIVATE );
             SetWindowLongPtrW( app.m_hwnd, GWL_EXSTYLE, style );
             app.m_interactive = false;

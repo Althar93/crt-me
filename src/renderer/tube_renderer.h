@@ -79,6 +79,8 @@ namespace crt
         void pass( VkCommandBuffer commands, Stage stage, VkPipeline pipeline, VkImageView input, const GpuImage& output, VkImageView second = VK_NULL_HANDLE, VkImageView third = VK_NULL_HANDLE );
         void preparePanorama( VkCommandBuffer commands ); //!< on the card from the first time it is wanted
         void prepareGlass( VkCommandBuffer commands, const Tube& tube );
+        //! Draws the stored mask again if anything it is worked out from has changed.
+        void prepareMask( VkCommandBuffer commands, const FrameParams& p, std::uint32_t width, std::uint32_t height );
 
         Gpu        m_gpu;
         GpuTimer*  m_timer = nullptr; //!< of the frame being recorded
@@ -100,6 +102,7 @@ namespace crt
         VkPipeline m_haloEmissionPass{};
         VkPipeline m_haloPass{};
         VkPipeline m_tubePass{};
+        VkPipeline m_fixedMaskPass{};
         VkPipeline m_linearTubePass{}; //!< to the screen's kind of image, and to floats
 
         GpuImage m_signal;
@@ -112,6 +115,7 @@ namespace crt
         GpuImage m_trail[2];
         GpuImage m_dome[2];
         GpuImage m_burn[2];
+        GpuImage m_fixedMask; //!< what the mask lets through at each output pixel
         GpuImage m_face;
         GpuImage m_spread[2]; //!< for bloom
 
@@ -131,7 +135,8 @@ namespace crt
         std::uint32_t              m_roomWidth  = 0;
         std::uint32_t              m_roomHeight = 0;
 
-        std::array<float, 6> m_kernelShape{}; //!< what the kernel was worked out for
+        std::array<float, 6>  m_kernelShape{}; //!< what the kernel was worked out for
+        std::array<float, 28> m_maskShape{};   //!< what the stored mask was worked out for
         float                m_roomMean          = 1;
         double               m_halationTotal     = 0;
         double               m_halationTruncated = 0;

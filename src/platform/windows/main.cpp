@@ -638,12 +638,12 @@ int WINAPI wWinMain( HINSTANCE instance, HINSTANCE, PWSTR, int )
         const int height  = screenH * 3 / 5;
         const int width   = height * 4 / 3;
 
-        // A window with an owner has no taskbar button and is not in Alt+Tab. A tool window is
-        // neither too, but OBS leaves tool windows out of its list, so could not record it.
+        // A window with an owner has no taskbar button unless it asks for one (WS_EX_APPWINDOW). The
+        // output asks, so that it can be closed from there; the program's other windows do not.
         const HWND owner = CreateWindowExW( 0, L"STATIC", nullptr, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, instance, nullptr );
         winrt::check_bool( owner != nullptr );
 
-        app.m_hwnd = CreateWindowExW( WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT, wc.lpszClassName, L"crt-me", WS_POPUP,
+        app.m_hwnd = CreateWindowExW( WS_EX_APPWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT, wc.lpszClassName, L"crt-me", WS_POPUP,
                                       ( screenW - width ) / 2, ( screenH - height ) / 2, width, height, owner, nullptr, instance, nullptr );
         winrt::check_bool( app.m_hwnd != nullptr );
         winrt::check_bool( SetLayeredWindowAttributes( app.m_hwnd, 0, 255, LWA_ALPHA ) );

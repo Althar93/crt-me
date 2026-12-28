@@ -16,43 +16,62 @@ float shadowAlpha(float2 uv)
 float3 pbrNeutral(float3 colour)
 {
     const float startCompression = 0.8 - 0.04;
-    const float desaturation = 0.15;
-    float low = min(colour.r, min(colour.g, colour.b));
+    const float desaturation     = 0.15;
+    const float low              = min(colour.r, min(colour.g, colour.b));
+
     colour -= low < 0.08 ? low - 6.25 * low * low : 0.04;
-    float peak = max(colour.r, max(colour.g, colour.b));
+
+    const float peak = max(colour.r, max(colour.g, colour.b));
+
     if (peak < startCompression)
+    {
         return colour;
-    const float d = 1.0 - startCompression;
-    float newPeak = 1.0 - d * d / (peak + d - startCompression);
+    }
+
+    const float d       = 1.0 - startCompression;
+    const float newPeak = 1.0 - d * d / (peak + d - startCompression);
     colour *= newPeak / peak;
-    float g = 1.0 - 1.0 / (desaturation * (peak - newPeak) + 1.0);
+
+    const float g = 1.0 - 1.0 / (desaturation * (peak - newPeak) + 1.0);
+
     return lerp(colour, newPeak.xxx, g);
 }
 
 // The light leaving the face at a point of it: phosphors, then the room on the glass.
-float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal)
+float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal, float4 mask)
 {
-    const bool curved = optics.glass.z > 0.5;
-    const bool halationOn = optics.glass.w > 0.5;
+    const bool curved           = optics.glass.z > 0.5;
+    const bool halationOn       = optics.glass.w > 0.5;
     const float refractiveIndex = optics.glass.y;
-    const float brightness = gun.power.z;
-    const float glow = gun.collapse.x; // of switching off
-    const float gain = gun.light.x;
-    const float ambient = optics.room.x;
-    const float panoramaScale = optics.room.y;
-    const float transmission = optics.room.z;
-    const float albedo = optics.room.w;
+
+    const float brightness      = gun.power.z;
+    const float glow            = gun.collapse.x; // of switching off
+    const float gain            = gun.light.x;
+    const float ambient         = optics.room.x;
+    const float panoramaScale   = optics.room.y;
+    const float transmission    = optics.room.z;
+    const float albedo          = optics.room.w;
+
     bool onPicture = all(uv >= 0.0) && all(uv <= 1.0);
+
     float3 e = 0;
     if (brightness > 0.0)
     {
-        e = tube(uv, footprint);
+        e = tube(uv, footprint, mask);
+
         if (halationOn && onPicture)
+        {
             e += second.SampleLevel(linearClamp, uv, 0).rgb;
+        }
+
         e = impurity(e * screenGain(uv) * rollingScanGain(uv), uv);
     }
+
     if (glow > 0.0)
+    {
         e += afterglow(uv) * slotMask(uv, footprint) * gain;
+    }
+
     // The bezel hides what lies beyond its rounded corners.
     float shown = 1.0;
     if (optics.picture.z > 0.0 || screen.unit.w > 0.0)
@@ -61,11 +80,15 @@ float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal)
         shown = saturate(0.5 - outsidePicture(uv) / max(pixel.x, pixel.y));
         e *= shown;
     }
+
     float3 colour = float3(dot(screen.toRed.rgb, e), dot(screen.toGreen.rgb, e), dot(screen.toBlue.rgb, e));
 
     // Room light: diffusely off the screen (in and out through the tint) ...
     if (onPicture)
+    {
         colour += ambient * albedo * transmission * transmission * shown;
+    }
+
     // ... and mirrored by the front surface. A dark room, the usual one, has nothing to mirror.
     if (panoramaScale > 0.0)
     {
@@ -75,6 +98,7 @@ float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal)
         float3 mirrored = curved ? reflect(incoming, normal) : reflect(incoming, float3(0, 0, 1));
         colour += fresnel * roomRadiance(mirrored) * shown;
     }
+
     return colour;
 }
 
@@ -83,16 +107,35 @@ float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal)
 // Its size is set by the program (frame.tone.w) and its share is assumed.
 static const float bloomShare = 0.5;
 
-[shader("fragment")]
-float4 faceMain(float4 position : SV_Position) : SV_Target
+// Where on the glass an output pixel looks, and how much of the picture it covers. It takes
+// derivatives, so every pixel has to call it, outside any branch.
+void glassPoint(float2 pixel, out float2 uv, out float2 footprint, out float3 incoming, out float3 normal)
 {
     const bool curved = optics.glass.z > 0.5;
     const float2 outputSize = frame.target.xy;
+    float2 traced = phosphorPoint(pixel, incoming, normal);
+    uv = curved ? traced : pixel / outputSize;
+    footprint = curved ? max(abs(ddx(traced)) + abs(ddy(traced)), 1e-5) : 1.0 / outputSize;
+}
+
+// The mask at every output pixel, drawn only when the set or the window changes.
+[shader("fragment")]
+float4 fixedMaskMain(float4 position : SV_Position) : SV_Target
+{
+    float2 uv, footprint;
     float3 incoming, normal;
-    float2 traced = phosphorPoint(position.xy, incoming, normal);
-    float2 uv = curved ? traced : position.xy / outputSize;
-    float2 footprint = curved ? max(abs(ddx(traced)) + abs(ddy(traced)), 1e-5) : 1.0 / outputSize;
-    return float4(faceColour(uv, footprint, incoming, normal), 1.0);
+    glassPoint(position.xy, uv, footprint, incoming, normal);
+    return screenMask(uv, footprint);
+}
+
+[shader("fragment")]
+float4 faceMain(float4 position : SV_Position) : SV_Target
+{
+    float2 uv, footprint;
+    float3 incoming, normal;
+    glassPoint(position.xy, uv, footprint, incoming, normal);
+    const float4 mask = fixedMask.Load(int3(position.xy, 0));
+    return float4(faceColour(uv, footprint, incoming, normal, mask), 1.0);
 }
 
 // One direction of a Gaussian.
@@ -126,7 +169,6 @@ float4 bloomDownMain(float4 position : SV_Position) : SV_Target
 
 float4 screenPixel(float4 position, bool magnified)
 {
-    const bool curved = optics.glass.z > 0.5;
     const float2 outputSize = frame.target.xy;
     const bool crtEnabled = frame.target.z > 0.5;
     const bool linearOut = frame.tone.x > 0.5;
@@ -135,21 +177,35 @@ float4 screenPixel(float4 position, bool magnified)
     const float bloomSigma = frame.tone.w;
 
     // Traced before any branch, because the derivatives need every pixel.
+    float2 uv, footprint;
     float3 incoming, normal;
-    float2 traced = phosphorPoint(position.xy, incoming, normal);
-    float2 uv = curved ? traced : position.xy / outputSize;
-    float2 footprint = curved ? max(abs(ddx(traced)) + abs(ddy(traced)), 1e-5) : 1.0 / outputSize;
+    glassPoint(position.xy, uv, footprint, incoming, normal);
 
     if (crtEnabled)
     {
         // With bloom the face has been worked out already, for the blur to be taken from. Only
         // under the magnifying glass is it worked out afresh, to come out sharp.
         float3 colour;
-        if (bloomSigma <= 0.0)
-            colour = faceColour(uv, footprint, incoming, normal);
+        if (bloomSigma <= 0.0 || magnified)
+        {
+            // The stored mask is for the pixel drawn, so under the glass it is worked out here.
+            float4 mask;
+            if (magnified)
+            {
+                mask = screenMask(uv, footprint);
+            }
+            else
+            {
+                mask = fixedMask.Load(int3(position.xy, 0));
+            }
+            colour = faceColour(uv, footprint, incoming, normal, mask);
+        }
         else
         {
-            colour = magnified ? faceColour(uv, footprint, incoming, normal) : face.Load(int3(position.xy, 0)).rgb;
+            colour = face.Load(int3(position.xy, 0)).rgb;
+        }
+        if (bloomSigma > 0.0)
+        {
             colour = lerp(colour, spread.SampleLevel(linearClamp, position.xy / outputSize, 0).rgb, bloomShare);
         }
         if (linearOut)
@@ -187,10 +243,14 @@ float4 tubeMain(float4 position : SV_Position) : SV_Target
     // Under a magnifying glass each pixel shows what is a third as far from its middle. The
     // picture is worked out there afresh, so mask and lines come out sharp.
     const float2 lensCentre = frame.lens.xy;
-    const float lensRadius = frame.lens.z;
+    const float lensRadius  = frame.lens.z;
+
     bool magnified = length(position.xy - lensCentre) < lensRadius;
     float4 shown = position;
     if (magnified)
+    {
         shown.xy = lensCentre + (position.xy - lensCentre) / 3.0;
+    }
+
     return screenPixel(shown, magnified);
 }

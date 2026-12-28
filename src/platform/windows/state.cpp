@@ -171,6 +171,12 @@ namespace crt
             {
                 return false;
             }
+            // The benchmark's panel is part of the picture while it is showing.
+            view.m_readout = app.m_readout;
+            if ( app.m_readout )
+            {
+                placeChart( app.m_renderer, view, client.right, client.bottom, view.m_uiScale );
+            }
             const Signalled as = signalled( view, app.m_tube, app.m_settings, showingImage(), sourceEnlargement() );
             // As a camera would take it, with a shutter open over several fields: the colour carrier's
             // pattern, and an interlaced picture's two halves, blend as they do to the eye. Averaging them
