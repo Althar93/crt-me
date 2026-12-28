@@ -17,6 +17,10 @@ namespace crt
     //! shows when a setting changes. BGRA; alpha is zero where the picture shows through.
     std::vector<std::uint8_t> drawCaption( int width, int height, const std::wstring& text );
 
+    //! The caption is stretched over the whole picture, so its bitmap is as much wider than a card as
+    //! the picture is wider than 4:3, which keeps the letters' shape.
+    int captionWidth( int cardWidth, double pictureAspect );
+
     //! One line naming a button, in yellow on a dark plate that fills the picture: BGRA,
     //! labelWidth(text) x kLabelHeight.
     constexpr int             kLabelHeight = 12;

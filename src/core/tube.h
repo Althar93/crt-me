@@ -66,6 +66,8 @@ namespace crt
         int   m_damperWires    = 0; //!< the fine wires whose shadows cross an aperture grille
         float m_triadPitchMm   = 0.6f;
         float m_slotPitchMm    = 0.7f;
+        //! Round the triad pitch to a whole number of screen pixels, against moire. For made-up sets only.
+        bool  m_wholePixelTriads = false;
         float m_stripeFill     = 0.70f; //!< lit part of each colour stripe's third of a triad
         float m_slotFill       = 0.85f; //!< lit part of each slot period
         float m_slotRound      = 0.0f;  //!< ends of the slots: 0 square, 1 half circles

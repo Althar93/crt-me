@@ -76,6 +76,14 @@ namespace crt
                 }
             }
 
+            void flag( const char* name, bool& value )
+            {
+                if ( take( name, Type::boolean, L"true or false" ) )
+                {
+                    value = m_object[name].get<bool>();
+                }
+            }
+
             // One of the words; value becomes its position.
             template <class Enum> void choice( const char* name, Enum& value, std::initializer_list<const wchar_t*> words )
             {
@@ -199,6 +207,7 @@ namespace crt
                          s.number( "slotFill", t.m_slotFill, 0.2, 1.0 );
                          s.number( "slotRound", t.m_slotRound, 0.0, 1.0 );
                          s.number( "damperWires", t.m_damperWires, 0, 3 );
+                         s.flag( "wholePixels", t.m_wholePixelTriads );
                      } );
         top.section( "beam",
                      [&]( Section& s )

@@ -133,6 +133,16 @@ namespace crt
         float m_roomMean = 1; //!< the room panorama's average light
     };
 
+    //! The triad pitch as drawn. A flat mask of a pitch that is not a whole number of screen pixels beats
+    //! with them in broad vertical bands, so a set may ask for the nearest whole number. Below three
+    //! pixels a triad cannot be drawn and the mask fades out, so its own pitch is kept.
+    inline float triadPitchMm( const Tube& tube, unsigned width )
+    {
+        const float pixelsPerMm = float( width ) / tube.m_widthMm;
+        const float pixels      = std::round( tube.m_triadPitchMm * pixelsPerMm );
+        return tube.m_wholePixelTriads && pixels >= 3.0f ? pixels / pixelsPerMm : tube.m_triadPitchMm;
+    }
+
     //! width and height are the output's, in pixels.
     inline FrameParams frameParams( const TubeInput& view, const Tube& tube, const Settings& settings, const FrameSources& source, unsigned width,
                                     unsigned height )
@@ -166,6 +176,7 @@ namespace crt
         const float ambient = settings.m_room == 2   ? 0.25f
                               : settings.m_room == 1 ? 0.01f
                                                      : 0.0f;
+        const float triadPitch = triadPitchMm( tube, width );
         FrameParams p{};
 
         p.m_frame = {
@@ -217,9 +228,9 @@ namespace crt
 
         p.m_screen = {
             // Dots are on a triangular lattice, so both directions are counted in the same pitch.
-            .m_mask     = { tube.m_widthMm / tube.m_triadPitchMm, tube.m_heightMm / ( tube.m_mask == Mask::Dot ? tube.m_triadPitchMm : tube.m_slotPitchMm ),
+            .m_mask     = { tube.m_widthMm / triadPitch, tube.m_heightMm / ( tube.m_mask == Mask::Dot ? triadPitch : tube.m_slotPitchMm ),
                             tube.m_stripeFill, tube.m_slotFill },
-            .m_slotEnds = { tube.m_slotRound, tube.m_triadPitchMm / tube.m_slotPitchMm },
+            .m_slotEnds = { tube.m_slotRound, triadPitch / tube.m_slotPitchMm },
             .m_unit     = { float( tube.m_mask ), float( tube.m_faceplate ), float( tube.m_damperWires ), tube.m_edgeBowMm },
             // Strengths are assumed: none of these has a measured figure for a particular set.
             .m_phosphor = { settings.m_saturation ? 0.06f : 0.0f, settings.m_saturation ? 0.12f : 0.0f, settings.m_scatter ? 0.02f : 0.0f,

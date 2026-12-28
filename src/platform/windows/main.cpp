@@ -345,6 +345,7 @@ namespace crt
                     updateRaise();
                     if ( matchSource() )
                     {
+                        drawLettering(); // the letters follow the picture's shape
                         redraw();
                     }
                     keepTrueSize();

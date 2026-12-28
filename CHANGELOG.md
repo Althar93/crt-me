@@ -4,6 +4,8 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- The *Default* TV unit no longer shows broad vertical moire bands: its mask pitch is rounded to a whole number of screen pixels (`mask.wholePixels`).
+- The on-screen lettering is no longer stretched when the picture is wider than 4:3, as with the *Default* unit on a wide monitor.
 - Each TV unit has its own white point (`phosphor.whitePoint`), and *White point* in the menu gains *Set's own*, now the default. The Sony PVM-14M4U is D65, as it left the factory; the others stay at 9300 K. A saved choice of D65 is kept.
 - The Commodore 1702's overscan is now 0% across and 2% down, measured from a photograph, instead of an assumed 5%.
 - Colour and tint sliders (the set's own controls; not on RGB), and `--colour` and `--tint` for offline renders.

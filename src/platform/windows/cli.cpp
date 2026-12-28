@@ -649,7 +649,8 @@ namespace crt
             }
             if ( !caption.empty() )
             {
-                const int wide = settings.m_signalWidth <= 410 ? std::max( settings.m_signalWidth, 256 ) : 320;
+                const int card = settings.m_signalWidth <= 410 ? std::max( settings.m_signalWidth, 256 ) : 320;
+                const int wide = captionWidth( card, aspectOf( unit.m_tube ) );
                 renderer.setCaption( drawCaption( wide, settings.m_signalHeight, caption ), UINT( wide ), UINT( settings.m_signalHeight ) );
                 view.m_caption = true;
             }

@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <cstring>
 #include <cwchar>
@@ -88,6 +89,11 @@ namespace crt
         }
         DeleteDC( dc );
         return pixels;
+    }
+
+    int captionWidth( int cardWidth, double pictureAspect )
+    {
+        return int( std::lround( cardWidth * pictureAspect / ( 4.0 / 3.0 ) ) );
     }
 
     std::vector<std::uint8_t> drawCaption( int width, int height, const std::wstring& text )

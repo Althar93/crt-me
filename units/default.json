@@ -15,7 +15,8 @@
     "slotPitchMm": 0.8,
     "slotRound": 0.7,
     "stripeFill": 0.7,
-    "slotFill": 0.85
+    "slotFill": 0.85,
+    "wholePixels": true
   },
   "glass": {
     "shape": "flat",

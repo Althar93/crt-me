@@ -24,6 +24,7 @@ The easiest start is to copy `commodore-1702.json`. Only `name` is required; any
 | `mask.slotFill` | slot mask: lit part of each slot | 0.2-1 |
 | `mask.slotRound` | slot mask: ends of the slots, 0 square to 1 half circles; seen once a slot is some 8 screen pixels wide | 0-1 |
 | `mask.damperWires` | grille: wires whose shadows cross the picture | 0-3 |
+| `mask.wholePixels` | round the pitch across to a whole number of screen pixels, which keeps a flat mask free of moire; for made-up sets such as *Default* | `true` or `false` |
 | `beam.spotDark`, `beam.spotBright` | spot height at low and full drive (Gaussian sigma, in lines of a 240-line picture) | 0.05-1, 0.05-1.5 |
 | `beam.horizontalSpot`, `beam.videoAmp` | spot width and amplifier softness (sigma, in pixels of a 320-wide picture) | 0.05-3 |
 | `glass.shape` | `spherical`, `cylindrical` (curved across, straight down) or `flat` | |

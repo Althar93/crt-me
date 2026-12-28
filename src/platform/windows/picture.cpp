@@ -310,8 +310,9 @@ namespace crt
         // What is lettered on the picture: the message of the moment.
         void drawLettering()
         {
-            app.m_renderer.setCaption( drawCaption( aboutWidth(), app.m_settings.m_signalHeight, app.m_captionUntil ? app.m_captionText : std::wstring() ),
-                                       UINT( aboutWidth() ), UINT( app.m_settings.m_signalHeight ) );
+            const int width = captionWidth( aboutWidth(), aspectOf( app.m_tube ) );
+            app.m_renderer.setCaption( drawCaption( width, app.m_settings.m_signalHeight, app.m_captionUntil ? app.m_captionText : std::wstring() ),
+                                       UINT( width ), UINT( app.m_settings.m_signalHeight ) );
         }
 
         // The benchmark's panel, beside the picture: the costs and the figures as they stand.
