@@ -262,7 +262,14 @@ float4 screenPixel(float4 position, bool magnified)
 
     float alpha = shadowAlpha(uv);
 
-    return float4(linearToSrgb(colour) * alpha, alpha); // premultiplied
+    // The target is sRGB, so it encodes what is returned. Windows wants the encoded colour
+    // premultiplied, which only differs from that where the pixel is partly clear.
+    if (alpha < 1.0)
+    {
+        colour = srgbToLinear(linearToSrgb(colour) * alpha);
+    }
+
+    return float4(colour, alpha);
 }
 
 // The position in the picture that a pixel shows. Under a magnifying glass each pixel shows what is
@@ -314,5 +321,6 @@ float4 tubeMainDisabled(float4 position : SV_Position) : SV_Target
 
     const float4 lettering = caption.SampleLevel(linearClamp, pixel / outputSize, 0);
 
-    return float4(lerp(shown, lettering.rgb, lettering.a), 1);
+    // Both are sRGB values, and the target encodes what is returned.
+    return float4(srgbToLinear(lerp(shown, lettering.rgb, lettering.a)), 1);
 }

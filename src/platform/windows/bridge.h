@@ -8,7 +8,7 @@
 
 #include <cstdint>
 
-#include "renderer/gpu.h"
+#include "renderer/vulkan_device.h"
 
 namespace crt
 {
@@ -25,7 +25,8 @@ namespace crt
             reset();
         }
 
-        void create( ID3D11Device* device, const Gpu& gpu, std::uint32_t width, std::uint32_t height );
+        //! format: B8G8R8A8_UNORM, or _SRGB for one that is rendered to in linear light.
+        void create( ID3D11Device* device, const VulkanDevice& gpu, std::uint32_t width, std::uint32_t height, VkFormat format );
         void reset();
         //! Takes the image over from Direct3D before using it, and hands it back afterwards.
         void acquire( VkCommandBuffer commands ) const
@@ -76,7 +77,7 @@ namespace crt
         SharedFence& operator=( const SharedFence& ) = delete;
         ~SharedFence();
 
-        void create( ID3D11Device* device, const Gpu& gpu );
+        void create( ID3D11Device* device, const VulkanDevice& gpu );
 
         //! Queues the Vulkan commands after everything Direct3D has been given so far, and makes what
         //! Direct3D is given next wait for them.

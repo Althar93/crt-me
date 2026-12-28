@@ -23,15 +23,23 @@ namespace crt
         }
     } // namespace
 
-    void TubeRenderer::create( const Gpu& gpu, VkCommandBuffer commands, const ShaderLoader& shader, const HdrImage& room )
+    void TubeRenderer::create( const VulkanDevice& gpu, VkCommandBuffer commands, const ShaderLoader& shader, const HdrImage& room )
     {
         m_gpu = gpu;
         m_passes.create( gpu, commands, sizeof( FrameParams ) );
-        const std::pair<const char*, VkPipeline*> passes[]{
-            { "signalMain", &m_signalPass },      { "haloEmissionMain", &m_haloEmissionPass },
-            { "haloMain", &m_haloPass },          { "encodeMain", &m_encodePass }, { "decodeMain", &m_decodePass },
-            { "supplyMain", &m_supplyPass },      { "trailMain", &m_trailPass },   { "domeMain", &m_domePass },
-            { "burnMain", &m_burnPass } };
+
+        const std::pair<const char*, VkPipeline*> passes[]
+        {
+            { "signalMain", &m_signalPass },      
+            { "haloEmissionMain", &m_haloEmissionPass },
+            { "haloMain", &m_haloPass },          
+            { "encodeMain", &m_encodePass }, 
+            { "decodeMain", &m_decodePass },
+            { "supplyMain", &m_supplyPass },      
+            { "trailMain", &m_trailPass },   
+            { "domeMain", &m_domePass },
+            { "burnMain", &m_burnPass } 
+        };
 
         for ( const std::pair<const char*, VkPipeline*>& pass : passes )
         {
@@ -41,25 +49,28 @@ namespace crt
         // Three channels of 11, 11 and 10 bits in four bytes, where the card can draw to that.
         VkFormatProperties packed{};
         vkGetPhysicalDeviceFormatProperties( gpu.m_physical, VK_FORMAT_B10G11R11_UFLOAT_PACK32, &packed );
-        constexpr VkFormatFeatureFlags kNeeded =
-            VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+        constexpr VkFormatFeatureFlags kNeeded = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
         m_packedFormat = ( packed.optimalTilingFeatures & kNeeded ) == kNeeded ? VK_FORMAT_B10G11R11_UFLOAT_PACK32 : VK_FORMAT_R16G16B16A16_SFLOAT;
 
-        const std::pair<const char*, VkPipeline*> large[]{ { "linesMain", m_linesPass },
-                                                           { "faceMain", m_facePass },
-                                                           { "bloomAcrossMain", m_bloomAcrossPass },
-                                                           { "bloomDownMain", m_bloomDownPass } };
+        const std::pair<const char*, VkPipeline*> large[]
+        { 
+            { "linesMain", m_linesPass },
+            { "faceMain", m_facePass },
+            { "bloomAcrossMain", m_bloomAcrossPass },
+            { "bloomDownMain", m_bloomDownPass } 
+        };
+
         for ( const std::pair<const char*, VkPipeline*>& pass : large )
         {
             pass.second[0] = m_passes.pipeline( shader, "vsMain", pass.first, m_packedFormat );
             pass.second[1] = m_passes.pipeline( shader, "vsMain", pass.first, VK_FORMAT_R16G16B16A16_SFLOAT );
         }
 
-        m_fixedMaskPass  = m_passes.pipeline( shader, "vsMain", "fixedMaskMain", VK_FORMAT_R16G16B16A16_SFLOAT );
-        m_tubePass       = m_passes.pipeline( shader, "vsMain", "tubeMain", VK_FORMAT_B8G8R8A8_UNORM );
-        m_linearTubePass = m_passes.pipeline( shader, "vsMain", "tubeMain", VK_FORMAT_R32G32B32A32_SFLOAT );
-        m_disabledPass       = m_passes.pipeline( shader, "vsMain", "tubeMainDisabled", VK_FORMAT_B8G8R8A8_UNORM );
-        m_linearDisabledPass = m_passes.pipeline( shader, "vsMain", "tubeMainDisabled", VK_FORMAT_R32G32B32A32_SFLOAT );
+        m_fixedMaskPass         = m_passes.pipeline( shader, "vsMain", "fixedMaskMain", VK_FORMAT_R16G16B16A16_SFLOAT );
+        m_tubePass              = m_passes.pipeline( shader, "vsMain", "tubeMain", VK_FORMAT_B8G8R8A8_SRGB );
+        m_linearTubePass        = m_passes.pipeline( shader, "vsMain", "tubeMain", VK_FORMAT_R32G32B32A32_SFLOAT );
+        m_disabledPass          = m_passes.pipeline( shader, "vsMain", "tubeMainDisabled", VK_FORMAT_B8G8R8A8_SRGB );
+        m_linearDisabledPass    = m_passes.pipeline( shader, "vsMain", "tubeMainDisabled", VK_FORMAT_R32G32B32A32_SFLOAT );
 
         // Kept in ordinary memory until the room is first lit. Half floats hold a Radiance picture's
         // eight bits of precision, and take half the memory.
@@ -95,10 +106,12 @@ namespace crt
         const HalationKernel kernel = halationKernel( tube, tube.m_widthMm / kHaloWidth, tube.m_heightMm / kHaloHeight, kHaloRadius );
         m_halationTotal         = kernel.m_total;
         m_halationTruncated     = kernel.m_truncated;
-        const std::size_t bytes = kernel.m_value.size() * sizeof( float );
+        std::vector<std::uint16_t> halves( kernel.m_value.size() );
+        std::transform( kernel.m_value.begin(), kernel.m_value.end(), halves.begin(), toHalf );
+        const std::size_t bytes = halves.size() * sizeof( std::uint16_t );
         m_kernelUpload.create( m_gpu, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT );
-        std::memcpy( m_kernelUpload.data(), kernel.m_value.data(), bytes );
-        m_kernel.create( m_gpu, commands, kHaloRadius + 1, kHaloRadius + 1, VK_FORMAT_R32_SFLOAT );
+        std::memcpy( m_kernelUpload.data(), halves.data(), bytes );
+        m_kernel.create( m_gpu, commands, kHaloRadius + 1, kHaloRadius + 1, VK_FORMAT_R16_SFLOAT );
         m_kernel.copyFrom( commands, m_kernelUpload.buffer() );
     }
 
@@ -167,6 +180,7 @@ namespace crt
         {
             m_passes.bind( slot, VK_NULL_HANDLE );
         }
+
         // With the room dark there is no reflection, and the blank stays bound.
         if ( settings.m_room > 0 )
         {
@@ -184,6 +198,7 @@ namespace crt
             ensure( commands, m_lines, width, settings.m_signalHeight, large );
             pass( commands, Stage::Source, m_signalPass, targets.m_picture, m_signal );
             VkImageView video = m_signal.view();
+
             if ( encoded )
             {
                 ensure( commands, m_wire, lineSamples, settings.m_signalHeight );
@@ -199,6 +214,7 @@ namespace crt
                 video = m_decoded.view();
                 m_passes.constants( commands, &p );
             }
+
             // The limiter goes by what the supply last saw.
             const bool supplyFresh = !m_load[0].image();
             ensure( commands, m_load[0], 1, 1 );
@@ -208,6 +224,7 @@ namespace crt
             m_loadIndex ^= 1;
             pass( commands, Stage::Supply, m_supplyPass, beam, m_load[m_loadIndex], m_load[m_loadIndex ^ 1].view() );
             current = m_load[m_loadIndex].view();
+
             if ( supplyFresh )
             {
                 // The first frame draws its lines again, limited by what it has just measured.
@@ -226,11 +243,15 @@ namespace crt
                 pass( commands, Stage::Trails, m_trailPass, last, m_trail[m_trailIndex], m_trail[m_trailIndex ^ 1].view() );
                 last = m_trail[m_trailIndex].view();
             }
+
             if ( settings.m_doming )
             {
-                // Heat in the mask over a coarse grid; it takes a few seconds to come and go.
-                ensure( commands, m_dome[0], 32, 24 );
-                ensure( commands, m_dome[1], 32, 24 );
+                // Heat in the mask over a coarse grid; it takes a few seconds to come and go. The cells are
+                // near square on the screen, whatever its shape.
+                constexpr std::uint32_t kDomeRows    = 24;
+                const std::uint32_t     kDomeColumns = std::uint32_t( std::lround( kDomeRows * tube.m_widthMm / tube.m_heightMm ) );
+                ensure( commands, m_dome[0], kDomeColumns, kDomeRows );
+                ensure( commands, m_dome[1], kDomeColumns, kDomeRows );
                 m_domeIndex ^= 1;
                 FrameParams stage = p;
                 // The first frame starts warmed to what it shows, so that a still picture is settled.
@@ -244,6 +265,7 @@ namespace crt
             {
                 m_domeFresh = true;
             }
+
             if ( settings.m_burnIn )
             {
                 // Worn in steps of a second: each frame's share is too small for the buffer to hold.
@@ -264,6 +286,7 @@ namespace crt
                     m_passes.constants( commands, &p );
                 }
             }
+
             if ( settings.m_halation )
             {
                 prepareGlass( commands, tube );
@@ -273,11 +296,14 @@ namespace crt
                 pass( commands, Stage::HaloSpread, m_haloPass, m_haloEmission.view(), m_halo, m_kernel.view() );
                 halo = m_halo.view();
             }
+
             prepareMask( commands, p, width, height );
             m_passes.bind( 7, m_fixedMask.view() );
         }
+
         m_passes.bind( 4, settings.m_doming ? m_dome[m_domeIndex].view() : VK_NULL_HANDLE );
         m_passes.bind( 5, settings.m_burnIn ? m_burn[m_burnIndex].view() : VK_NULL_HANDLE );
+
         if ( bloomed )
         {
             ensure( commands, m_face, width, height, large );
@@ -289,12 +315,15 @@ namespace crt
             m_passes.bind( 8, m_face.view() );
             m_passes.bind( 9, m_spread[1].view() );
         }
+
         m_passes.bind( 0, last );
         m_passes.bind( 1, halo );
         m_passes.bind( 2, current );
-        const bool       screenKind = targets.m_format == VK_FORMAT_B8G8R8A8_UNORM;
+
+        const bool       screenKind = targets.m_format == VK_FORMAT_B8G8R8A8_SRGB;
         const VkPipeline tubePass   = screenKind ? m_tubePass : m_linearTubePass;
         const VkPipeline offPass    = screenKind ? m_disabledPass : m_linearDisabledPass;
+
         m_passes.draw( commands, settings.m_enabled ? tubePass : offPass, targets.m_output, width, height );
         if ( m_timer )
         {

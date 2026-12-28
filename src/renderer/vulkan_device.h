@@ -1,7 +1,8 @@
-#ifndef CRTME_RENDERER_GPU_H
-#define CRTME_RENDERER_GPU_H
-//! The little of Vulkan the renderer is built from: a device someone else made, images, memory,
-//! command buffers, and passes that each draw one full-screen triangle. No OS code.
+#ifndef CRTME_RENDERER_VULKAN_DEVICE_H
+#define CRTME_RENDERER_VULKAN_DEVICE_H
+
+//! The little of Vulkan the renderer is built from: the device, images, memory, command
+//! buffers, and passes that each draw one full-screen triangle. No OS code.
 #include <vulkan/vulkan.h>
 
 #include <array>
@@ -13,8 +14,8 @@
 namespace crt
 {
 
-    //! The device to work on. Whoever makes it (createGpu, or a host of the library) owns it.
-    struct Gpu
+    //! The device to work on. Whoever makes it (createVulkanDevice, or a host of the library) owns it.
+    struct VulkanDevice
     {
         VkInstance       m_instance = VK_NULL_HANDLE;
         VkPhysicalDevice m_physical = VK_NULL_HANDLE;
@@ -23,13 +24,19 @@ namespace crt
         std::uint32_t    m_family   = 0;
     };
 
+    //! Makes a device of the renderer's own, for programs that have none to lend it.
+    //! adapter: eight bytes naming the card to use (a Windows LUID), or null for the first that will do.
+    //! extensions: what the caller needs of the device beyond the renderer's own.
+    VulkanDevice createVulkanDevice( const std::uint8_t* adapter, std::span<const char* const> extensions );
+    void         destroyVulkanDevice( VulkanDevice& gpu );
+
     //! Gives the SPIR-V of a shader, by the name of its entry point.
     using ShaderLoader = std::function<std::vector<char>( const char* entry )>;
 
     //! Throws std::runtime_error saying what failed.
     void check( VkResult result, const char* what );
 
-    std::uint32_t memoryType( const Gpu& gpu, std::uint32_t allowed, VkMemoryPropertyFlags wanted );
+    std::uint32_t memoryType( const VulkanDevice& gpu, std::uint32_t allowed, VkMemoryPropertyFlags wanted );
 
     //! Makes everything written so far visible to what comes after.
     void barrier( VkCommandBuffer commands );
@@ -48,7 +55,7 @@ namespace crt
         }
 
         //! commands receives the move into the general layout and a clear to transparent black.
-        void create( const Gpu& gpu, VkCommandBuffer commands, std::uint32_t width, std::uint32_t height, VkFormat format );
+        void create( const VulkanDevice& gpu, VkCommandBuffer commands, std::uint32_t width, std::uint32_t height, VkFormat format );
         void reset();
 
         //! Records a copy of tightly packed pixels into the image. from must outlive the commands.
@@ -98,7 +105,7 @@ namespace crt
             reset();
         }
 
-        void create( const Gpu& gpu, VkDeviceSize size, VkBufferUsageFlags usage, bool deviceLocal = false );
+        void create( const VulkanDevice& gpu, VkDeviceSize size, VkBufferUsageFlags usage, bool deviceLocal = false );
         void reset();
 
         VkBuffer buffer() const
@@ -126,7 +133,7 @@ namespace crt
         Commands& operator=( const Commands& ) = delete;
         ~Commands();
 
-        void create( const Gpu& gpu );
+        void create( const VulkanDevice& gpu );
         //! Waits for the last lot to have run, then starts recording.
         VkCommandBuffer begin();
         //! Ends recording and queues it, between two points of a timeline semaphore if one is given.
@@ -134,7 +141,7 @@ namespace crt
         void wait();
 
       private:
-        Gpu             m_gpu;
+        VulkanDevice    m_gpu;
         VkCommandPool   m_pool     = VK_NULL_HANDLE;
         VkCommandBuffer m_commands = VK_NULL_HANDLE;
         VkFence         m_fence    = VK_NULL_HANDLE;
@@ -152,7 +159,7 @@ namespace crt
         ~GpuTimer();
 
         //! marks: the most there will be in one command buffer.
-        void create( const Gpu& gpu, std::uint32_t marks );
+        void create( const VulkanDevice& gpu, std::uint32_t marks );
         void start( VkCommandBuffer commands );
         void mark( VkCommandBuffer commands, std::uint32_t row );
         //! Adds each row's milliseconds to total. The commands must have run. False if nothing was
@@ -180,7 +187,7 @@ namespace crt
         ~PassSet();
 
         //! commands receives the setting up of the blank image that stands in for empty slots.
-        void create( const Gpu& gpu, VkCommandBuffer commands, std::size_t constantBytes );
+        void create( const VulkanDevice& gpu, VkCommandBuffer commands, std::size_t constantBytes );
 
         //! blend: lays the result, premultiplied, over what is there.
         VkPipeline pipeline( const ShaderLoader& shader, const char* vertex, const char* fragment, VkFormat format, bool blend = false );
@@ -194,7 +201,7 @@ namespace crt
         void draw( VkCommandBuffer commands, VkPipeline pipeline, VkImageView target, std::uint32_t width, std::uint32_t height );
 
       private:
-        Gpu                             m_gpu;
+        VulkanDevice                    m_gpu;
         VkDescriptorSetLayout           m_setLayout = VK_NULL_HANDLE;
         VkPipelineLayout                m_layout    = VK_NULL_HANDLE;
         VkSampler                       m_sampler   = VK_NULL_HANDLE;
@@ -208,4 +215,4 @@ namespace crt
 
 } // namespace crt
 
-#endif // CRTME_RENDERER_GPU_H
+#endif // CRTME_RENDERER_VULKAN_DEVICE_H

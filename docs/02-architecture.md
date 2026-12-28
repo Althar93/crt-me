@@ -71,8 +71,7 @@ Each layer uses only those above it in this list. CMake builds `core` and `rende
 | File | What is in it |
 |---|---|
 | `tube_renderer.cpp` | one screen: the passes, and what lasts from frame to frame |
-| `gpu.cpp` | the little of Vulkan it is built from, on a device someone else made |
-| `device.cpp` | a device of its own, for a program that has none to lend |
+| `vulkan_device.cpp` | the little of Vulkan it is built from, and a device of its own for a program that has none to lend |
 
 ### `app/`
 

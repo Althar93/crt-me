@@ -20,10 +20,10 @@ namespace crt
 
     } // namespace
 
-    void UiPass::create( const Gpu& gpu, VkCommandBuffer commands, const ShaderLoader& shader )
+    void UiPass::create( const VulkanDevice& gpu, VkCommandBuffer commands, const ShaderLoader& shader )
     {
         m_passes.create( gpu, commands, sizeof( UiParams ) );
-        m_pipeline       = m_passes.pipeline( shader, "vsOverlay", "overlayMain", VK_FORMAT_B8G8R8A8_UNORM, true );
+        m_pipeline       = m_passes.pipeline( shader, "vsOverlay", "overlayMain", VK_FORMAT_B8G8R8A8_SRGB, true );
         m_linearPipeline = m_passes.pipeline( shader, "vsOverlay", "overlayMain", VK_FORMAT_R32G32B32A32_SFLOAT, true );
     }
 
@@ -46,7 +46,7 @@ namespace crt
         m_passes.constants( commands, &p );
         m_passes.bind( 0, view.m_label[2] > 0 ? label : VK_NULL_HANDLE );
         m_passes.bind( 1, view.m_chart[2] > 0 ? chart : VK_NULL_HANDLE );
-        m_passes.draw( commands, format == VK_FORMAT_B8G8R8A8_UNORM ? m_pipeline : m_linearPipeline, output, width, height );
+        m_passes.draw( commands, format == VK_FORMAT_B8G8R8A8_SRGB ? m_pipeline : m_linearPipeline, output, width, height );
         barrier( commands );
     }
 

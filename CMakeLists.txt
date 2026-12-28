@@ -19,8 +19,7 @@ find_program(SLANGC slangc HINTS "$ENV{VULKAN_SDK}/Bin" REQUIRED)
 add_library(crt-me-lib STATIC
   src/core/unit.cpp
   src/core/unit_file.cpp
-  src/renderer/gpu.cpp
-  src/renderer/device.cpp
+  src/renderer/vulkan_device.cpp
   src/renderer/tube_renderer.cpp)
 target_include_directories(crt-me-lib PUBLIC src)
 target_include_directories(crt-me-lib SYSTEM PRIVATE third_party) # nlohmann/json
@@ -85,7 +84,7 @@ file(GLOB SHADER_PARTS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/shaders/*.slan
 set(OVERLAY_SRC "${CMAKE_SOURCE_DIR}/src/shaders/ui/overlay.slang")
 set(SHADER_OUT "")
 # Each entry point becomes a SPIR-V file of its own. The shifts give the constants, textures and
-# sampler the binding numbers the renderer uses (PassSet in src/renderer/gpu.cpp).
+# sampler the binding numbers the renderer uses (PassSet in src/renderer/vulkan_device.cpp).
 set(SHADER_BINDINGS -fvk-b-shift 0 0 -fvk-t-shift 1 0 -fvk-s-shift 16 0)
 foreach(entry vsMain signalMain linesMain tubeMain tubeMainDisabled haloEmissionMain haloMain encodeMain decodeMain
     supplyMain trailMain domeMain burnMain fixedMaskMain faceMain bloomAcrossMain bloomDownMain vsOverlay overlayMain)
@@ -96,7 +95,7 @@ foreach(entry vsMain signalMain linesMain tubeMain tubeMainDisabled haloEmission
   endif()
   if(entry MATCHES "[Oo]verlay")
     set(source ${OVERLAY_SRC})
-    set(depends ${OVERLAY_SRC})
+    set(depends ${OVERLAY_SRC} "${CMAKE_SOURCE_DIR}/src/shaders/common.slang")
   else()
     set(source ${SHADER_SRC})
     set(depends ${SHADER_PARTS})

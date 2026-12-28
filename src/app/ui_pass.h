@@ -3,7 +3,7 @@
 //! Draws the program's own marks over the tube's picture: handles, frames, buttons and the like
 //! (shaders/ui/overlay.slang).
 #include "app/view.h"
-#include "renderer/gpu.h"
+#include "renderer/vulkan_device.h"
 
 namespace crt
 {
@@ -12,7 +12,7 @@ namespace crt
     {
       public:
         //! commands receives the first uploads.
-        void create( const Gpu& gpu, VkCommandBuffer commands, const ShaderLoader& shader );
+        void create( const VulkanDevice& gpu, VkCommandBuffer commands, const ShaderLoader& shader );
         //! label is the hovered button's name and chart the benchmark's, drawn where View::m_label and
         //! View::m_chart say; either may be null. The output is
         //! of the screen's kind of image, or four floats.

@@ -59,7 +59,7 @@ namespace crt
         DXGI_ADAPTER_DESC card{};
         check_hresult( adapter->GetDesc( &card ) );
         const char* sharing[]{ VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME, VK_KHR_EXTERNAL_SEMAPHORE_WIN32_EXTENSION_NAME };
-        m_vulkan.m_gpu = createGpu( reinterpret_cast<const std::uint8_t*>( &card.AdapterLuid ), sharing );
+        m_vulkan.m_gpu = createVulkanDevice( reinterpret_cast<const std::uint8_t*>( &card.AdapterLuid ), sharing );
 
         m_fence.create( m_device.get(), m_vulkan.m_gpu );
         m_commands.create( m_vulkan.m_gpu );
@@ -88,7 +88,7 @@ namespace crt
         if ( m_presenter.width() != m_output.width() || m_presenter.height() != m_output.height() )
         {
             m_commands.wait();
-            m_output.create( m_device.get(), m_vulkan.m_gpu, m_presenter.width(), m_presenter.height() );
+            m_output.create( m_device.get(), m_vulkan.m_gpu, m_presenter.width(), m_presenter.height(), VK_FORMAT_B8G8R8A8_SRGB );
         }
     }
 
@@ -109,7 +109,7 @@ namespace crt
         if ( desc.Width != m_source.width() || desc.Height != m_source.height() )
         {
             m_commands.wait();
-            m_source.create( m_device.get(), m_vulkan.m_gpu, desc.Width, desc.Height );
+            m_source.create( m_device.get(), m_vulkan.m_gpu, desc.Width, desc.Height, VK_FORMAT_B8G8R8A8_UNORM );
         }
         m_context->CopyResource( m_source.texture(), frame );
     }
@@ -176,8 +176,7 @@ namespace crt
         m_labelName = name;
     }
 
-    void Renderer::render( VkCommandBuffer commands, VkImageView output, VkFormat format, std::uint32_t width, std::uint32_t height, const View& view,
-                           const crt::Tube& tube, const crt::Settings& settings, GpuTimer* timer )
+    void Renderer::render( VkCommandBuffer commands, VkImageView output, VkFormat format, std::uint32_t width, std::uint32_t height, const View& view, const crt::Tube& tube, const crt::Settings& settings, GpuTimer* timer )
     {
         const bool  card = view.m_card && m_card.view();
         TubeTargets targets;
@@ -204,15 +203,18 @@ namespace crt
         {
             return;
         }
+
         using Clock             = std::chrono::steady_clock;
         Clock::time_point since = Clock::now();
         m_drawTimes             = {};
+
         const std::function<void( CpuStage )> lap = [&]( CpuStage stage )
         {
             const Clock::time_point now       = Clock::now();
             m_drawTimes[std::size_t( stage )] = std::chrono::duration<double, std::milli>( now - since ).count();
             since                             = now;
         };
+
         VkCommandBuffer commands = m_commands.begin();
         lap( CpuStage::Wait );
         collectTimes(); // the frame before has run by now
@@ -221,11 +223,13 @@ namespace crt
         {
             timer->start( commands );
         }
+
         m_source.acquire( commands );
         m_output.acquire( commands );
-        render( commands, m_output.view(), VK_FORMAT_B8G8R8A8_UNORM, m_output.width(), m_output.height(), view, tube, settings, timer );
+        render( commands, m_output.view(), VK_FORMAT_B8G8R8A8_SRGB, m_output.width(), m_output.height(), view, tube, settings, timer );
         m_output.release( commands );
         m_source.release( commands );
+
         lap( CpuStage::Record );
         m_fence.run( m_commands );
         lap( CpuStage::Submit );
@@ -233,15 +237,14 @@ namespace crt
         lap( CpuStage::Present );
     }
 
-    std::vector<std::uint8_t> Renderer::drawImage( UINT width, UINT height, const View& view, const crt::Tube& tube, const crt::Settings& settings,
-                                                   double& gpuMs, bool once )
+    std::vector<std::uint8_t> Renderer::drawImage( UINT width, UINT height, const View& view, const crt::Tube& tube, const crt::Settings& settings, double& gpuMs, bool once )
     {
         // A reference render keeps each channel as a float, so that nothing is rounded or clipped.
-        const std::size_t bytes   = view.m_linear ? 16 : 4;
-        const VkFormat    format  = view.m_linear ? VK_FORMAT_R32G32B32A32_SFLOAT : VK_FORMAT_B8G8R8A8_UNORM;
-        const Gpu&        gpu     = m_vulkan.m_gpu;
-        const int         kWarmUp = once ? 0 : 5;
-        const int         kTimed  = once ? 1 : 60;
+        const std::size_t   bytes   = view.m_linear ? 16 : 4;
+        const VkFormat      format  = view.m_linear ? VK_FORMAT_R32G32B32A32_SFLOAT : VK_FORMAT_B8G8R8A8_SRGB;
+        const VulkanDevice& gpu     = m_vulkan.m_gpu;
+        const int           kWarmUp = once ? 0 : 5;
+        const int           kTimed  = once ? 1 : 60;
 
         VkQueryPoolCreateInfo queries{ VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, nullptr, 0, VK_QUERY_TYPE_TIMESTAMP, 2 };
         VkQueryPool           clock;
@@ -314,7 +317,7 @@ namespace crt
             VkCommandBuffer commands = m_commands.begin();
             if ( i == 0 )
             {
-                image.create( m_vulkan.m_gpu, commands, width, height, VK_FORMAT_B8G8R8A8_UNORM );
+                image.create( m_vulkan.m_gpu, commands, width, height, VK_FORMAT_B8G8R8A8_SRGB );
             }
             GpuTimer* timer = i < kWarmUp ? nullptr : &m_timer;
             if ( timer )
@@ -322,7 +325,7 @@ namespace crt
                 timer->start( commands );
             }
             m_source.acquire( commands );
-            render( commands, image.view(), VK_FORMAT_B8G8R8A8_UNORM, width, height, view, tube, settings, timer );
+            render( commands, image.view(), VK_FORMAT_B8G8R8A8_SRGB, width, height, view, tube, settings, timer );
             m_source.release( commands );
             m_fence.run( m_commands );
             m_commands.wait();

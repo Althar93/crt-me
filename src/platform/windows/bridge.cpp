@@ -7,7 +7,7 @@ using winrt::check_hresult;
 namespace crt
 {
 
-    void SharedTexture::create( ID3D11Device* device, const Gpu& gpu, std::uint32_t width, std::uint32_t height )
+    void SharedTexture::create( ID3D11Device* device, const VulkanDevice& gpu, std::uint32_t width, std::uint32_t height, VkFormat format )
     {
         reset();
         m_device = gpu.m_device;
@@ -19,7 +19,7 @@ namespace crt
                                    height,
                                    1,
                                    1,
-                                   DXGI_FORMAT_B8G8R8A8_UNORM,
+                                   format == VK_FORMAT_B8G8R8A8_SRGB ? DXGI_FORMAT_B8G8R8A8_UNORM_SRGB : DXGI_FORMAT_B8G8R8A8_UNORM,
                                    { 1, 0 },
                                    D3D11_USAGE_DEFAULT,
                                    D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET,
@@ -35,7 +35,7 @@ namespace crt
         VkExternalMemoryImageCreateInfo external{ VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO, nullptr, kind };
         VkImageCreateInfo               info{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, &external };
         info.imageType = VK_IMAGE_TYPE_2D;
-        info.format    = VK_FORMAT_B8G8R8A8_UNORM;
+        info.format    = format;
         info.extent    = { width, height, 1 };
         info.mipLevels = info.arrayLayers = 1;
         info.samples                      = VK_SAMPLE_COUNT_1_BIT;
@@ -104,7 +104,7 @@ namespace crt
         }
     }
 
-    void SharedFence::create( ID3D11Device* device, const Gpu& gpu )
+    void SharedFence::create( ID3D11Device* device, const VulkanDevice& gpu )
     {
         m_device = gpu.m_device;
         winrt::com_ptr<ID3D11DeviceContext> context;

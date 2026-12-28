@@ -15,7 +15,7 @@
 #include "core/pixel_grid.h"
 #include "platform/windows/bridge.h"
 #include "platform/windows/presenter.h"
-#include "renderer/device.h"
+#include "renderer/vulkan_device.h"
 #include "platform/windows/about.h"
 #include "renderer/tube_renderer.h"
 
@@ -111,10 +111,10 @@ namespace crt
         //! The Vulkan device outlasts everything made from it, so it comes first.
         struct OwnedGpu
         {
-            Gpu m_gpu;
+            VulkanDevice m_gpu;
             ~OwnedGpu()
             {
-                destroyGpu( m_gpu );
+                destroyVulkanDevice( m_gpu );
             }
         } m_vulkan;
 

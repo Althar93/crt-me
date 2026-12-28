@@ -8,7 +8,7 @@
 
 #include "core/frame_params.h"
 #include "core/hdr_image.h"
-#include "renderer/gpu.h"
+#include "renderer/vulkan_device.h"
 
 namespace crt
 {
@@ -49,7 +49,7 @@ namespace crt
         float         m_pictureHeight = 0;
         VkImageView   m_lettering     = VK_NULL_HANDLE; //!< the set's on-screen display, laid over the signal; may be null
         VkImageView   m_output        = VK_NULL_HANDLE;
-        VkFormat      m_format        = VK_FORMAT_B8G8R8A8_UNORM; //!< of the output: that, or four floats for linear light
+        VkFormat      m_format        = VK_FORMAT_B8G8R8A8_SRGB;  //!< of the output: that, or four floats for linear light
         std::uint32_t m_width         = 0;
         std::uint32_t m_height        = 0;       //!< of the output
         GpuTimer*     m_timer         = nullptr; //!< if each stage is to be timed; it has been started
@@ -60,7 +60,7 @@ namespace crt
     {
       public:
         //! commands receives the first uploads; it must have run before render() is next recorded.
-        void create( const Gpu& gpu, VkCommandBuffer commands, const ShaderLoader& shader, const HdrImage& room );
+        void create( const VulkanDevice& gpu, VkCommandBuffer commands, const ShaderLoader& shader, const HdrImage& room );
         //! Records one frame. The frame recorded before must have finished on the GPU.
         void render( VkCommandBuffer commands, const TubeTargets& targets, const TubeInput& input, const Tube& tube, const Settings& settings );
 
@@ -82,9 +82,9 @@ namespace crt
         //! Draws the stored mask again if anything it is worked out from has changed.
         void prepareMask( VkCommandBuffer commands, const FrameParams& p, std::uint32_t width, std::uint32_t height );
 
-        Gpu        m_gpu;
-        GpuTimer*  m_timer = nullptr; //!< of the frame being recorded
-        PassSet    m_passes;
+        VulkanDevice m_gpu;
+        GpuTimer*    m_timer = nullptr; //!< of the frame being recorded
+        PassSet      m_passes;
 
         //! Of the passes that fill large images: packed, and at high quality.
         VkPipeline m_linesPass[2]{};

@@ -2,6 +2,8 @@
 // corner buttons, the hovered button's name and the magnifying glass's rim. Nothing to do with the
 // simulated tube. It is blended on top, so everything here is premultiplied.
 
+#include "../common.slang"
+
 // Layout must match UiParams in platform/windows/ui_pass.cpp.
 cbuffer UiParams : register(b0)
 {
@@ -261,8 +263,8 @@ float4 cornerButtons(float2 position, float4 pixel)
     return pixel;
 }
 
-[shader("fragment")]
-float4 overlayMain(float4 position : SV_Position) : SV_Target
+// What is drawn, as premultiplied sRGB values.
+float4 marks(float4 position)
 {
     // The test pattern and the move mode's border belong to the picture, so under the glass they
     // are magnified with it.
@@ -296,4 +298,16 @@ float4 overlayMain(float4 position : SV_Position) : SV_Target
         pixel = lerp(pixel, float4(dot.rgb, 1.0), dot.a); // clear between its parts
     }
     return pixel;
+}
+
+// The target is sRGB and takes linear light, so the values are decoded. It blends in linear light.
+[shader("fragment")]
+float4 overlayMain(float4 position : SV_Position) : SV_Target
+{
+    const float4 pixel = marks(position);
+    if (pixel.a <= 0.0)
+    {
+        return 0;
+    }
+    return float4(srgbToLinear(pixel.rgb / pixel.a) * pixel.a, pixel.a);
 }
