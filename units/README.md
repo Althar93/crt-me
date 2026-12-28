@@ -6,15 +6,17 @@ Saving the file of the set in use updates the picture within about a second. If 
 
 A first run uses `default.json`, the made-up set that takes the source's shape (`"source": "match"`) and resolution (`"signal": "native"`).
 
-The easiest start is to copy `generic-14-slot.json`. Only `name` is required; anything left out takes the generic slot-mask set's value (except `slotRound`, then 0). A misspelt setting is reported, not ignored.
+The easiest start is to copy `commodore-1702.json`. Only `name` is required; anything left out takes the value of the built-in generic slot-mask set (except `slotRound`, then 0). A misspelt setting is reported, not ignored.
 
 | Setting | Meaning | Range |
 |---|---|---|
 | `name` | shown in the menu | text |
 | `notes`, `sources` | for readers; the program ignores them | anything |
 | `screen.widthMm`, `screen.heightMm` | visible picture | 50-1000, 40-800 |
+| `screen.cornerRadiusMm` | rounding of the visible picture's corners by the bezel; 0, square, if not given | 0-80 |
+| `screen.edgeBowMm` | how far the bezel's opening draws in from the middle of each edge to its ends; 0, straight, if not given | 0-20 |
 | `screen.source` | a source of another shape: `keep` it, with black bars, `stretch` it to fill, `match` (the screen takes the source's shape, so `widthMm` only counts until there is one), or `auto` (stretch on 4:3, keep on others) | |
-| `screen.overscanAcrossPercent`, `screen.overscanDownPercent` | how much of the picture is hidden at each side, and at the top and bottom, when *Overscan* is on; 5 if not given. Only the KV-13M51's were taken from photographs; the other supplied figures are assumed | 0-15 |
+| `screen.overscanAcrossPercent`, `screen.overscanDownPercent` | how much of the picture is hidden at each side, and at the top and bottom, when *Overscan* is on; 5 if not given. Only the KV-13M51's and the Commodore 1702's were taken from photographs; the other supplied figures are assumed | 0-15 |
 | `mask.type` | `slot`, `grille` (aperture grille) or `dot` | |
 | `mask.pitchMm` | from one colour to the next of the same colour; for `dot`, between nearest dots of one colour | 0.15-2 |
 | `mask.slotPitchMm` | slot mask: from slot to slot downwards | 0.15-3 |

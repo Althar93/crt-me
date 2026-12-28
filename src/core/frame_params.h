@@ -193,12 +193,14 @@ namespace crt
             // The IF passes the video band and the 0.75 MHz left of the other sideband; each of
             // the two parts of the noise is low-passed at half of that.
             .m_tuning      = { view.m_snow, view.m_muted, float( 0.5 * ( signal.m_rfLumaHz + 0.75e6 ) / signal.sampleHz() ) },
-            .m_colourError = { faults.m_phaseError, 1.0f - faults.m_delayLoss, faults.m_delayPhase },
+            .m_colourError = { faults.m_phaseError - settings.m_tint * 0.0174533f, 1.0f - faults.m_delayLoss, faults.m_delayPhase, settings.m_colour / 100.0f },
         };
 
         p.m_gun = {
             .m_spot  = { tube.m_spotDark * lineScale, tube.m_spotBright * lineScale, tube.m_spotHorizontal * lineSamples, tube.m_videoAmp * lineSamples },
-            .m_drive = { settings.m_drive[0] / 100.0f, settings.m_drive[1] / 100.0f, settings.m_drive[2] / 100.0f },
+            // Contrast turns the three guns' video up or down together.
+            .m_drive = { settings.m_contrast * settings.m_drive[0] / 10000.0f, settings.m_contrast * settings.m_drive[1] / 10000.0f,
+                         settings.m_contrast * settings.m_drive[2] / 10000.0f },
             // The tone map's exposure was chosen by eye for a set of 100 nits; others go by their own.
             .m_light = { settings.m_exposure * ( mapped ? settings.m_toneExposure * tube.m_whiteNits / 100.0f : 1.0f ),
                          // Interlaced: how far this field's lines lie below where progressive ones would.
@@ -218,7 +220,7 @@ namespace crt
             .m_mask     = { tube.m_widthMm / tube.m_triadPitchMm, tube.m_heightMm / ( tube.m_mask == Mask::Dot ? tube.m_triadPitchMm : tube.m_slotPitchMm ),
                             tube.m_stripeFill, tube.m_slotFill },
             .m_slotEnds = { tube.m_slotRound, tube.m_triadPitchMm / tube.m_slotPitchMm },
-            .m_unit     = { float( tube.m_mask ), float( tube.m_faceplate ), float( tube.m_damperWires ) },
+            .m_unit     = { float( tube.m_mask ), float( tube.m_faceplate ), float( tube.m_damperWires ), tube.m_edgeBowMm },
             // Strengths are assumed: none of these has a measured figure for a particular set.
             .m_phosphor = { settings.m_saturation ? 0.06f : 0.0f, settings.m_saturation ? 0.12f : 0.0f, settings.m_scatter ? 0.02f : 0.0f,
                             kGrain[std::clamp( settings.m_grain, 0, 3 )] },
@@ -237,7 +239,7 @@ namespace crt
                             tube.m_viewingDistanceMm, tube.m_faceRadiusMm },
             .m_glass    = { tube.m_thicknessMm, tube.m_index, settings.m_curved ? 1.0f : 0.0f, settings.m_halation ? 1.0f : 0.0f },
             .m_halation = { float( kHaloWidth ), float( kHaloHeight ), float( kHaloRadius ) },
-            .m_picture  = { tube.m_widthMm, tube.m_heightMm, 0.0f, float( lineSamples ) },
+            .m_picture  = { tube.m_widthMm, tube.m_heightMm, tube.m_cornerRadiusMm, float( lineSamples ) },
             // The second scales the panorama so that its average light is the room's.
             .m_room = { ambient, ambient / source.m_roomMean, tube.m_transmission, tube.m_phosphorAlbedo },
         };
@@ -249,7 +251,7 @@ namespace crt
             p.m_video.m_colourFilter[1] = float( taps.m_count );
             std::copy( taps.m_weight.begin(), taps.m_weight.end(), p.m_video.m_chromaTaps );
         }
-        const auto matrix = phosphorToSrgb( tube.m_phosphor, settings.m_white9300K ? kWhite9300K : kWhiteD65 );
+        const Matrix3 matrix = phosphorToSrgb( tube.m_phosphor, settings.m_white9300K ? kWhite9300K : kWhiteD65 );
         for ( int row = 0; row < 3; ++row )
         {
             for ( int column = 0; column < 3; ++column )

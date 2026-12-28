@@ -1,6 +1,8 @@
 // How the output sits on the desktop: focus and selection, lock, full screen and dimming.
 #include "platform/windows/app.h"
 
+#include <functional>
+
 namespace crt
 {
     namespace overlay
@@ -155,8 +157,9 @@ namespace crt
                 RECT source;
                 GetWindowRect( app.m_hwnd, &output );
                 GetWindowRect( app.m_source.hwnd(), &source );
-                // Using the picture, or what it shows, keeps the selection; a click elsewhere ends it.
-                if ( PtInRect( &output, cursor ) || PtInRect( &source, cursor ) )
+                // Using the picture, or what it shows, keeps the selection, as does a click on the black around
+                // it; a click elsewhere ends it.
+                if ( PtInRect( &output, cursor ) || PtInRect( &source, cursor ) || ( app.m_blacked && PtInRect( &app.m_dimOver, cursor ) ) )
                 {
                     app.m_insideClickAt = GetTickCount64();
                 }
@@ -209,21 +212,25 @@ namespace crt
             }
         }
 
-        // Darkens the rest of the screen around a full-screen output: partly while a separate one is
-        // selected, blacked out once it is just being watched. Only in full screen, and only on its monitor.
+        // Darkens the rest of the screen around a full-screen output, on its monitor only. It goes black as
+        // soon as the output fills the screen and stays so until it no longer does.
         void updateDim()
         {
-            // Locked in full screen it stays black, though the pointer is in use: it is being played.
-            const bool lockedFull = app.m_locked && !freeShape() && IsWindowVisible( app.m_hwnd ) && isFullScreen();
-            const bool full       = app.m_dim && ( watchingFullScreen() || lockedFull ) && app.m_fullDimPercent > 0;
-            const bool minimised  = IsIconic( app.m_hwnd ) != FALSE;
+            const bool minimised = IsIconic( app.m_hwnd ) != FALSE;
+            // While it closes, only the set is left on screen.
+            const bool full = app.m_dim && app.m_fullDimPercent > 0 && !app.m_exiting && !freeShape() && !minimised && IsWindowVisible( app.m_hwnd ) &&
+                              isFullScreen();
+            app.m_blacked = full;
             const bool wanted =
                 !minimised && ( full || ( app.m_dim && app.m_selected && app.m_separateFrames && IsWindowVisible( app.m_hwnd ) && isFullScreen() ) );
             const float target = !wanted ? 0.0f : float( full ? app.m_fullDimPercent : app.m_dimPercent );
-            // Into black over a second or so, back quickly. A separate output drops behind other windows
-            // when it is let go, so there the dimming goes at once rather than fade over it.
-            // Percent per tick of the hover timer: eased all the way into black when just being watched.
-            const float rise = !full ? 37.5f : app.m_dimNow < app.m_dimPercent ? 5.0f : 1.0f;
+            // Into black over a second, back quickly. A separate output drops behind other windows when it is
+            // let go, so there the dimming goes at once rather than fade over it.
+            // Timed by the clock, as the hover timer's ticks are uneven; a stall does not make it jump.
+            const ULONGLONG now     = GetTickCount64();
+            const float     seconds = float( std::min<ULONGLONG>( now - app.m_dimAt, 100 ) ) / 1000.0f;
+            app.m_dimAt             = now;
+            const float rise        = full ? float( app.m_fullDimPercent ) * seconds : 37.5f;
             float       next = target > app.m_dimNow ? std::min( target, app.m_dimNow + rise ) : std::max( target, app.m_dimNow - 37.5f );
             if ( !wanted && ( app.m_separateFrames || minimised ) )
             {
@@ -276,18 +283,18 @@ namespace crt
             return r.right - r.left >= info.rcMonitor.right - info.rcMonitor.left - 1 || r.bottom - r.top >= info.rcMonitor.bottom - info.rcMonitor.top - 1;
         }
 
-        // Full screen with nothing but the picture to look at: the surround may go black. A separate
-        // output has to be selected, or another program may be in use beside it.
+        // Full screen with nothing but the picture to look at: a pointer left lying there may be put away.
+        // A separate output has to be selected, or another program may be in use beside it.
         bool watchingFullScreen()
         {
-            // Filtering the whole screen, the desktop beneath is still in use: nothing may catch its clicks.
+            // Filtering the whole screen, the desktop beneath is still in use.
             return !app.m_locked && !freeShape() && pointerStill() && app.m_outputFrame <= 0.0f && ( app.m_selected || !app.m_separateFrames ) &&
                    IsWindowVisible( app.m_hwnd ) && !IsIconic( app.m_hwnd ) && isFullScreen();
         }
 
         LRESULT CALLBACK dimProc( HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam )
         {
-            // It is only ever hit while the pointer is resting, or in the moment it starts to move again.
+            // It is hit where the screen is blacked out around the picture, and while the pointer is resting.
             if ( message == WM_SETCURSOR )
             {
                 noteCursor();
@@ -427,7 +434,8 @@ namespace crt
         // goes first, so that it wins if both are set to the same.
         void registerHotkeys()
         {
-            auto claim = []( int id, const std::wstring& hotkey, const wchar_t* setting, const wchar_t* instead )
+            const std::function<void( int, const std::wstring&, const wchar_t*, const wchar_t* )> claim =
+                []( int id, const std::wstring& hotkey, const wchar_t* setting, const wchar_t* instead )
             {
                 UnregisterHotKey( app.m_hwnd, id );
                 unsigned modifiers = 0;

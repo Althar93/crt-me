@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <vector>
 
 #include "core/signal.h"
@@ -78,7 +79,7 @@ namespace crt
             const double at      = made - ( taps.m_first + i ); // how long after the pulse, in samples
             const int    before  = int( std::floor( at ) );
             const double between = at - before;
-            auto         heard   = [&]( int k ) { return k >= 0 && k < length ? answer[k] : 0.0; };
+            const std::function<double( int )> heard   = [&]( int k ) { return k >= 0 && k < length ? answer[k] : 0.0; };
             const double value   = heard( before ) * ( 1 - between ) + heard( before + 1 ) * between;
             taps.m_weight[i]     = float( value );
             weights += value;

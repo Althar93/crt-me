@@ -15,18 +15,26 @@ Anything worth a look. Add a line; tick it or delete it when done.
 - [ ] The video amplifier's blur is cut off at 8 samples each side (`04_beam.slang`), short of three sigma once sigma passes 8/3 samples. Revisit before widening the blur.
 - [ ] Headless API, for Godot or another host.
 - [ ] Embed the compiled shaders in the program, so neither it nor a host needs a `shaders` folder beside it (`slangc -source-embed-style u32` writes each as a C array).
-- [ ] Vulkan support.
-- [ ] D3D11 against Vulkan performance: record D3D11's GPU time per frame (1080p and 4K) and latency before porting, and compare once Vulkan runs the whole tube.
+- [x] Vulkan support.
+- [ ] Measure the latency again on Vulkan: the figure on the front page was taken before the move.
 - [ ] Linux support.
 - [ ] Metal renderer, for macOS. Not anytime soon.
-- [ ] RGB and hue controls for the set.
+- [x] RGB and hue controls for the set.
 - [x] Smaller render targets: scanline, face and bloom images packed as `VK_FORMAT_B10G11R11_UFLOAT_PACK32`, with *High quality target (large VRAM cost)* in the tray for 16-bit floats. Signal and decoded images stay 16-bit: packing them changed up to 152 of 255 and saved almost nothing.
-- [ ] Screen glow outside the set.
 - [ ] Remove Reinhard.
 - [ ] Revisit `"source"` in unit files: `match` is a confusing name, and `keep` and `stretch` are unused. A `"followSource": true` flag may be enough.
+
+## Ideas
+
+Not yet planned in detail.
+
+- [ ] Screen glow outside the set: in a dim room the lit screen casts light on what is around it, in the picture's colours and changing with it. Now light scatters only within the tube, and *Shadow around the set* fades black onto the desktop.
+- [ ] Hue drift: colours wander slowly, and by line, as the set's colour circuits drift, most visibly on NTSC. Now a typical or worn set has a fixed phase error, and *Tint* turns every hue by a fixed amount.
+- [ ] Sync loss: a weak or noisy signal makes the picture tear sideways or roll vertically. The timebases are not modelled, even on static.
+- [ ] C64 signal from the chip: the VIC-II makes luma and colour straight from its 16 colour numbers. Now we encode the emulator's RGB picture as an ideal PAL encoder would, with C64 timing only, so colours follow the emulator's palette and the chip's waveform, colour bandwidth and revision quirks are missing. A fix would match each pixel to one of the 16 colours and build the chip's signal from that.
 
 ## Left open
 
 - [ ] White brightness in nits per unit, peak and average in the offline renderer, the LDR exposure derived from them, then HDR output.
-- [ ] Run the unit test with the mouse left alone: `crt-me.exe --unittest report.txt`, ending `result=PASS`.
+- [x] Run the unit test with the mouse left alone: `crt-me.exe --unittest report.txt`, ending `result=PASS`.
 - [ ] Try in the running app: dropping a picture file, *Open image...*, and 480i flicker.

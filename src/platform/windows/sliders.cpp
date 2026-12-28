@@ -131,7 +131,8 @@ namespace crt
                     slider.m_bar     = CreateWindowExW( 0, TRACKBAR_CLASSW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | TBS_AUTOTICKS, scaled( 8 ),
                                                         top + scaled( 30 ), inside.right - scaled( 16 ), scaled( 36 ), window, nullptr, instance, nullptr );
                     SendMessageW( slider.m_label, WM_SETFONT, reinterpret_cast<WPARAM>( GetStockObject( DEFAULT_GUI_FONT ) ), FALSE );
-                    SendMessageW( slider.m_bar, TBM_SETRANGE, FALSE, MAKELPARAM( slider.m_low, slider.m_high ) );
+                    SendMessageW( slider.m_bar, TBM_SETRANGEMIN, FALSE, slider.m_low ); // one by one: a range may go below 0
+                    SendMessageW( slider.m_bar, TBM_SETRANGEMAX, FALSE, slider.m_high );
                     SendMessageW( slider.m_bar, TBM_SETTICFREQ, slider.m_tick, 0 );
                     SendMessageW( slider.m_bar, TBM_SETPAGESIZE, 0, slider.m_page );
                     SendMessageW( slider.m_bar, TBM_SETPOS, TRUE, slider.m_read() );
@@ -173,13 +174,19 @@ namespace crt
         {
             std::vector<Slider>  wanted;
             const wchar_t* const names[]{ L"Red", L"Green", L"Blue" };
+            wanted.push_back( { 50, 150, 5, 25, 100, [] { return app.m_settings.m_contrast; }, []( int percent ) { app.m_settings.m_contrast = percent; },
+                                [] { return L"Contrast " + std::to_wstring( app.m_settings.m_contrast ) + L"%"; } } );
+            wanted.push_back( { 0, 200, 5, 25, 100, [] { return app.m_settings.m_colour; }, []( int percent ) { app.m_settings.m_colour = percent; },
+                                [] { return L"Colour " + std::to_wstring( app.m_settings.m_colour ) + L"% (not on RGB)"; } } );
+            wanted.push_back( { -45, 45, 5, 15, 0, [] { return app.m_settings.m_tint; }, []( int degrees ) { app.m_settings.m_tint = degrees; },
+                                [] { return L"Tint " + std::to_wstring( app.m_settings.m_tint ) + L"\u00B0 (NTSC)"; } } );
             for ( int gun = 0; gun < 3; ++gun )
             {
                 wanted.push_back( { 50, 150, 5, 25, 100, [gun] { return app.m_settings.m_drive[gun]; },
                                     [gun]( int percent ) { app.m_settings.m_drive[gun] = percent; }, [gun, name = names[gun]]
                                     { return std::wstring( name ) + L" drive " + std::to_wstring( app.m_settings.m_drive[gun] ) + L"%"; } } );
             }
-            open( L"CRT-me: red, green and blue", std::move( wanted ) );
+            open( L"CRT-me: picture controls and drive", std::move( wanted ) );
         }
 
     } // namespace overlay

@@ -11,7 +11,7 @@ namespace crt
     //! What is remembered from one run to the next, kept as JSON beside the program.
     //! The set a first run starts with, and the first in the menu: the one that takes the source's shape.
     inline constexpr const wchar_t* kDefaultUnit = L"default.json";
-    inline constexpr const wchar_t* kGenericUnit = L"generic-14-slot.json";
+    inline constexpr const wchar_t* kBuiltInUnit = L""; // the generic slot-mask set, which needs no file
     //! What the program's own fallback values are called, should no unit file be read.
     inline constexpr const wchar_t* kGenericName = L"Generic 14-inch slot mask";
 

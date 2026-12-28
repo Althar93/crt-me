@@ -1,5 +1,5 @@
 //! The simulated tube. No OS or GPU code here.
-//! Values are assumptions for a generic 14" slot-mask TV (docs/03-reference-tube.md).
+//! Values are assumptions for a generic 14" slot-mask TV (docs/08-units.md).
 #ifndef CRTME_CORE_TUBE_H
 #define CRTME_CORE_TUBE_H
 #include <algorithm>
@@ -67,6 +67,8 @@ namespace crt
         //! Faceplate: two concentric surfaces.
         Faceplate m_faceplate         = Faceplate::Spherical;
         float     m_faceRadiusMm      = 600.0f;
+        float     m_cornerRadiusMm    = 0.0f; //!< rounding of the visible picture's corners by the bezel
+        float     m_edgeBowMm         = 0.0f; //!< how far the bezel's opening draws in from each edge's middle to its ends
         float     m_thicknessMm       = 11.0f;
         float     m_index             = 1.53f;
         float     m_transmission      = 0.60f; //!< tint, straight through
@@ -144,9 +146,9 @@ namespace crt
             }
             peak = std::max( peak, sum );
         }
-        for ( auto& row : out )
+        for ( std::array<double, 3>& row : out )
         {
-            for ( auto& v : row )
+            for ( double& v : row )
             {
                 v /= peak;
             }
@@ -189,6 +191,9 @@ namespace crt
             return interlacing() ? 2 * m_signalHeight : m_signalHeight;
         }
         bool      m_white9300K   = true;
+        int       m_contrast     = 100;               //!< the video voltage at all three guns, per cent
+        int       m_colour       = 100;               //!< the colour control: the size of the decoded colour, per cent
+        int       m_tint         = 0;                 //!< the tint control, degrees of hue: above 0 towards green. NTSC only in effect
         int       m_drive[3]     = { 100, 100, 100 }; //!< the video voltage at the red, green and blue guns, per cent
         int       m_wearPercent  = 0;                 //!< emulated: built up by shaking the window; not saved
         bool      m_softEdge     = true;              //!< emulated: the black around the picture fades out onto the desktop

@@ -33,9 +33,9 @@ namespace crt
             { "supplyMain", &m_supplyPass },      { "trailMain", &m_trailPass },   { "domeMain", &m_domePass },
             { "burnMain", &m_burnPass } };
 
-        for ( auto [entry, pipeline] : passes )
+        for ( const std::pair<const char*, VkPipeline*>& pass : passes )
         {
-            *pipeline = m_passes.pipeline( shader, "vsMain", entry, VK_FORMAT_R16G16B16A16_SFLOAT );
+            *pass.second = m_passes.pipeline( shader, "vsMain", pass.first, VK_FORMAT_R16G16B16A16_SFLOAT );
         }
 
         // Three channels of 11, 11 and 10 bits in four bytes, where the card can draw to that.
@@ -49,10 +49,10 @@ namespace crt
                                                            { "faceMain", m_facePass },
                                                            { "bloomAcrossMain", m_bloomAcrossPass },
                                                            { "bloomDownMain", m_bloomDownPass } };
-        for ( auto [entry, pipelines] : large )
+        for ( const std::pair<const char*, VkPipeline*>& pass : large )
         {
-            pipelines[0] = m_passes.pipeline( shader, "vsMain", entry, m_packedFormat );
-            pipelines[1] = m_passes.pipeline( shader, "vsMain", entry, VK_FORMAT_R16G16B16A16_SFLOAT );
+            pass.second[0] = m_passes.pipeline( shader, "vsMain", pass.first, m_packedFormat );
+            pass.second[1] = m_passes.pipeline( shader, "vsMain", pass.first, VK_FORMAT_R16G16B16A16_SFLOAT );
         }
 
         m_tubePass       = m_passes.pipeline( shader, "vsMain", "tubeMain", VK_FORMAT_B8G8R8A8_UNORM );
@@ -89,7 +89,7 @@ namespace crt
             return;
         }
         m_kernelShape           = shape;
-        const auto kernel       = halationKernel( tube, tube.m_widthMm / kHaloWidth, tube.m_heightMm / kHaloHeight, kHaloRadius );
+        const HalationKernel kernel = halationKernel( tube, tube.m_widthMm / kHaloWidth, tube.m_heightMm / kHaloHeight, kHaloRadius );
         m_halationTotal         = kernel.m_total;
         m_halationTruncated     = kernel.m_truncated;
         const std::size_t bytes = kernel.m_value.size() * sizeof( float );

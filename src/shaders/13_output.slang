@@ -6,11 +6,9 @@
 float shadowAlpha(float2 uv)
 {
     const float reach = frame.edge.x; // mm
-    const float2 pictureSize = optics.picture.xy; // mm
     if (reach <= 0.0)
         return 1.0;
-    float2 outside = max(abs(uv - 0.5) - 0.5, 0.0) * pictureSize; // mm
-    return 1.0 - smoothstep(0.0, reach, length(outside));
+    return 1.0 - smoothstep(0.0, reach, max(outsidePicture(uv), 0.0));
 }
 
 // Khronos PBR Neutral tone mapper, from github.com/KhronosGroup/ToneMapping (Apache-2.0 licence),
@@ -55,11 +53,19 @@ float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal)
     }
     if (glow > 0.0)
         e += afterglow(uv) * slotMask(uv, footprint) * gain;
+    // The bezel hides what lies beyond its rounded corners.
+    float shown = 1.0;
+    if (optics.picture.z > 0.0 || screen.unit.w > 0.0)
+    {
+        float2 pixel = footprint * optics.picture.xy; // mm
+        shown = saturate(0.5 - outsidePicture(uv) / max(pixel.x, pixel.y));
+        e *= shown;
+    }
     float3 colour = float3(dot(screen.toRed.rgb, e), dot(screen.toGreen.rgb, e), dot(screen.toBlue.rgb, e));
 
     // Room light: diffusely off the screen (in and out through the tint) ...
     if (onPicture)
-        colour += ambient * albedo * transmission * transmission;
+        colour += ambient * albedo * transmission * transmission * shown;
     // ... and mirrored by the front surface. A dark room, the usual one, has nothing to mirror.
     if (panoramaScale > 0.0)
     {
@@ -67,7 +73,7 @@ float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal)
         float f0 = pow((refractiveIndex - 1.0) / (refractiveIndex + 1.0), 2.0);
         float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosIn, 5.0);
         float3 mirrored = curved ? reflect(incoming, normal) : reflect(incoming, float3(0, 0, 1));
-        colour += fresnel * roomRadiance(mirrored);
+        colour += fresnel * roomRadiance(mirrored) * shown;
     }
     return colour;
 }

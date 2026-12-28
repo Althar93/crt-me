@@ -41,6 +41,12 @@ namespace crt
             return places >= 12 && sum[offset] >= total * 95 / 100;
         }
 
+        //! Whether two BGRA pixels differ by more than noise.
+        inline bool differs( const std::uint8_t* a, const std::uint8_t* b )
+        {
+            return std::abs( a[0] - b[0] ) > 12 || std::abs( a[1] - b[1] ) > 12 || std::abs( a[2] - b[2] ) > 12;
+        }
+
     } // namespace detail
 
     //! bgra has rows of `stride` bytes.
@@ -53,19 +59,17 @@ namespace crt
         }
         std::vector<int> columns( width );
         std::vector<int> rows( height );
-        auto             differs = []( const std::uint8_t* a, const std::uint8_t* b )
-        { return std::abs( a[0] - b[0] ) > 12 || std::abs( a[1] - b[1] ) > 12 || std::abs( a[2] - b[2] ) > 12; };
         for ( int y = 0; y < height; ++y )
         {
             const std::uint8_t* row = bgra + std::size_t( y ) * stride;
             for ( int x = 0; x < width; ++x )
             {
                 const std::uint8_t* pixel = row + x * 4;
-                if ( x && differs( pixel, pixel - 4 ) )
+                if ( x && detail::differs( pixel, pixel - 4 ) )
                 {
                     ++columns[x];
                 }
-                if ( y && differs( pixel, pixel - stride ) )
+                if ( y && detail::differs( pixel, pixel - stride ) )
                 {
                     ++rows[y];
                 }

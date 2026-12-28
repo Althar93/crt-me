@@ -3,7 +3,7 @@
 //
 //   desktop -> signal -> cable (PAL/NTSC) -> electron beam -> phosphor screen -> glass -> you
 //
-// Passes, in the order the program runs them (renderer/d3d11/tube_renderer.cpp):
+// Passes, in the order the program runs them (renderer/tube_renderer.cpp):
 //   signalMain                  01_source
 //   encodeMain, decodeMain      02_encode, 03_decode   (not on RGB input)
 //   linesMain                   04_beam

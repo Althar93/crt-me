@@ -1,9 +1,20 @@
 # Changelog
 
-CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork.
+CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork. [How AI was used](README.md#disclaimer-made-with-ai).
 
 ## Unreleased
 
+- The Commodore 1702's overscan is now 0% across and 2% down, measured from a photograph, instead of an assumed 5%.
+- Colour and tint sliders (the set's own controls; not on RGB), and `--colour` and `--tint` for offline renders.
+- Offline renders now come out as the app's screenshots do: the same signal width, pixel detection and four-field capture.
+- A contrast slider, with the red, green and blue drive.
+- Unit files can round the corners of the picture, as a bezel does (`screen.cornerRadiusMm`) and bow its edges (`screen.edgeBowMm`); the Commodore 1702 does both.
+- The picture wobbles with any drag, in step with its speed. Before, slow movements left it still.
+- Wear takes a harder shake: wider swings, and more of them. At 100% the screen says *Shake to reset*.
+- No move handle or resize handles in full screen, and no resize handles while *True size* is on: turn it off to size the window by hand.
+- Full screen fades the rest of the screen to black over a second, starting at once, and keeps it so until you leave, and clicks on the black go no further. Before, it waited for the mouse to rest and lifted when it moved.
+- A new unit, the IBM 8513 VGA monitor, a real set with a dot mask.
+- Fewer units are supplied, those better known: *Default*, the Sony KV-13M51 and PVM-14M4U, the Commodore 1702, the IBM 8513 and the Roadstar CTV-1020. A saved set that is no longer there gives *Default*.
 - The scanline, face and bloom images are now packed into half the video memory, at some cost to fine detail. *Effects*, *High quality target (large VRAM cost)* keeps them as they were; `--high-quality` does the same for `--render`.
 - The benchmark shows how much video memory the program is using, below the latency.
 - The room's panorama is put on the graphics card only once the room is lit, and takes half the memory it did.

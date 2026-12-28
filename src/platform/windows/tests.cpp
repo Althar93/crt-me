@@ -1,5 +1,7 @@
 // The checks and measurements run from the command line.
 #include "platform/windows/app.h"
+
+#include <functional>
 #include "core/chroma.h"
 
 namespace crt
@@ -190,7 +192,7 @@ namespace crt
                 MapWindowPoints( target, nullptr, reinterpret_cast<POINT*>( &client ), 2 );
                 const POINT middle{ ( client.left + client.right ) / 2, ( client.top + client.bottom ) / 2 };
 
-                auto dragOnto = [&]( HWND window, POINT from )
+                const std::function<bool( HWND, POINT )> dragOnto = [&]( HWND window, POINT from )
                 {
                     std::atomic<bool> done    = false;
                     bool              dragged = false;
@@ -287,7 +289,8 @@ namespace crt
                 FILETIME kernel;
                 FILETIME user;
                 GetProcessTimes( GetCurrentProcess(), &created, &exited, &kernel, &user );
-                auto value = []( FILETIME t ) { return double( ( ULONGLONG( t.dwHighDateTime ) << 32 ) | t.dwLowDateTime ) * 1e-7; };
+                const std::function<double( FILETIME )> value = []( FILETIME t )
+                { return double( ( ULONGLONG( t.dwHighDateTime ) << 32 ) | t.dwLowDateTime ) * 1e-7; };
                 return value( kernel ) + value( user );
             }
 
@@ -359,7 +362,7 @@ namespace crt
             }
             const std::wstring          file  = L"zz-unit-test.json";
             const std::filesystem::path path  = unitsFolder() / file;
-            auto                        write = [&path]( const char* text ) { std::ofstream( path, std::ios::binary | std::ios::trunc ) << text; };
+            const std::function<void( const char* )> write = [&path]( const char* text ) { std::ofstream( path, std::ios::binary | std::ios::trunc ) << text; };
             write( R"({"name": "test", "mask": {"type": "grille", "pitchMm": 0.8}, "inputs": ["rf"]})" );
             chooseUnit( file );
             run( 500 );
@@ -371,7 +374,7 @@ namespace crt
             write( R"({"name": "test", "mask": {"type": )" );
             run( 2500 );
             const bool kept = app.m_tube.m_mask == crt::Mask::Dot;
-            chooseUnit( kGenericUnit );
+            chooseUnit( kBuiltInUnit );
             const bool      genericAgain = app.m_tube.m_mask == crt::Mask::Slot;
             std::error_code ignored;
             std::filesystem::remove( path, ignored );
@@ -413,13 +416,13 @@ namespace crt
             bool pass = chosen && reloaded && kept && genericAgain && shown == 1.0f && later == 0.0f && aboutUp && filled && restored;
             // A matching set takes the shape of the source: the green frame's with separate frames, and
             // otherwise whatever the window is made. The generic set puts the window back to 4:3.
-            auto shapeNow = []
+            const std::function<double()> shapeNow = []
             {
                 RECT r;
                 GetWindowRect( app.m_hwnd, &r );
                 return double( r.right - r.left ) / ( r.bottom - r.top );
             };
-            auto screenShape = [] { return double( app.m_tube.m_widthMm ) / app.m_tube.m_heightMm; };
+            const std::function<double()> screenShape = [] { return double( app.m_tube.m_widthMm ) / app.m_tube.m_heightMm; };
             app.m_lockAspect = true;
             setSeparateFrames( true );
             chooseUnit( L"default.json" );
@@ -445,20 +448,21 @@ namespace crt
             toggleFullscreen();
             fprintf( report, "filters_whole_screen=%d\n", filter );
             pass = pass && filter;
-            chooseUnit( kGenericUnit );
+            chooseUnit( kBuiltInUnit );
             const bool narrow = std::abs( shapeNow() - 4.0 / 3.0 ) < 0.01;
             fprintf( report, "follows_green_frame=%d\nfollows_window=%d\nshape_restored=%d\n", wide && tall, free, narrow );
             pass = pass && wide && tall && free && narrow;
-            // The monitor button goes through every set and comes round to the generic one, naming each.
+            // The monitor button goes through every set and comes round to the default, naming each.
+            chooseUnit( kDefaultUnit );
             int sets = 0;
             do
             {
                 nextUnit();
                 ++sets;
-            } while ( app.m_unitFile != kGenericUnit && sets < 50 );
+            } while ( app.m_unitFile != kDefaultUnit && sets < 50 );
             const bool named = app.m_captionUntil != 0;
             run( 2600 );
-            const bool cycled = sets == 19 && app.m_tube.m_mask == crt::Mask::Slot && named && app.m_captionUntil == 0;
+            const bool cycled = sets == 6 && app.m_tube.m_mask == crt::Mask::Slot && named && app.m_captionUntil == 0;
             fprintf( report, "sets_cycled=%d\ncycle_and_name=%d\n", sets, cycled );
             pass = pass && cycled;
             // Reset puts changed settings and the default set back.
@@ -467,15 +471,17 @@ namespace crt
             resetSettings();
             run( 100 );
             const bool reset = app.m_settings.m_room == 0 && app.m_lockAspect && !app.m_separateFrames && app.m_unitFile == kDefaultUnit;
-            chooseUnit( kGenericUnit ); // what follows is about a set that keeps its shape
+            chooseUnit( kBuiltInUnit ); // what follows is about a set that keeps its shape
             fprintf( report, "reset_to_default=%d\n", reset );
             pass = pass && reset;
-            // Full screen and left alone, the surround goes black; a moment's movement brings it back.
+            // Full screen, the surround goes black at once, though the pointer is in use.
             toggleFullscreen();
             app.m_introUntil  = 0;
-            app.m_cursorMoved = 0;
-            run( 5000 );
+            app.m_cursorMoved = GetTickCount64();
+            run( 2000 );
             const bool blacked = app.m_dimNow == float( app.m_fullDimPercent ) && IsWindowVisible( app.m_dim );
+            app.m_cursorMoved  = 0;
+            run( 3000 );
             // So is the frame when the pointer is left at the screen's edge.
             POINT pointerWas{};
             GetCursorPos( &pointerWas );
@@ -499,7 +505,20 @@ namespace crt
             pass              = pass && fadesAtEdge && magnified && put;
             app.m_cursorMoved = GetTickCount64();
             run( 600 );
-            const bool lifted = app.m_dimNow == 0 && !IsWindowVisible( app.m_dim );
+            const bool stayed = app.m_dimNow == float( app.m_fullDimPercent ) && IsWindowVisible( app.m_dim );
+            // The black takes the mouse; the picture lets it through to what is beneath.
+            RECT around;
+            GetWindowRect( app.m_hwnd, &around );
+            const POINT onBlack{ around.left > app.m_dimOver.left ? app.m_dimOver.left + 2 : ( around.left + around.right ) / 2,
+                                 around.left > app.m_dimOver.left ? ( around.top + around.bottom ) / 2 : app.m_dimOver.top + 2 };
+            SetCursorPos( onBlack.x, onBlack.y );
+            run( 300 );
+            const bool caught = WindowFromPoint( onBlack ) == app.m_dim;
+            const POINT onPicture{ ( around.left + around.right ) / 2, ( around.top + around.bottom ) / 2 };
+            SetCursorPos( onPicture.x, onPicture.y );
+            run( 300 );
+            const bool passed = WindowFromPoint( onPicture ) != app.m_dim;
+            SetCursorPos( pointerWas.x, pointerWas.y );
             // Minimised, nothing is darkened, however long it is left.
             app.m_cursorMoved = 0;
             run( 2500 );
@@ -522,6 +541,8 @@ namespace crt
             fprintf( report, "minimised_stops_capture=%d\nhidden_stops_capture=%d\nshowing_resumes_it=%d\n", rests, stopped, resumed );
             pass = pass && rests && stopped && resumed;
             toggleFullscreen();
+            run( 600 );
+            const bool lifted = app.m_dimNow == 0 && !IsWindowVisible( app.m_dim );
             // Selected but not full screen, the desktop is left alone; full screen, it darkens.
             setSeparateFrames( true );
             selectOutput();
@@ -550,8 +571,9 @@ namespace crt
             run( 300 );
             fprintf( report, "selected_small_no_dim=%d\nselected_full_dims=%d\n", smallClear, fullDims );
             pass = pass && smallClear && fullDims;
-            fprintf( report, "full_screen_goes_black=%d\nmovement_brings_it_back=%d\n", blacked, lifted );
-            pass = pass && blacked && lifted;
+            fprintf( report, "full_screen_goes_black=%d\nmovement_keeps_it_black=%d\n", blacked, stayed );
+            fprintf( report, "black_takes_clicks=%d\npicture_passes_them=%d\nleaving_lifts_it=%d\n", caught, passed, lifted );
+            pass = pass && blacked && stayed && caught && passed && lifted;
             // Locked in full screen, the surround stays black and still lets the pointer through.
             setSeparateFrames( true );
             toggleFullscreen();
@@ -606,7 +628,7 @@ namespace crt
             fprintf( report, "locks=%d\nunlocks=%d\nhotkeys_parse=%d\n", locked, unlocked, parsed );
             pass = pass && locked && unlocked && parsed;
             // The cable button goes round the inputs of the set in use, and no others.
-            pickUnit( kGenericUnit );
+            pickUnit( kBuiltInUnit );
             app.m_settings.m_connection = crt::Connection::Rgb;
             int seen                    = 0;
             for ( int i = 0; i < 4; ++i )
@@ -622,13 +644,13 @@ namespace crt
             pass = pass && inputs;
             // The signal button keeps to what the set takes; picking a set that lacks the standard in use
             // switches, and leaving puts it back.
-            pickUnit( kGenericUnit );
+            pickUnit( kBuiltInUnit );
             setStandard( crt::Standard::Pal );
-            pickUnit( L"sony-kv-13tr28.json" );
+            pickUnit( L"sony-kv-13m51.json" );
             const bool forced = app.m_settings.m_standard == crt::Standard::Ntsc;
             nextSignal();
             const bool only = app.m_settings.m_standard == crt::Standard::Ntsc;
-            pickUnit( kGenericUnit );
+            pickUnit( kBuiltInUnit );
             const bool standardBack = app.m_settings.m_standard == crt::Standard::Pal;
             int        met          = 0;
             for ( int i = 0; i < 4; ++i )
@@ -639,7 +661,7 @@ namespace crt
             fprintf( report, "signals_limited=%d\nsignals_cycle=%d\n", forced && only && standardBack, met == 15 );
             pass = pass && forced && only && standardBack && met == 15;
             // Changing the input brings static; leaving it alone does not.
-            pickUnit( kGenericUnit );
+            pickUnit( kBuiltInUnit );
             run( 300 ); // a draw may wait for the screen
             app.m_retunedAt = -10;
             run( 300 );
@@ -685,29 +707,47 @@ namespace crt
             fprintf( report, "colour_filter_delay=%d\n", late );
             pass = pass && late;
             // Picking the default set switches to RGB and Native, and leaving it puts both back.
-            pickUnit( kGenericUnit );
+            pickUnit( kBuiltInUnit );
             app.m_settings.m_standard   = crt::Standard::C64Pal;
             app.m_settings.m_connection = crt::Connection::Composite;
             pickUnit( kDefaultUnit );
             const bool toRgb = app.m_settings.m_connection == crt::Connection::Rgb && app.m_settings.m_standard == crt::Standard::Native;
-            pickUnit( kGenericUnit );
+            pickUnit( kBuiltInUnit );
             const bool putBack        = app.m_settings.m_connection == crt::Connection::Composite && app.m_settings.m_standard == crt::Standard::C64Pal;
             app.m_settings.m_standard = crt::Standard::Pal;
             fprintf( report, "default_picks_rgb=%d\ninput_put_back=%d\n", toRgb, putBack );
             pass = pass && toRgb && putBack;
             // Shaking wears the set; carrying it steadily across does not; a reset mends it. The window
             // is really moved, as if dragged.
-            auto carry   = []( int x, int y ) { SetWindowPos( app.m_hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE ); };
+            const std::function<void( int, int )> carry = []( int x, int y )
+            { SetWindowPos( app.m_hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE ); };
             app.m_sizing = true;
+            app.m_shake  = {};
+            // A faster drag wobbles the picture more.
+            const std::function<float( int )> wobbleAt = [&carry]( int step )
+            {
+                app.m_disturbance = app.m_dragSpeed = 0;
+                for ( int i = 0; i < 10; ++i )
+                {
+                    carry( 100 + i * step, 100 );
+                    run( 50 );
+                }
+                return app.m_disturbance;
+            };
+            const float slow   = wobbleAt( 10 );
+            const float fast   = wobbleAt( 150 );
+            const bool  scales = slow > 0 && fast > 4 * slow && fast <= 0.3f;
+            fprintf( report, "wobble_scales_with_speed=%d (%.3f, %.3f)\n", scales, slow, fast );
+            pass         = pass && scales;
             app.m_shake  = {};
             for ( int i = 0; i < 30; ++i )
             {
                 carry( 100 + i * 20, 100 );
             }
             const bool steady = app.m_settings.m_wearPercent == 0;
-            for ( int i = 0; i < 24; ++i )
+            for ( int i = 0; i < 40; ++i )
             {
-                carry( 200 + ( i / 4 % 2 ? 4 - i % 4 : i % 4 ) * 40, 100 );
+                carry( 200 + ( i / 4 % 2 ? 4 - i % 4 : i % 4 ) * 80, 100 );
             }
             const int  worn    = app.m_settings.m_wearPercent;
             const bool knocked = app.m_disturbance > 0.005f && seconds() - app.m_disturbedAt < 0.2;
@@ -718,7 +758,7 @@ namespace crt
             app.m_shake                  = {};
             for ( int i = 0; i < 40 && app.m_settings.m_wearPercent == 100; ++i )
             {
-                carry( 200 + ( i / 4 % 2 ? 4 - i % 4 : i % 4 ) * 40, 100 );
+                carry( 200 + ( i / 4 % 2 ? 4 - i % 4 : i % 4 ) * 80, 100 );
             }
             const bool wrapped           = app.m_settings.m_wearPercent == 0;
             app.m_settings.m_wearPercent = worn;
@@ -748,9 +788,9 @@ namespace crt
             app.m_monitorWidthMm = 0;
             fprintf( report, "default_output_sized=%d\n", outputSized );
             pass = pass && outputSized;
-            chooseUnit( kGenericUnit );
+            chooseUnit( kBuiltInUnit );
             // True size sizes the window from the set and the monitor, and can be dropped.
-            chooseUnit( L"sony-kv-13tr28.json" );
+            chooseUnit( L"sony-kv-13m51.json" );
             app.m_monitorWidthMm = 800; // so that the result does not hang on the monitor here
             app.m_trueSize       = true;
             keepTrueSize();
@@ -761,6 +801,14 @@ namespace crt
             const long across = std::max( desk.rcMonitor.right - desk.rcMonitor.left, desk.rcMonitor.bottom - desk.rcMonitor.top );
             const bool trueSized =
                 !( desk.dwFlags & MONITORINFOF_PRIMARY ) || std::abs( sized.right - sized.left - std::lround( app.m_tube.m_widthMm * across / 800.0 ) ) <= 1;
+            // No resize handle at true size.
+            const std::function<int()> leftEdge = []
+            {
+                RECT r;
+                GetWindowRect( app.m_hwnd, &r );
+                return zoneAt( { r.left + 2, ( r.top + r.bottom ) / 2 } );
+            };
+            const bool noHandles = leftEdge() == 0;
             // Full screen keeps that size and centres it; leaving puts it back where it was.
             SetWindowPos( app.m_hwnd, nullptr, desk.rcMonitor.left, desk.rcMonitor.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE );
             RECT windowed;
@@ -781,10 +829,17 @@ namespace crt
             pass = pass && fullCentred && fullLeft;
             dropTrueSize();
             const bool dropped   = !app.m_trueSize;
+            // Sized by hand again, the edges are back; full screen has none either.
+            const bool handlesBack = leftEdge() == kZoneLeft;
+            toggleFullscreen();
+            const bool noneInFull = leftEdge() == 0;
+            toggleFullscreen();
+            fprintf( report, "true_size_no_handles=%d\nhandles_back=%d\nfull_screen_no_handles=%d\n", noHandles, handlesBack, noneInFull );
+            pass = pass && noHandles && handlesBack && noneInFull;
             app.m_monitorWidthMm = 0;
             fprintf( report, "true_size=%d\ntrue_size_dropped=%d\n", trueSized, dropped );
             pass = pass && trueSized && dropped;
-            chooseUnit( kGenericUnit );
+            chooseUnit( kBuiltInUnit );
             // Closing switches the set off first: the window is still there part way, and gone after.
             beginExit();
             run( DWORD( crt::kPowerOffSeconds * 500 ) ); // half way
@@ -811,7 +866,7 @@ namespace crt
             LARGE_INTEGER start;
             LARGE_INTEGER stop;
             QueryPerformanceFrequency( &frequency );
-            auto timeMoves = [&]( HWND window )
+            const std::function<std::pair<double, double>( HWND )> timeMoves = [&]( HWND window )
             {
                 RECT r;
                 GetWindowRect( window, &r );
@@ -836,8 +891,8 @@ namespace crt
             app.m_shotJpeg           = true;
             saved                    = saveScreenshot( beside, jpg ) && saved;
             app.m_shotJpeg           = false;
-            const auto source        = timeMoves( app.m_source.hwnd() );
-            const auto output        = timeMoves( app.m_hwnd );
+            const std::pair<double, double> source        = timeMoves( app.m_source.hwnd() );
+            const std::pair<double, double> output        = timeMoves( app.m_hwnd );
             FILE*      report        = nullptr;
             if ( _wfopen_s( &report, reportPath.c_str(), L"w" ) != 0 || !report )
             {
@@ -927,7 +982,7 @@ namespace crt
                     {
                         continue;
                     }
-                    const auto& s = app.m_samples;
+                    const std::vector<Sample>& s = app.m_samples;
                     fprintf( report, "  reaches the app    %s\n", spread( s, []( const Sample& a ) { return a.m_arrived - a.m_captured; } ).c_str() );
                     fprintf( report, "  wait before draw   %s\n", spread( s, []( const Sample& a ) { return a.m_drawStart - a.m_arrived; } ).c_str() );
                     fprintf( report, "  draw (CPU)         %s\n", spread( s, []( const Sample& a ) { return a.m_drawEnd - a.m_drawStart; } ).c_str() );
@@ -1015,7 +1070,7 @@ namespace crt
             }
             BYTE  alpha    = 0;
             DWORD affinity = 0;
-            auto  opacity  = [&alpha]( HWND window )
+            const std::function<int( HWND )> opacity  = [&alpha]( HWND window )
             {
                 alpha = 0;
                 GetLayeredWindowAttributes( window, nullptr, &alpha, nullptr );
@@ -1073,7 +1128,7 @@ namespace crt
             HWND snapped = CreateWindowExW( 0, L"STATIC", L"snapped app", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 380, 40, 320, 200, nullptr, nullptr,
                                             GetModuleHandleW( nullptr ), nullptr );
             app.m_source.attach( snapped );
-            auto check = [&]( const char* name, auto act )
+            const std::function<void( const char*, const std::function<void()>& )> check = [&]( const char* name, const std::function<void()>& act )
             {
                 SetForegroundWindow( other );
                 run( 500 );
@@ -1157,6 +1212,7 @@ namespace crt
 
             bool moved = false;
             bool sized = false;
+            app.m_trueSize = false; // at true size there are no edges to resize by
             dragTest( moved, sized );
 
             bool through      = false;
@@ -1225,8 +1281,8 @@ namespace crt
             const POINT inside{ ( client.left + client.right ) / 2, ( client.top + client.bottom ) / 2 };
             const POINT title{ inside.x, client.top - 10 };
             HWND        named   = nullptr;
-            const auto  content = snapTargetAt( inside, &named );
-            const auto  whole   = snapTargetAt( title );
+            const std::optional<RECT> content = snapTargetAt( inside, &named );
+            const std::optional<RECT> whole   = snapTargetAt( title );
             DestroyWindow( window );
 
             const bool contentOk = content && EqualRect( &*content, &client ) && named == window;

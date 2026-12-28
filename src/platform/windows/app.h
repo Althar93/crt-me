@@ -193,6 +193,8 @@ namespace crt
             HWND      m_dim = nullptr; //!< darkens everything behind a selected output (separate frames)
             RECT      m_dimOver{};
             bool      m_dimmed        = false;
+            bool      m_blacked       = false; //!< full screen: the surround is black and takes clicks
+            ULONGLONG m_dimAt = 0;          //!< when the dimming was last stepped
             bool      m_raised        = false; //!< a selected separate output, held over other windows
             float     m_outputFrame   = 1;     //!< opacity of the yellow frame
             float     m_outline       = 0;     //!< opacity of the orange move and resize outline
@@ -272,6 +274,8 @@ namespace crt
             std::vector<std::wstring>       m_unitList;               //!< the files offered by the open menu
             double                          m_drawnAt = 0;
             POINT                           m_movedFrom{}; //!< where the output was at its last move
+            float                           m_dragSpeed = 0; //!< of the window being dragged, pixels a second
+            double                          m_draggedAt = 0; //!< when it last moved
 
             //! Signal size taken from enlarged pixels in the source.
             bool m_matchPixels   = true;
@@ -315,6 +319,11 @@ namespace crt
         View      currentView();
         //! The average of several fields' pictures, in linear light.
         std::vector<std::uint8_t> blendFields( const std::vector<std::vector<std::uint8_t>>& fields, bool linear );
+        //! A still is taken as a camera would, with a shutter open over this many fields. The app's
+        //! screenshot and the offline renderer both take theirs this way, so that they come out alike.
+        constexpr int             kShotFields = 4;
+        //! The fields of a still, averaged, and opaque: as it looks over black.
+        std::vector<std::uint8_t> blendShot( const std::vector<std::vector<std::uint8_t>>& fields, bool linear );
         //! Draws fields one after another, as they follow each other on the set, and hands each to take.
         //! settle runs the first until the supply and trails are steady. Each later field moves them on by
         //! fieldSeconds; 0 leaves them, and the clock, where they are. gpuMs is that of the first.
@@ -338,6 +347,7 @@ namespace crt
         void  showCaption( const std::wstring& text );
         void  showStartup();
         void  jolt( float strength, float most = 1 );
+        void    sway( float moved ); //!< a knock for a drag of this many pixels
         void  noteShownFrames();
 
         //! controls.cpp

@@ -31,7 +31,7 @@ namespace crt
             m_texture.as<IDXGIResource1>()->CreateSharedHandle( nullptr, DXGI_SHARED_RESOURCE_READ | DXGI_SHARED_RESOURCE_WRITE, nullptr, &handle ) );
         const winrt::handle closing{ handle }; // the import does not take the handle over
 
-        constexpr auto                  kind = VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_BIT;
+        constexpr VkExternalMemoryHandleTypeFlagBits kind = VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_BIT;
         VkExternalMemoryImageCreateInfo external{ VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO, nullptr, kind };
         VkImageCreateInfo               info{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, &external };
         info.imageType = VK_IMAGE_TYPE_2D;
@@ -42,7 +42,8 @@ namespace crt
         info.usage                        = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
         check( vkCreateImage( m_device, &info, nullptr, &m_image ), "creating a shared image" );
 
-        auto properties = reinterpret_cast<PFN_vkGetMemoryWin32HandlePropertiesKHR>( vkGetDeviceProcAddr( m_device, "vkGetMemoryWin32HandlePropertiesKHR" ) );
+        const PFN_vkGetMemoryWin32HandlePropertiesKHR properties =
+            reinterpret_cast<PFN_vkGetMemoryWin32HandlePropertiesKHR>( vkGetDeviceProcAddr( m_device, "vkGetMemoryWin32HandlePropertiesKHR" ) );
         VkMemoryWin32HandlePropertiesKHR allowed{ VK_STRUCTURE_TYPE_MEMORY_WIN32_HANDLE_PROPERTIES_KHR };
         check( properties( m_device, kind, handle, &allowed ), "looking at a shared texture" );
         VkMemoryRequirements wanted;
@@ -124,7 +125,8 @@ namespace crt
         import.semaphore  = m_semaphore;
         import.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_D3D12_FENCE_BIT; // Direct3D 11 fences are the same kind
         import.handle     = handle;
-        auto take         = reinterpret_cast<PFN_vkImportSemaphoreWin32HandleKHR>( vkGetDeviceProcAddr( m_device, "vkImportSemaphoreWin32HandleKHR" ) );
+        const PFN_vkImportSemaphoreWin32HandleKHR take =
+            reinterpret_cast<PFN_vkImportSemaphoreWin32HandleKHR>( vkGetDeviceProcAddr( m_device, "vkImportSemaphoreWin32HandleKHR" ) );
         check( take( m_device, &import ), "sharing the fence" );
     }
 

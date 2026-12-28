@@ -24,7 +24,7 @@ namespace crt
 
       private:
         HWND                 m_hwnd = nullptr;
-        std::array<float, 8> m_shape{}; //!< what the picture in the window was drawn for
+        std::array<float, 10> m_shape{}; //!< what the picture in the window was drawn for
         RECT                 m_at{};
     };
 

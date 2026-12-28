@@ -1,6 +1,8 @@
 // What is kept in files beside the program: the settings and the screenshots.
 #include "platform/windows/app.h"
 
+#include <functional>
+
 namespace crt
 {
     namespace overlay
@@ -44,7 +46,7 @@ namespace crt
         void rereadDim()
         {
             std::error_code gone;
-            const auto      stamp = std::filesystem::last_write_time( settingsFile(), gone );
+            const std::filesystem::file_time_type stamp = std::filesystem::last_write_time( settingsFile(), gone );
             if ( gone || stamp == app.m_settingsStamp )
             {
                 return;
@@ -115,7 +117,7 @@ namespace crt
             // Written aside and then renamed, so that a crash cannot leave half a file.
             const std::filesystem::path file  = settingsFile();
             const std::filesystem::path aside = file.wstring() + L".new";
-            auto                        write = [&text]( const std::filesystem::path& to )
+            const std::function<bool( const std::filesystem::path& )> write = [&text]( const std::filesystem::path& to )
             {
                 std::ofstream out( to, std::ios::binary | std::ios::trunc );
                 out << text;
@@ -176,13 +178,9 @@ namespace crt
             crt::Settings settings = as.m_settings;
             settings.m_trails = settings.m_faintTail = false;
             std::vector<std::vector<std::uint8_t>> fields;
-            drawFields( app.m_renderer, image.m_width, image.m_height, view, as.m_tube, settings, 4, false, 0, gpuMs,
+            drawFields( app.m_renderer, image.m_width, image.m_height, view, as.m_tube, settings, kShotFields, false, 0, gpuMs,
                         [&]( std::vector<std::uint8_t>&& field ) { fields.push_back( std::move( field ) ); } );
-            image.m_bgra = blendFields( fields, false );
-            for ( size_t i = 3; i < image.m_bgra.size(); i += 4 )
-            {
-                image.m_bgra[i] = 255; // as it looks over black
-            }
+            image.m_bgra = blendShot( fields, false );
 
             SYSTEMTIME now;
             GetLocalTime( &now );
@@ -191,7 +189,7 @@ namespace crt
             constexpr const wchar_t* signals[]{ L"pal", L"ntsc", L"c64", L"native" };    // as crt::Standard
             wchar_t                  taken[32];
             swprintf_s( taken, L"%04u%02u%02u-%02u%02u%02u-%03u", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond, now.wMilliseconds );
-            std::wstring name = app.m_unitFile.empty() ? std::wstring( L"generic-14-slot" ) : std::filesystem::path( app.m_unitFile ).stem().wstring();
+            std::wstring name = app.m_unitFile.empty() ? std::wstring( L"built-in" ) : std::filesystem::path( app.m_unitFile ).stem().wstring();
             name += L"_" + std::wstring( inputs[int( app.m_settings.m_connection )] );
             name += L"_" + std::wstring( signals[int( app.m_settings.m_standard )] );
             if ( app.m_settings.interlacing() )
@@ -294,8 +292,12 @@ namespace crt
             {
                 app.m_settings.m_signalWidth = 410; // the green frame moves in multiples of this
             }
-            // Earlier versions saved an empty name for the built-in set, since merged into the generic one.
-            chooseUnit( state.m_unit.empty() ? kGenericUnit : state.m_unit );
+            // A set that is saved but can no longer be read, or none, gives the default.
+            chooseUnit( state.m_unit );
+            if ( state.m_unit.empty() || app.m_unitFile != state.m_unit )
+            {
+                chooseUnit( kDefaultUnit );
+            }
             app.m_lockAspect       = state.m_lockAspect;
             app.m_trueSize         = state.m_trueSize;
             app.m_trueFull         = state.m_trueFull;
@@ -309,8 +311,9 @@ namespace crt
             app.m_lockHotkey       = state.m_lockHotkey;
             app.m_screenshotHotkey = state.m_screenshotHotkey;
             // A position is only used if a monitor is still there.
-            auto onScreen   = []( const RECT& r ) { return !IsRectEmpty( &r ) && MonitorFromRect( &r, MONITOR_DEFAULTTONULL ); };
-            auto moveOutput = [&]
+            const std::function<bool( const RECT& )> onScreen = []( const RECT& r )
+            { return !IsRectEmpty( &r ) && MonitorFromRect( &r, MONITOR_DEFAULTTONULL ); };
+            const std::function<void()> moveOutput = [&]
             {
                 const RECT r = toWindows( state.m_output );
                 if ( onScreen( r ) )

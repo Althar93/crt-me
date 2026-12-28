@@ -22,6 +22,23 @@ namespace crt
         view.m_cropSize[axis] = grown;
     }
 
+    void fitPictureFile( View& view, double width, double height, const Tube& tube )
+    {
+        Tube drawn = tube;
+        if ( drawn.m_fit == Fit::Match )
+        {
+            drawn.m_fit = Fit::Keep;
+        }
+        keepProportions( view, width / height, drawn );
+    }
+
+    void fitCard( View& view, const Tube& tube )
+    {
+        Tube drawn  = tube;
+        drawn.m_fit = Fit::Keep;
+        keepProportions( view, 4.0 / 3.0, drawn );
+    }
+
     Signalled signalled( const View& view, const Tube& tube, const Settings& settings, bool pictureFile, float enlargement )
     {
         Signalled s{ settings, tube };
