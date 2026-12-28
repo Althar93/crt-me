@@ -33,7 +33,7 @@ namespace crt
             visitor.number( "room", t.m_room, 0, 2 );                        // dark, dim, lit
             visitor.number( "toneMapExposure", t.m_toneExposure, 0, 65536 ); // up to 16 stops above 1
             visitor.flag( "bloom", t.m_bloom );
-            visitor.flag( "whitePoint9300K", t.m_white9300K );
+            visitor.number( "whitePoint", t.m_white, 0, 2 ); // the set's own, D65, 9300 K
             visitor.number( "contrastPercent", t.m_contrast, 50, 150 );
             visitor.number( "colourPercent", t.m_colour, 0, 200 );
             visitor.number( "tintDegrees", t.m_tint, -45, 45 );
@@ -279,6 +279,14 @@ namespace crt
             {
                 state.m_screenshotHotkey = wanted;
             }
+        }
+        // Up to 0.8.0 a flag chose between the two whites, and was saved as true unless D65 had
+        // been asked for.
+        bool old9300K = true;
+        reader.flag( "whitePoint9300K", old9300K );
+        if ( !old9300K )
+        {
+            state.m_settings.m_white = WhiteChoice::D65;
         }
         visit( state, reader );
         return true;

@@ -35,5 +35,8 @@
   "inputs": [
     "svideo",
     "composite"
-  ]
+  ],
+  "phosphor": {
+    "whitePoint": "9300k"
+  }
 }

@@ -4,6 +4,7 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 ## Unreleased
 
+- Each TV unit has its own white point (`phosphor.whitePoint`), and *White point* in the menu gains *Set's own*, now the default. The Sony PVM-14M4U is D65, as it left the factory; the others stay at 9300 K. A saved choice of D65 is kept.
 - The Commodore 1702's overscan is now 0% across and 2% down, measured from a photograph, instead of an assumed 5%.
 - Colour and tint sliders (the set's own controls; not on RGB), and `--colour` and `--tint` for offline renders.
 - Offline renders now come out as the app's screenshots do: the same signal width, pixel detection and four-field capture.

@@ -168,8 +168,11 @@ namespace crt
                             tray.group( L"White point",
                                         [&]
                                         {
-                                            tray.item( kMenuWhite9300, L"9300 K", s.m_white9300K );
-                                            tray.item( kMenuWhiteD65, L"D65", !s.m_white9300K );
+                                            const bool   own9300K = app.m_tube.m_whitePoint == crt::WhitePoint::K9300;
+                                            const WCHAR* ownLabel = own9300K ? L"Set's own (9300 K)" : L"Set's own (D65)";
+                                            tray.item( kMenuWhiteUnit, ownLabel, s.m_white == crt::WhiteChoice::Unit );
+                                            tray.item( kMenuWhite9300, L"9300 K", s.m_white == crt::WhiteChoice::K9300 );
+                                            tray.item( kMenuWhiteD65, L"D65", s.m_white == crt::WhiteChoice::D65 );
                                         } );
                             tray.group( L"Glare",
                                         [&]
@@ -415,11 +418,14 @@ namespace crt
                     resetSettings();
                 }
                 break;
+            case kMenuWhiteUnit:
+                app.m_settings.m_white = crt::WhiteChoice::Unit;
+                break;
             case kMenuWhite9300:
-                app.m_settings.m_white9300K = true;
+                app.m_settings.m_white = crt::WhiteChoice::K9300;
                 break;
             case kMenuWhiteD65:
-                app.m_settings.m_white9300K = false;
+                app.m_settings.m_white = crt::WhiteChoice::D65;
                 break;
             case kMenuCurved:
                 app.m_settings.m_curved = !app.m_settings.m_curved;

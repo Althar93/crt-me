@@ -36,5 +36,8 @@
   "signals": [
     "native"
   ],
-  "signal": "native"
+  "signal": "native",
+  "phosphor": {
+    "whitePoint": "9300k"
+  }
 }

@@ -31,5 +31,8 @@
     "rf"
   ],
   "input": "rgb",
-  "signal": "native"
+  "signal": "native",
+  "phosphor": {
+    "whitePoint": "9300k"
+  }
 }

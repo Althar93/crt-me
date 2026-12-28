@@ -25,5 +25,8 @@
   "inputs": [
     "composite",
     "rf"
-  ]
+  ],
+  "phosphor": {
+    "whitePoint": "9300k"
+  }
 }

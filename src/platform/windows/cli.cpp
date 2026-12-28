@@ -389,7 +389,7 @@ namespace crt
                 }
                 else if ( option == L"--d65" )
                 {
-                    settings.m_white9300K = false;
+                    settings.m_white = crt::WhiteChoice::D65;
                 }
                 else if ( option == L"--drive" && i + 3 < argc ) // red, green and blue, per cent
                 {

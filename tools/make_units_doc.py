@@ -27,6 +27,7 @@ G4=link("https://www.sony.jp/cat/products/CPD-G420/spec.html","Sony specificatio
 MAN=link("https://www.manualslib.com/manual/148557/Sanyo-Ds13320-Ds19310.html","manual (read as a search summary)")
 UM=link("https://www.manualslib.com/manual/896391/Commodore-1702.html?page=9","1702 user manual")
 SPEC=link("https://infania.net/misc/pcpartnerinfo/ctstips/3646.html","IBM specification sheet, archived")
+PVM=link("https://archive.org/stream/SonyPVM14M2ManualWithServiceMENUPvm20m4a/Sony%20PVM-14M2%20-%20Manual%20with%20Service%20MENU%20-%20pvm20m4a_djvu.txt","Sony PVM-14M4U operation manual, archived")
 def x(level,source="",note=""): return (level,source,note)
 def diag(n): s=db(n); return x(S,s,"diagonal; millimetres computed at 4:3")
 def three(n,keys): return {k:x(S,db(n)) for k in keys}
@@ -35,12 +36,12 @@ K={
  "commodore-1702":{"screen":diag("commodore/commodore-1702a"),**three("commodore/commodore-1702a",["inputs"]),"cornerRadiusMm":x(M,"a photograph of this set and two drawings of it","the photograph gives 14 mm, the drawings 8 to 12"),"edgeBowMm":x(M,"a photograph of this set and two drawings of it","rough: they differ"),"type":x(S,UM,"vertical stripe"),"pitchMm":x(S,UM)},
  "roadstar-ctv-1020":{"screen":x(W,link("https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv","retailer listing"),"diagonal; millimetres computed at 4:3"),"inputs":x(W,link("https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv","retailer listing"),"SCART and aerial; that SCART has no RGB is assumed")},
  "sony-kv-13m51":{**{k:x(F,"two photographs of the sibling KV-13M53","fitted to scanline depth") for k in ("spotDark","spotBright")},"overscan":x(M,"photographs of the sibling KV-13M53","estimated by eye; checked against screenshots, which put across about 1 point high"),"screen":x(R,db("sony/sony-kv-13m53")),"type":x(R,db("sony/sony-kv-13m53")),"pitchMm":x(M,WACK),"inputs":x(R,db("sony/sony-kv-13m53"))},
- "sony-pvm-14m4u":{"screen":diag("sony/sony-pvm-14m4u"),**three("sony/sony-pvm-14m4u",["type","pitchMm","inputs"])},
+ "sony-pvm-14m4u":{"whitePoint":x(S,PVM,"factory setting"),"screen":diag("sony/sony-pvm-14m4u"),**three("sony/sony-pvm-14m4u",["type","pitchMm","inputs"])},
 }
 for k,v in {"overscan":x(M,"a photograph of a 1702 showing an NES","measured against the game's own picture; one set, with its controls as found")}.items(): K["commodore-1702"][k]=v
 BASE={"cornerRadiusMm":0,"edgeBowMm":0,"widthMm":270,"heightMm":203,"overscanAcrossPercent":5,"overscanDownPercent":5,"type":"slot","pitchMm":0.6,"slotPitchMm":0.7,"stripeFill":0.7,"slotFill":0.85,"slotRound":0,"damperWires":0,
  "spotDark":0.14,"spotBright":0.21,"horizontalSpot":0.35,"videoAmp":0.3,"shape":"spherical","radiusMm":600,"thicknessMm":11,"index":1.53,"transmission":0.6,"viewingDistanceMm":700,
- "red":[0.63,0.34],"green":[0.31,0.595],"blue":[0.155,0.07],"reflectance":0.35,"whiteNits":100,"persistence":[0.008,0.003,0.002]}
+ "red":[0.63,0.34],"green":[0.31,0.595],"blue":[0.155,0.07],"reflectance":0.35,"whitePoint":"9300k","whiteNits":100,"persistence":[0.008,0.003,0.002]}
 m=re.search(r"kTrail\[3\]\s*=\s*\{([^}]*)\}",open("src/core/tube.h").read())
 if m: BASE["persistence"]=[float(v.strip().rstrip("f")) for v in m.group(1).split(",")]
 NAMES={"rgb":"RGB","svideo":"S-Video","composite":"composite","rf":"aerial","pal":"PAL","ntsc":"NTSC","c64":"C64","native":"Native"}
@@ -95,7 +96,7 @@ for f in files:
     if flat["shape"]!="flat": rows.append(("Face radius","radiusMm",f"{flat['radiusMm']} mm","radiusMm" in given))
     for label,k,unit in (("Glass thickness","thicknessMm"," mm"),("Refractive index","index",""),("Glass transmission","transmission",""),("Viewing distance","viewingDistanceMm"," mm")): rows.append((label,k,f"{flat[k]}{unit}",k in given))
     ph="; ".join(f"{c} {flat[c][0]}, {flat[c][1]}" for c in ("red","green","blue"))
-    rows+=[("Phosphor colours (CIE x, y)","phosphor",ph,"red" in given),("Screen reflectance","reflectance",str(flat["reflectance"]),"reflectance" in given),("White brightness, whole screen","whiteNits",f"{flat['whiteNits']} cd/m²","whiteNits" in given),("Phosphor trail (R, G, B)","persistence",", ".join(str(v) for v in flat["persistence"]),"persistence" in given)]
+    rows+=[("Phosphor colours (CIE x, y)","phosphor",ph,"red" in given),("White point","whitePoint",{"d65":"D65","9300k":"9300 K"}[flat["whitePoint"]],"whitePoint" in given),("Screen reflectance","reflectance",str(flat["reflectance"]),"reflectance" in given),("White brightness, whole screen","whiteNits",f"{flat['whiteNits']} cd/m²","whiteNits" in given),("Phosphor trail (R, G, B)","persistence",", ".join(str(v) for v in flat["persistence"]),"persistence" in given)]
     rows.append(("Inputs","inputs",", ".join(NAMES[i] for i in j.get("inputs",["rgb","svideo","composite","rf"])),"inputs" in j))
     rows.append(("Signals","signals",", ".join(NAMES[i] for i in j.get("signals",["pal","ntsc","c64","native"])),"signals" in j))
     anchor=re.sub(r"[^a-z0-9 -]","",j["name"].lower()).replace(" ","-")

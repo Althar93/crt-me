@@ -65,6 +65,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Glass transmission | 0.55 | Arbitrary (assumed) | none |
 | Viewing distance | 1000 mm | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
+| White point | 9300 K | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
 | White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
@@ -102,6 +103,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Glass transmission | 0.6 *(default)* | Arbitrary (assumed) | none |
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
+| White point | 9300 K | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
 | White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
@@ -136,6 +138,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Glass transmission | 0.6 *(default)* | Arbitrary (assumed) | none |
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
+| White point | 9300 K | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
 | White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
@@ -173,6 +176,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Glass transmission | 0.6 *(default)* | Arbitrary (assumed) | none |
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
+| White point | 9300 K | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
 | White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
@@ -208,6 +212,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Glass transmission | 0.6 *(default)* | Arbitrary (assumed) | none |
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
+| White point | 9300 K | Arbitrary (assumed) | none |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
 | White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
@@ -216,7 +221,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 
 ## Sony PVM-14M4U monitor
 
-[`sony-pvm-14m4u.json`](../units/sony-pvm-14m4u.json). A broadcast monitor, much sharper than a home set. Pitch, mask, size and inputs are sourced; component input is not modelled. The curve of the face, the beam, the glass, the phosphors and the damper wire are assumed. Picking it switches to RGB.
+[`sony-pvm-14m4u.json`](../units/sony-pvm-14m4u.json). A broadcast monitor, much sharper than a home set. Pitch, mask, size, inputs and white point are sourced; component input is not modelled. The curve of the face, the beam, the glass, the phosphors and the damper wire are assumed. Picking it switches to RGB.
 
 ![The PAL test card over RGB on the Sony PVM-14M4U monitor](images/units/sony-pvm-14m4u.jpg)
 
@@ -243,12 +248,12 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Glass transmission | 0.6 *(default)* | Arbitrary (assumed) | none |
 | Viewing distance | 700 mm *(default)* | Arbitrary (assumed) | none |
 | Phosphor colours (CIE x, y) | red 0.63, 0.34; green 0.31, 0.595; blue 0.155, 0.07 *(default)* | Arbitrary (assumed) | none |
+| White point | D65 | Sourced | [Sony PVM-14M4U operation manual, archived](https://archive.org/stream/SonyPVM14M2ManualWithServiceMENUPvm20m4a/Sony%20PVM-14M2%20-%20Manual%20with%20Service%20MENU%20-%20pvm20m4a_djvu.txt); factory setting |
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
 | White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | RGB, S-Video, composite | Sourced | [CRT Database: Sony PVM-14M4U page](https://crtdatabase.com/crts/sony/sony-pvm-14m4u) |
 | Signals | PAL, NTSC, C64, Native *(default)* | Arbitrary (assumed) | none |
-
 ## Shared by every unit
 
 These come with the signal, the set's condition or an effect, not with a unit file. The fault, aerial and colour figures are all assumed.

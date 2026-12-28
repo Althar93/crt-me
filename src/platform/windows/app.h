@@ -109,6 +109,7 @@ namespace crt
             kMenuAspect,
             kMenuExit,
             kMenuCrt,
+            kMenuWhiteUnit,
             kMenuWhite9300,
             kMenuWhiteD65,
             kMenuCurved,

@@ -237,6 +237,7 @@ namespace crt
                          }
                          s.number( "reflectance", t.m_phosphorAlbedo, 0.0, 0.9 );
                          s.number( "whiteNits", t.m_whiteNits, 30, 500 );
+                         s.choice( "whitePoint", t.m_whitePoint, { L"d65", L"9300k" } );
                          s.numbers( "persistence", t.m_persistence, 3, 0.0, 0.95 );
                      } );
         if ( json.contains( "inputs" ) )

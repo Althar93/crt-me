@@ -40,6 +40,20 @@ namespace crt
         Flat
     }; // cylindrical: curved across, straight down
 
+    //! The white a set is adjusted to.
+    enum class WhitePoint
+    {
+        D65,
+        K9300
+    };
+    //! The white in use: the set's own, or one the viewer asks for.
+    enum class WhiteChoice
+    {
+        Unit,
+        D65,
+        K9300
+    };
+
     struct Tube
     {
         float m_widthMm  = 270.0f;
@@ -79,6 +93,7 @@ namespace crt
         float m_whiteNits = 100.0f;
 
         Chromaticity m_phosphor[3] = { kSmpteC[0], kSmpteC[1], kSmpteC[2] };
+        WhitePoint   m_whitePoint  = WhitePoint::K9300;
         //! Emulated trails: light left over from one field to the next, red, green, blue.
         float m_persistence[3] = { kTrail[0], kTrail[1], kTrail[2] };
     };
@@ -97,6 +112,11 @@ namespace crt
         // Less the corners that rounding takes off: (4 - pi) times the radius squared.
         const float corner = t.m_slotRound * t.m_stripeFill / 6.0f;
         return t.m_stripeFill / 3.0f * t.m_slotFill - 0.8584f * corner * corner * t.m_triadPitchMm / t.m_slotPitchMm;
+    }
+
+    inline Chromaticity chromaticityOf( WhitePoint white )
+    {
+        return white == WhitePoint::D65 ? kWhiteD65 : kWhite9300K;
     }
 
     using Matrix3 = std::array<std::array<double, 3>, 3>;
@@ -190,7 +210,8 @@ namespace crt
         {
             return interlacing() ? 2 * m_signalHeight : m_signalHeight;
         }
-        bool      m_white9300K   = true;
+        //! The set's own white, or one asked for in its place.
+        WhiteChoice m_white = WhiteChoice::Unit;
         int       m_contrast     = 100;               //!< the video voltage at all three guns, per cent
         int       m_colour       = 100;               //!< the colour control: the size of the decoded colour, per cent
         int       m_tint         = 0;                 //!< the tint control, degrees of hue: above 0 towards green. NTSC only in effect
@@ -216,6 +237,16 @@ namespace crt
         bool      m_rollingScan  = false; //!< emulated: a slow visible sweep, not the real scan
         bool      m_trails       = true;  //!< emulated: real phosphors have faded before the next field
     };
+
+    //! The white the picture is drawn with.
+    inline WhitePoint whitePointFor( const Tube& tube, const Settings& settings )
+    {
+        if ( settings.m_white == WhiteChoice::Unit )
+        {
+            return tube.m_whitePoint;
+        }
+        return settings.m_white == WhiteChoice::D65 ? WhitePoint::D65 : WhitePoint::K9300;
+    }
 
 } // namespace crt
 

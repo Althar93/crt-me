@@ -34,6 +34,7 @@ The easiest start is to copy `commodore-1702.json`. Only `name` is required; any
 | `phosphor.red`, `.green`, `.blue` | CIE x, y of each phosphor | two numbers |
 | `phosphor.reflectance` | how much light the screen scatters back | 0-0.9 |
 | `phosphor.whiteNits` | brightness of a white screen, cd/m²; 100 if not given | 30-500 |
+| `phosphor.whitePoint` | the white the set is adjusted to, `d65` or `9300k`; `9300k` if not given. Used while the *White point* menu is on *Set's own*. Only the PVM-14M4U's has a source; the others are assumed | |
 | `phosphor.persistence` | light left over to the next field, red, green, blue (emulated; needs *Phosphor trails*) | three numbers, 0-0.95 |
 | `inputs` | any of `rgb`, `svideo`, `composite`, `rf` | |
 | `signals` | any of `pal`, `ntsc`, `c64`, `native`; all of them if left out | |
