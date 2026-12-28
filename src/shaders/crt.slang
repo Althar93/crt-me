@@ -9,10 +9,10 @@
 //   linesMain                   04_beam
 //   trailMain, supplyMain, domeMain, burnMain       06_supply
 //   haloEmissionMain, haloMain  08_halation
-//   fixedMaskMain               13_output   (only when the set or the window changes)
-//   faceMain, bloomAcrossMain, bloomDownMain    13_output   (with bloom only)
-//   tubeMain                    13_output, which calls 05, 07, 09, 10 and 11
-//   tubeMainDisabled            13_output, in its place with the CRT effect off
+//   fixedMaskMain               11_output   (only when the set or the window changes)
+//   faceMain, bloomAcrossMain, bloomDownMain    11_output   (with bloom only)
+//   tubeMain                    11_output, which calls 05, 07, 09 and 10
+//   tubeMainDisabled            11_output, in its place with the CRT effect off
 // A part may only use what is included above it.
 
 #include "params.slang"
@@ -27,5 +27,4 @@
 #include "08_halation.slang"
 #include "09_glass.slang"
 #include "10_screen.slang"
-#include "11_effects.slang"
-#include "13_output.slang"
+#include "11_output.slang"

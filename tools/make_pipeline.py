@@ -1,4 +1,4 @@
-"""Draws the signal's path through the shaders, stage 01 to 13, as a timeline beside an
+"""Draws the signal's path through the shaders, stage 01 to 11, as a timeline beside an
 exploded view of the parts being imitated.
 
     python tools/make_pipeline.py
@@ -83,10 +83,8 @@ STAGES = [
         ("Phosphor grain", "e"),
         ("Rolling scan", "e"),
     ]),
-    ("11_effects", "Switching off", "What the screen shows as the set dies", [
+    ("11_output", "Output", "Light from the face to your monitor", [
         ("Switch-off collapse and afterglow", "s"),
-    ]),
-    ("13_output", "Output", "Light from the face to your monitor", [
         ("Conversion to your monitor's colours", "p"),
         ("Tinted glass, room glare and reflections", "s"),
         ("Bloom", "e"),
@@ -222,13 +220,6 @@ def screen_art():
     return out + "".join(shape(f"M {x} -58 L 0 0", stroke=c, width=2) for x, c in zip((-22, 0, 22), BEAMS))
 
 
-def effects_art():
-    """Degaussing coil and power switch: things that act on the whole screen."""
-    out = "".join(oval(-24, 0, 62 - 5 * i, 34 - 4 * i, stroke="#c2703d", width=2.5) for i in range(3))
-    out += oval(62, 0, 24, 24, "#ffffff", DARK, 2)
-    return out + shape("M 53 -9 A 13 13 0 1 0 71 -9 M 62 -18 V -3", stroke=DARK, width=3)
-
-
 def output_art():
     """You."""
     out = shape("M -66 0 Q 0 -54 66 0 Q 0 54 -66 0 Z", "#ffffff", DARK, 2.5)
@@ -237,7 +228,7 @@ def output_art():
 
 
 DRAWINGS = [source_art, encode_art, cable_art, gun_art, mask_art, supply_art, yoke_art,
-            halation_art, glass_art, screen_art, effects_art, output_art]
+            halation_art, glass_art, screen_art, output_art]
 
 
 def tag(x, y, number, name, to):
@@ -292,12 +283,12 @@ def cutaway():
     out += tag(239, 236, "04", "Gun", (239, 186))
     out += tag(360, 256, "07", "Deflection", (360, 209))
     out += tag(376, 92, "06", "Supply", (464, 104))
-    out += tag(520, 278, "11", "Degauss coil", (579, 257))
+    out += tag(520, 278, "07", "Degauss coil", (579, 257))
     out += tag(532, 50, "05", "Mask", (630, 108))
     out += tag(620, 296, "10", "Phosphor", (653, 220))
     out += tag(722, 92, "08", "Halation", (670, 124))
     out += tag(722, 236, "09", "Glass", (676, 188))
-    out += tag(818, 236, "13", "Your eye", (818, 182))
+    out += tag(818, 236, "11", "Your eye", (818, 182))
     return out
 
 
@@ -348,9 +339,9 @@ def draw():
         x += 30 + 7 * len(name)
     y += 24
     for note in [
-        "Numbers follow the shader files, the order of the journey. The program runs some steps differently:",
-        "05, 07, 09, 10 and 11 serve the final pass (13); 06 and 08 prepare what it reads. There is no 12:",
-        "the overlay's own buttons and handles are not part of the television, and are left out.",
+        "Numbers follow the shader files, which are not quite the order of the journey. The program runs some",
+        "steps differently: 05, 07, 09 and 10 serve the final pass (11); 06 and 08 prepare what it reads.",
+        "The overlay's own buttons and handles are not part of the television, and are left out.",
         "Drawings are schematic, not to scale. Many strengths are assumed rather than measured from a real set.",
     ]:
         head.append(text(20, y, note, 12, "#656d76"))
