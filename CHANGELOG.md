@@ -2,8 +2,9 @@
 
 CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork. [How AI was used](README.md#disclaimer-made-with-ai).
 
-## Unreleased
+## 0.8.1 (28 December 2026)
 
+- *High quality target* is now under its own *Rendering quality* heading in the menu.
 - CRT-me always has a taskbar button, so it can be closed from there, for instance from another screen. Before, it had one only with separate frames.
 - Less graphics card work every frame: the mask and grain are worked out once and kept, not drawn afresh. It takes about 40 MB more video memory at 3440 x 1440.
 - The picture is drawn no more often than the screen refreshes. Before, it could be drawn twice as often, to no effect.

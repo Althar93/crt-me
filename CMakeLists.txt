@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(crt-me VERSION 0.8.0 LANGUAGES CXX)
+project(crt-me VERSION 0.8.1 LANGUAGES CXX)
 
 if(NOT WIN32)
   message(FATAL_ERROR "Only the Windows backend exists so far.")
