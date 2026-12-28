@@ -37,4 +37,4 @@ Not yet planned in detail.
 
 - [ ] White brightness in nits per unit, peak and average in the offline renderer, the LDR exposure derived from them, then HDR output.
 - [x] Run the unit test with the mouse left alone: `crt-me.exe --unittest report.txt`, ending `result=PASS`.
-- [ ] Try in the running app: dropping a picture file, *Open image...*, and 480i flicker.
+- [x] Try in the running app: dropping a picture file, *Open image...*, and 480i flicker.

@@ -1,5 +1,5 @@
 //! The simulated tube. No OS or GPU code here.
-//! Values are assumptions for a generic 14" slot-mask TV (docs/08-units.md).
+//! Values are assumptions for a generic 14" slot-mask TV (docs/05-units.md).
 #ifndef CRTME_CORE_TUBE_H
 #define CRTME_CORE_TUBE_H
 #include <algorithm>

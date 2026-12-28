@@ -1,4 +1,4 @@
-"""Writes docs/08-units.md from the unit files: run it after changing one.
+"""Writes docs/05-units.md from the unit files: run it after changing one.
 It also renders each set into docs/images/units, so it needs Pillow and a built crt-me.exe.
 
     python tools/make_units_doc.py
@@ -146,4 +146,4 @@ shared=["## Shared by every unit","",
 "| Heavy | 0.6 MHz | 0.8 MHz | 0.9 | 0.60 µs |","",
 "### Room and rolling scan","",
 "The room's light, relative to the tube's white, is 0.01 when dim and 0.25 when lit. The rolling scan is emulated, not simulated: a bright front sweeps down once every two seconds, taking at most 35% of the light, well below the flash rate that can trouble people with photosensitive epilepsy.",""]
-pathlib.Path("docs/08-units.md").write_text("\n".join(out+index+body+shared)+"\n",encoding="utf-8")
+pathlib.Path("docs/05-units.md").write_text("\n".join(out+index+body+shared)+"\n",encoding="utf-8")

@@ -5,7 +5,7 @@
     python tools/mask_sheet.py --against before         ... each close-up beside how it was then
     python tools/mask_sheet.py --unit sony --build      only units whose file name has "sony"; build first
     python tools/mask_sheet.py --zoom                   how each mask holds up as the output shrinks or grows
-    python tools/mask_sheet.py --docs                   remake the pictures on docs/07-masks.md
+    python tools/mask_sheet.py --docs                   remake the pictures on docs/04-masks.md
 
 Writes default.png (as seen by default) and tube.png (the mask itself, without the tone map). Each panel is the
 same few millimetres of screen, rendered by crt-me.exe from flat white, grey, red and dim red.
@@ -38,7 +38,7 @@ KINDS = {"slot": "slot mask", "grille": "aperture grille", "dot": "dot mask"}
 AREA_MM = (9.0, 6.0)   # of screen in each panel
 PANEL = (360, 240)
 BACKGROUND = (111, 109, 199)  # the C64 border in testcards/c64-pal.png
-PAGE_ZOOM_UNITS = ["commodore-1702", "13m51", "8513"]  # one of each kind, for docs/07-masks.md
+PAGE_ZOOM_UNITS = ["commodore-1702", "13m51", "8513"]  # one of each kind, for docs/04-masks.md
 LARGEST = 7600         # pixels across a render; much more and it fails
 ZOOMS = [1.5, 2, 3, 4, 6, 12]  # output pixels per mask repeat
 # Common screens, for the true-size pictures: file name, and pixels to a millimetre.

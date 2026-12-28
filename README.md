@@ -8,9 +8,9 @@
 
 <p align="center">
   <a href="https://github.com/Althar93/crt-me/releases"><b>Download for Windows</b></a> ·
-  <a href="docs/05-guide.md">Guide</a> ·
-  <a href="docs/08-units.md">Units</a> ·
-  <a href="docs/07-masks.md">Masks</a> ·
+  <a href="docs/03-guide.md">Guide</a> ·
+  <a href="docs/05-units.md">Units</a> ·
+  <a href="docs/04-masks.md">Masks</a> ·
   <a href="docs/01-crt-physics.md">How a CRT works</a>
 </p>
 
@@ -29,7 +29,7 @@ For clarity, my use case for this particular project has been as follows:
 1. **Code.** Used to write and refactor the code, under heavy human orchestration & code reviews
 2. **Documents and diagrams.** Used to author & maintain the documentation, and to draw diagrams, both to show what the program does and as learning material, such as [How a CRT works](docs/01-crt-physics.md).
 3. **Testing.** Used to conduct comprehensive A/B comparisons ([`tools/ab.py`](tools/ab.py)), performance measurements with the built-in [benchmark](#test-card-and-benchmark) and regression tests ([`tools/regress.py`](tools/regress.py)).
-4. **TV units.** Used to iterate on unit parameters against reference footage (e.g. photographs) to converge on an authentic image. [TV units](docs/08-units.md) indicates where each figure comes from, including those that are only assumed.
+4. **TV units.** Used to iterate on unit parameters against reference footage (e.g. photographs) to converge on an authentic image. [TV units](docs/05-units.md) indicates where each figure comes from, including those that are only assumed.
 5. **Artwork.** Used to generate the artwork such as the UI overlay icons & test cards.
 
 All other assets, such as the demo/game screenshots & room panorama are other people's work & credited accordingly.
@@ -99,7 +99,7 @@ The same moment of [*Sunrush*](https://github.com/wagiminator/C64-Games/tree/mai
 
 ![Sunrush on the Default unit, the Commodore 1702 and Sony PVM monitors and a Sony Trinitron](docs/images/units-detail.jpg)
 
-See [the masks of every unit, close up and at true size](docs/07-masks.md), and how to give your own unit one.
+See [the masks of every unit, close up and at true size](docs/04-masks.md), and how to give your own unit one.
 
 ## Changing channel, and wear
 
@@ -159,25 +159,26 @@ The bug button, or *Benchmark: show FPS, latency and costs* in the tray menu, sh
 - **CPU cost:** milliseconds a frame, as one bar divided among the stages, with each listed below, the dearest first. It runs from taking a captured frame to presenting it, and is part of the latency.
 - **GPU cost:** the same for the graphics card, beneath it.
 
-For a longer report from the command line, see the [guide](docs/05-guide.md#benchmark).
+For a longer report from the command line, see the [guide](docs/03-guide.md#benchmark).
 
 ## Get it
 
 Download the Windows build from [Releases](https://github.com/Althar93/crt-me/releases), unzip it and run `crt-me.exe`. It needs Windows 10 (2004 or later) or Windows 11, and a graphics card and driver with Vulkan 1.3. Settings are on its tray icon.
 
-To build it yourself, and for every control, see the [guide](docs/05-guide.md).
+To build it yourself, and for every control, see the [guide](docs/03-guide.md).
 
 ## How close is it?
 
 I do not own a CRT yet, so I have only been able to calibrate the units against reference images, not against a real set, and many figures are still assumed. It does not yet do HDR.
 
+- **Colour accuracy.** It is not yet modelled. Every unit uses the same assumed phosphor colours, and no set's own colour decoder is simulated, so hues and saturation may differ from the real set's.
 - **Latency on Windows.** CRT-me can only process a frame once Windows has drawn it: it captures the screen, puts the picture through the set, and hands the result back to Windows to be composited and shown at the next refresh. So what you see in the overlay runs behind the program underneath, which you can feel in games that need quick reactions. It was about 17 ms on average, and 23 ms at the 95th percentile, on one PC with a 60 Hz display, not counting the display's own delay (measured before the move to Vulkan). Most of it is spent waiting on Windows and the refresh, not drawing. The [benchmark](#test-card-and-benchmark) shows the figure on your machine.
 
 ## Read more
 
-- [Guide: using and building](docs/05-guide.md)
-- [Masks: every pattern, and how to set one](docs/07-masks.md)
-- [TV units: every figure and where it comes from](docs/08-units.md)
+- [Guide: using and building](docs/03-guide.md)
+- [Masks: every pattern, and how to set one](docs/04-masks.md)
+- [TV units: every figure and where it comes from](docs/05-units.md)
 - [How a CRT works](docs/01-crt-physics.md)
 - [The path of the signal, as a diagram](docs/images/pipeline.svg)
 - [Overlay architecture](docs/02-architecture.md)
