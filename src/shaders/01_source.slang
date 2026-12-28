@@ -10,6 +10,7 @@ float4 signalMain(float4 position : SV_Position) : SV_Target
     const float2 sourceSize = frame.sizes.xy;
     const float2 signalSize = frame.sizes.zw;
     const float2 kept       = frame.edge.zw; // share of the region that is source
+
     const float rowsPerLine = gun.supply.w;
     const float fieldOffset = gun.light.y;
 
@@ -26,19 +27,22 @@ float4 signalMain(float4 position : SV_Position) : SV_Target
         lo.y   = cropOrigin.y + 0.5 * cropSize.y * (1.0 - kept.y) + (floor(position.y) - above) * step.y;
     }
 
-    float2 hi = lo + step;
-
     // Interlaced, a field takes every other row of a picture with twice the lines.
     if (fieldOffset != 0.0)
     {
         lo.y += (fieldOffset + 0.25) * step.y;
-        hi.y = lo.y + 0.5 * step.y;
+
+        // A field's line is one of the two rows, so it averages half the height
+        step.y *= 0.5; 
     }
 
+    float2 hi = lo + step;
+
     // Beyond the source itself there is black, not whatever else is on the desktop.
-    float2 centre = cropOrigin + 0.5 * cropSize, reach = 0.5 * cropSize * kept;
-    lo            = max(lo, centre - reach);
-    hi            = min(hi, centre + reach);
+    float2 centre = cropOrigin + 0.5 * cropSize;
+    float2 reach  = 0.5 * cropSize * kept;
+    lo            = clamp(centre - reach, lo, hi);
+    hi            = clamp(centre + reach, lo, hi);
 
     // Source signal
     float3 sum = 0;
@@ -57,11 +61,6 @@ float4 signalMain(float4 position : SV_Position) : SV_Target
         }
     }
 
-    if (any(hi <= lo))
-    {
-        return float4(0, 0, 0, 1);
-    }
-
     // Stored as the voltage a video source would send.
-    return float4(linearToSrgb(sum / (step.x * step.y * (fieldOffset != 0.0 ? 0.5 : 1.0))), 1);
+    return float4(linearToSrgb(sum / (step.x * step.y)), 1);
 }

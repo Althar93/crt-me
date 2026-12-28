@@ -3,6 +3,15 @@
 #define PI      (3.14159265)
 #define TWO_PI  (2.0 * PI)
 
+// Rec. 601: how much of R', G' and B' (gamma encoded) makes up luma, as PAL and NTSC send it.
+#define LUMA_WEIGHTS float3(0.299, 0.587, 0.114)
+
+// PAL and NTSC colour: U and V are the differences of B' and R' from luma, scaled by these.
+// Composite adds them to luma on a subcarrier, so they are scaled down to keep even a fully saturated
+// colour within about 33% below black and 33% above white. Divide by them to undo it.
+#define B_MINUS_Y_TO_U (0.492)
+#define R_MINUS_Y_TO_V (0.877)
+
 [shader("vertex")]
 float4 vsMain(uint id : SV_VertexID) : SV_Position
 {

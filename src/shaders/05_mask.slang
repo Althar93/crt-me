@@ -2,6 +2,11 @@
 
 // ---- Pass 3: scanlines, slot mask and colour, integrated over each screen pixel. ----
 
+// The patterns of mask, as Mask in core/tube.h.
+#define PATTERN_SLOTS  0
+#define PATTERN_GRILLE 1
+#define PATTERN_DOTS   2
+
 // A pulse train (lit from start for width, every period) at x, seen through a Gaussian
 // pixel aperture (sigma half a screen pixel). step is one screen pixel in the same units as
 // x. The Gaussian removes detail the display would alias into moire, and because it is
@@ -17,8 +22,8 @@ float3 pulses(float x, float3 start, float width, float period, float step)
     {
         float cycles = k * step / period; // per screen pixel; 0.5 is the most it can show
         float keep = exp(-4.93 * cycles * cycles); // exp(-2 (pi * 0.5 * cycles)^2)
-        float amplitude = 2.0 / (3.14159265 * k) * sin(3.14159265 * k * duty);
-        sum += keep * amplitude * cos(6.2831853 * k / period * (x - start - 0.5 * width));
+        float amplitude = 2.0 / (PI * k) * sin(PI * k * duty);
+        sum += keep * amplitude * cos(TWO_PI * k / period * (x - start - 0.5 * width));
     }
     return sum;
 }
@@ -49,8 +54,8 @@ float3 dots(float2 at, float2 step)
 {
     const float fill = screen.mask.z;
     float radius = fill / (2.0 * 1.7320508);
-    float mean = 3.14159265 * radius * radius / 0.8660254;
-    float unit = 6.2831853 / 0.8660254; // length of the shortest wave vector
+    float mean = PI * radius * radius / 0.8660254;
+    float unit = TWO_PI / 0.8660254; // length of the shortest wave vector
     float2 first = unit * float2(0.8660254, -0.5), second = unit * float2(0.0, 1.0);
     // One of each opposite pair of the three nearest rings of wave vectors.
     static const int2 waves[9] = { int2(1, 0), int2(0, 1), int2(1, 1), int2(1, -1), int2(2, 1),
@@ -59,7 +64,7 @@ float3 dots(float2 at, float2 step)
     for (int i = 0; i < 9; ++i)
     {
         float2 wave = waves[i].x * first + waves[i].y * second;
-        float2 cycles = wave * step / 6.2831853;
+        float2 cycles = wave * step / TWO_PI;
         float weight = 2.0 * exp(-4.93 * dot(cycles, cycles)) * disc(length(wave) * radius);
         float shift = dot(wave, float2(0.5, 0.28867513)); // from one colour to the next
         sum += weight * cos(dot(wave, at) - shift * float3(0.0, 1.0, 2.0));
@@ -111,33 +116,54 @@ float3 slots(float2 at, float2 step)
 float3 slotMask(float2 uv, float2 footprint)
 {
     const float2 periods = screen.mask.xy; // triads across, slot periods down
-    const float maskKind = screen.unit.x;
+    const int maskKind = int(screen.unit.x);
     float2 at = uv * periods; // triads and slot periods
     float2 step = footprint * periods;
-    float3 pattern;
-    if (maskKind > 1.5)
-        pattern = dots(at, step);
-    else if (maskKind > 0.5)
-        pattern = grille(at, step);
-    else
-        pattern = slots(at, step);
-    return pattern;
+
+    switch (maskKind)
+    {
+        case PATTERN_DOTS:
+        {
+            return dots(at, step);
+        }
+        case PATTERN_GRILLE:
+        {
+            return grille(at, step);
+        }
+        case PATTERN_SLOTS:
+        default:
+        {
+            return slots(at, step);
+        }
+    }
 }
 
 // The share of the screen that glows, for one colour. As maskOpen() in core/tube.h.
 float maskOpen()
 {
-    const float maskKind = screen.unit.x;
+    const int maskKind = int(screen.unit.x);
     const float fill = screen.mask.z;
     const float slotFill = screen.mask.w;
     const float rounding = screen.slotEnds.x;
     const float pitchRatio = screen.slotEnds.y;
-    if (maskKind > 1.5)
-        return 0.3023 * fill * fill;
-    if (maskKind > 0.5)
-        return fill / 3.0;
-    float corner = rounding * fill / 6.0;
-    return fill / 3.0 * slotFill - 0.8584 * corner * corner * pitchRatio;
+
+    switch (maskKind)
+    {
+        case PATTERN_DOTS:
+        {
+            return 0.3023 * fill * fill;
+        }
+        case PATTERN_GRILLE:
+        {
+            return fill / 3.0;
+        }
+        case PATTERN_SLOTS:
+        default:
+        {
+            const float corner = rounding * fill / 6.0;
+            return fill / 3.0 * slotFill - 0.8584 * corner * corner * pitchRatio;
+        }
+    }
 }
 
 // The shadows of the wires that steady an aperture grille. Their width and depth are assumed.
