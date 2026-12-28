@@ -2,6 +2,8 @@
 
 Every set CRT-me ships with, each figure it uses, and how far to trust it. The values are those of the files in [`units`](../units). Sources are those recorded in the files; most pages were not re-read when this table was made.
 
+**Where the figures come from:** a number of sources: the sets' user manuals and other maker documents, public databases, and public photographs and footage. The measurements have been reviewed by hand. AI has been used primarily to converge on figures that would otherwise be assumed, using photographs and footage, for instance for the overscan, the face shape and the slot dimensions. The table below says how far to trust each figure, and many are still assumptions.
+
 | Confidence | Meaning |
 |---|---|
 | Sourced | a public page states it for this model |
@@ -104,7 +106,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | S-Video, composite | Sourced | [CRT Database: Commodore 1702A page](https://crtdatabase.com/crts/commodore/commodore-1702a) |
-| Signals | PAL, NTSC, C64, Native *(default)* | Arbitrary (assumed) | none |
+| Signals | NTSC, PAL, C64 | Arbitrary (assumed) | none |
 
 ## IBM 8513 VGA monitor
 
@@ -246,3 +248,53 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | RGB, S-Video, composite | Sourced | [CRT Database: Sony PVM-14M4U page](https://crtdatabase.com/crts/sony/sony-pvm-14m4u) |
 | Signals | PAL, NTSC, C64, Native *(default)* | Arbitrary (assumed) | none |
+
+## Shared by every unit
+
+These come with the signal, the set's condition or an effect, not with a unit file. The fault, aerial and colour figures are all assumed.
+
+### Faults by condition
+
+A faultless set has none of them.
+
+| Fault | Typical | Worn |
+|---|---|---|
+| Red to blue convergence error at the corners | 0.5 mm | 1.2 mm |
+| Extra spot size at the corners | 35% | 80% |
+| Picture growth, black to full white | 1.5% | 3.5% |
+| Brightness limiter, dimming at full white | 25% | 45% |
+| Pincushion | 0.5% | 1.4% |
+| Tilt | none | 0.008 rad |
+| Mains hum ripple | none | 3.5% |
+| Line jitter | none | 0.35 signal pixel |
+| Decoder phase error (a tint on NTSC) | 0.07 rad | 0.17 rad |
+| PAL delay line: colour lost, phase error | 5%, 0.05 rad | 15%, 0.17 rad |
+
+### Signals
+
+| | PAL | NTSC |
+|---|---|---|
+| Colour subcarrier | 4.43361875 MHz | 3.579545 MHz |
+| Active line | 52 µs | 52.6 µs |
+| Field rate | 50 Hz | 59.94 Hz (broadcast timing; consoles differed) |
+| Encoder colour bandwidth | U and V 1.3 MHz | I 1.3 MHz, Q 0.4 MHz |
+| Set's colour filter | 1.3 MHz | 0.6 MHz |
+| Luma bandwidth, and on aerial | 5 MHz, 4.2 MHz | 4.2 MHz, 3.5 MHz |
+
+Over an aerial the signal also has noise of 0.02 of peak white, a 7% ghost 0.5 µs late and a sound carrier beat of 0.012.
+
+**Commodore 64 (PAL, VIC-II 6569):** colour crystal 17.734475 MHz, 63 CPU cycles a line, 312 lines, progressive, 50.12 frames a second, 410 signal pixels across the active line. Source: Christian Bauer, [The MOS 6567/6569 video controller](https://www.cebix.net/VIC-Article.txt). The NTSC machine is not modelled.
+
+### Colour bleed
+
+The set's colour circuits, modelled as analogue filters and applied to colour only; their combined response is worked out in [`chroma.h`](../src/core/chroma.h). *Off* is an ideal decoder.
+
+| Setting | Band-pass, either side of the subcarrier | Low-pass | Low-pass Q | Colour behind brightness |
+|---|---|---|---|---|
+| Typical | 1.0 MHz | 1.3 MHz | 0.7 | 0.25 µs |
+| Heavy | 0.6 MHz | 0.8 MHz | 0.9 | 0.60 µs |
+
+### Room and rolling scan
+
+The room's light, relative to the tube's white, is 0.01 when dim and 0.25 when lit. The rolling scan is emulated, not simulated: a bright front sweeps down once every two seconds, taking at most 35% of the light, well below the flash rate that can trouble people with photosensitive epilepsy.
+

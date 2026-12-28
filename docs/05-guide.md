@@ -77,6 +77,7 @@ For pixel art, set the line count to match the game (usually 240), then line the
 | Keep controls up and drag from anywhere | `Ctrl+Alt+C` or the tray icon; `Esc` to leave |
 | CRT effect on/off, input, lines, source scaling detection, separate frames, unlock the picture shape, exit | Tray icon |
 | PAL (50 Hz, 288 or 240 lines), NTSC (60 Hz, 240 lines), Commodore 64 PAL or Native | Tray icon |
+| Contrast, colour, tint and colour drive: the set's own controls. Colour and tint not on RGB | Tray: *Contrast, colour, tint and drive…* |
 | Colour bleed: off, typical (default), heavy. S-Video, composite and aerial only | Tray: *Effects* |
 | Rolling scan (**emulated, not simulated**), off by default | Tray: *Effects* |
 | Sharper large images, for twice their video memory | Tray: *Effects*, *High quality target (large VRAM cost)* |

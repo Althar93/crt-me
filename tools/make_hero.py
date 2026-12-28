@@ -122,7 +122,7 @@ def main():
         sharpness(images, pathlib.Path(temp))
         magnifier(images, pathlib.Path(temp))
         true_size(images, pathlib.Path(temp))
-    with Image.open(ROOT / "platform" / "windows" / "crt-me.ico") as icon:
+    with Image.open(ROOT / "src" / "platform" / "windows" / "crt-me.ico") as icon:
         icon.size = (256, 256)
         icon.convert("RGBA").save(images / "logo.png")
     for name in ("hero.jpg", "hero-sharp.jpg", "logo.png", "sharpness.jpg", "magnifier.jpg"):

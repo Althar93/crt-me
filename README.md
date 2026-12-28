@@ -4,35 +4,35 @@
 
 <h1 align="center">CRT-me</h1>
 
-<p align="center"><b>Put a CRT television over any window on your PC.</b></p>
+<p align="center"><b>Turn your modern high-resolution display back into a vintage CRT television.</b></p>
 
 <p align="center">
   <a href="https://github.com/Althar93/crt-me/releases"><b>Download for Windows</b></a> ·
   <a href="docs/05-guide.md">Guide</a> ·
+  <a href="docs/08-units.md">Units</a> ·
   <a href="docs/07-masks.md">Masks</a> ·
   <a href="docs/01-crt-physics.md">How a CRT works</a>
 </p>
 
 ![CRT-me full screen: a Commodore 64 test card on a Commodore 1702 monitor, with the buttons along the top and the TV unit's name on the screen](docs/images/hero.jpg)
 
-CRT-me is a Windows overlay that redraws whatever is behind it as it would look on a consumer CRT television. Put it over an emulator, a video or any other window.
+CRT-me is a Windows overlay that lets you turn your modern high-resolution display back into a vintage CRT television, warts and all. Put it over your favourite emulator, application or video, or use it in pass-through mode (with no separate source, it shows whatever is behind it), and relive your childhood.
 
-Rather than laying a filter of scanlines over the picture, it follows the signal through the set: encoding (PAL or NTSC), the connection into the TV, the electron beam, the slot mask and phosphors, and the curved glass in front of them. A few effects are emulated instead, and are labelled as such.
+Rather than acting as a mere layering of post-process filters & scanlines over the picture, CRT-me attempts to simulate the full pipeline from signal processing & encoding coming into the set, to the connection into the TV, the electron beam, the slot mask and phosphors, and finally the interactions within the curved glass. In rare cases where effects cannot be accurately simulated due to performance or technical constraints, some concessions are made to emulate them as authentically as possible (e.g. LDR display/tone-mapping).
 
-## Made with AI
+## Disclaimer: made with AI
 
-CRT-me was built with Claude, Anthropic's AI. I direct it: the AI does much of the work, under close supervision and heavy human orchestration.
+CRT-me was built with help from Claude, Anthropic's AI. I appreciate the fact that not everyone wants to engage with AI or believes in its merits & that is a perfectly fine opinion to have.
 
-1. **Code.** The AI writes and refactors the code.
-2. **Documents and diagrams.** It writes the documentation and draws the diagrams, both to show what the program does and to make learning material, such as [How a CRT works](docs/01-crt-physics.md).
-3. **Testing.** It helps run A/B comparisons ([`tools/ab.py`](tools/ab.py)), [performance measurements](docs/04-performance.md) and regression tests ([`tools/regress.py`](tools/regress.py)).
-4. **TV units.** It iterates on each unit's parameters, a step at a time, testing each against reference footage, so far mostly photographs. [TV units](docs/08-units.md) says where each figure comes from, including those that are only assumed.
+For clarity, my use case for this particular project has been as follows:
 
-The design and the artwork made for the program (the icon and test card) were made with AI too. The demo and game screenshots and the room panorama are other people's work, credited where they appear.
+1. **Code.** Used to write and refactor the code, under heavy orchestration.
+2. **Documents and diagrams.** Used to author & maintain the documentation, and to draw diagrams, both to show what the program does and as learning material, such as [How a CRT works](docs/01-crt-physics.md).
+3. **Testing.** Used to conduct comprehensive A/B comparisons ([`tools/ab.py`](tools/ab.py)), performance measurements with the built-in [benchmark](#test-card-and-benchmark) and regression tests ([`tools/regress.py`](tools/regress.py)).
+4. **TV units.** Used to iterate on unit parameters against reference footage (e.g. photographs) to converge on an authentic image. [TV units](docs/08-units.md) indicates where each figure comes from, including those that are only assumed.
+5. **Artwork.** Used to generate the artwork such as the UI overlay icons & test cards.
 
-## Why
-
-I wanted to replicate the look and feel of old CRTs, warts and all. Plenty of emulators have CRT filters, and there are tools such as ShaderGlass, but to me they all give a pristine, artificial look rather than something that feels authentic. By simulating the signal and the tube, and emulating where that is not possible, the artefacts happen more organically, which I find particularly convincing.
+All other assets, such as the demo/game screenshots & room panorama are other people's work & credited accordingly.
 
 ## At true size
 
@@ -114,6 +114,7 @@ Changing channel on the aerial input, or changing TV unit, brings a moment of st
 - A movable, resizable overlay, or a separate source frame and output window.
 - PAL, NTSC and Commodore 64 PAL over RGB, S-Video, composite or aerial, or a *Native* signal at the source's own resolution (not a broadcast standard).
 - Scanlines, slot mask, curvature, halation, reflections, colour bleed, phosphor trails, and the faults of a typical or worn set.
+- The set's own picture controls: contrast, colour, tint and the drive of each gun. Colour and tint do nothing on RGB, and tint has an effect only on NTSC.
 - Profiles of particular sets, as [JSON files you can write](units/README.md), including *Default*, a made-up flat one that takes the source's shape, whatever that is; double-clicked with no separate source, it filters the whole screen.
 - Snaps to a window or video, screenshots, and remembered settings.
 - A lock that leaves the mouse to your game, static on the aerial input, and wear you can shake into the set.
@@ -168,7 +169,9 @@ To build it yourself, and for every control, see the [guide](docs/05-guide.md).
 
 ## How close is it?
 
-It has not been compared with a real CRT: the figures for the reference set are assumed. It does not yet do HDR. See [known limits](CHANGELOG.md).
+I do not own a CRT yet, so I have only been able to calibrate the units against reference images, not against a real set, and many figures are still assumed. It does not yet do HDR.
+
+- **Latency on Windows.** CRT-me can only process a frame once Windows has drawn it: it captures the screen, puts the picture through the set, and hands the result back to Windows to be composited and shown at the next refresh. So what you see in the overlay runs behind the program underneath, which you can feel in games that need quick reactions. It was about 17 ms on average, and 23 ms at the 95th percentile, on one PC with a 60 Hz display, not counting the display's own delay (measured before the move to Vulkan). Most of it is spent waiting on Windows and the refresh, not drawing. The [benchmark](#test-card-and-benchmark) shows the figure on your machine.
 
 ## Read more
 
@@ -177,8 +180,6 @@ It has not been compared with a real CRT: the figures for the reference set are 
 - [TV units: every figure and where it comes from](docs/08-units.md)
 - [How a CRT works](docs/01-crt-physics.md)
 - [Overlay architecture](docs/02-architecture.md)
-- [Reference tube](docs/03-reference-tube.md)
-- [Performance figures](docs/04-performance.md)
 
 ## Licence
 
@@ -186,6 +187,6 @@ Copyright (C) 2026 Craig Hupin (Althar93).
 
 CRT-me is free software under the [GNU General Public License, version 3](LICENSE) only. It comes with no warranty. Versions 0.1.0 to 0.6.0 were released under the MIT licence.
 
-The room panorama (CC0, from [Poly Haven](assets/room/README.md)) the Camel Park screenshot (public domain, [details](testcards/camelpark/README.md)) and the [*Zyron*](https://github.com/wagiminator/C64-Games/tree/main/C64_Zyron) and [*Sunrush*](https://github.com/wagiminator/C64-Games/tree/main/C64_Sunrush) screenshots and pictures made from them (CC BY-SA 3.0, [details](testcards/zyron/README.md)) are not the author's work.
+The room panorama (CC0, from [Poly Haven](assets/room/README.md)), the Camel Park screenshot (public domain, [details](testcards/camelpark/README.md)) and the [*Zyron*](https://github.com/wagiminator/C64-Games/tree/main/C64_Zyron) and [*Sunrush*](https://github.com/wagiminator/C64-Games/tree/main/C64_Sunrush) screenshots and pictures made from them (CC BY-SA 3.0, [details](testcards/zyron/README.md)) are not the author's work.
 
 Unit and settings files are read with [JSON for Modern C++](https://github.com/nlohmann/json), copyright (c) 2013-2022 Niels Lohmann, under the [MIT licence](third_party/nlohmann/LICENSE.MIT).
