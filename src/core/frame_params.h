@@ -193,7 +193,7 @@ namespace crt
             // The IF passes the video band and the 0.75 MHz left of the other sideband; each of
             // the two parts of the noise is low-passed at half of that.
             .m_tuning      = { view.m_snow, view.m_muted, float( 0.5 * ( signal.m_rfLumaHz + 0.75e6 ) / signal.sampleHz() ) },
-            .m_colourError = { faults.m_phaseError, 1.0f - faults.m_delayLoss, faults.m_delayPhase },
+            .m_colourError = { faults.m_phaseError - settings.m_tint * 0.0174533f, 1.0f - faults.m_delayLoss, faults.m_delayPhase, settings.m_colour / 100.0f },
         };
 
         p.m_gun = {
@@ -251,7 +251,7 @@ namespace crt
             p.m_video.m_colourFilter[1] = float( taps.m_count );
             std::copy( taps.m_weight.begin(), taps.m_weight.end(), p.m_video.m_chromaTaps );
         }
-        const auto matrix = phosphorToSrgb( tube.m_phosphor, settings.m_white9300K ? kWhite9300K : kWhiteD65 );
+        const Matrix3 matrix = phosphorToSrgb( tube.m_phosphor, settings.m_white9300K ? kWhite9300K : kWhiteD65 );
         for ( int row = 0; row < 3; ++row )
         {
             for ( int column = 0; column < 3; ++column )

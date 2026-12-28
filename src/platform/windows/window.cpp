@@ -1,6 +1,8 @@
 // How the output sits on the desktop: focus and selection, lock, full screen and dimming.
 #include "platform/windows/app.h"
 
+#include <functional>
+
 namespace crt
 {
     namespace overlay
@@ -432,7 +434,8 @@ namespace crt
         // goes first, so that it wins if both are set to the same.
         void registerHotkeys()
         {
-            auto claim = []( int id, const std::wstring& hotkey, const wchar_t* setting, const wchar_t* instead )
+            const std::function<void( int, const std::wstring&, const wchar_t*, const wchar_t* )> claim =
+                []( int id, const std::wstring& hotkey, const wchar_t* setting, const wchar_t* instead )
             {
                 UnregisterHotKey( app.m_hwnd, id );
                 unsigned modifiers = 0;

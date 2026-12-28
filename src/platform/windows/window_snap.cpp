@@ -23,7 +23,7 @@ namespace crt
         // EnumWindows visits from the top of the stack down, so the first match is the visible one.
         BOOL CALLBACK visit( HWND hwnd, LPARAM parameter )
         {
-            auto& search = *reinterpret_cast<Search*>( parameter );
+            Search& search = *reinterpret_cast<Search*>( parameter );
             if ( !IsWindowVisible( hwnd ) || IsIconic( hwnd ) )
             {
                 return TRUE;
@@ -176,7 +176,7 @@ namespace crt
             if ( PtInRect( &client, point ) )
             {
                 RECT       part;
-                const auto element = elementAt( search.m_found, point );
+                const std::optional<RECT> element = elementAt( search.m_found, point );
                 if ( element && IntersectRect( &part, &*element, &client ) )
                 {
                     return part;

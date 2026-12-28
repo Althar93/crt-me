@@ -276,7 +276,7 @@ namespace crt
         {
             std::vector<std::wstring> files;
             std::error_code           ignored;
-            for ( const auto& entry : std::filesystem::directory_iterator( unitsFolder(), ignored ) )
+            for ( const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator( unitsFolder(), ignored ) )
             {
                 if ( entry.path().extension() == L".json" && files.size() < 200 )
                 {
@@ -284,7 +284,7 @@ namespace crt
                 }
             }
             std::sort( files.begin(), files.end() );
-            if ( const auto first = std::find( files.begin(), files.end(), kDefaultUnit ); first != files.end() )
+            if ( const std::vector<std::wstring>::iterator first = std::find( files.begin(), files.end(), kDefaultUnit ); first != files.end() )
             {
                 std::rotate( files.begin(), first, first + 1 );
             }
@@ -295,7 +295,7 @@ namespace crt
         void nextUnit( int way )
         {
             const std::vector<std::wstring> choices = unitChoices();
-            const auto                      found   = std::find( choices.begin(), choices.end(), app.m_unitFile );
+            const std::vector<std::wstring>::const_iterator found   = std::find( choices.begin(), choices.end(), app.m_unitFile );
             const size_t                    at      = found == choices.end() ? 0 : size_t( found - choices.begin() );
             for ( size_t step = 1; step <= choices.size(); ++step )
             {
@@ -321,7 +321,7 @@ namespace crt
                 return;
             }
             std::error_code gone;
-            const auto      stamp = std::filesystem::last_write_time( unitsFolder() / app.m_unitFile, gone );
+            const std::filesystem::file_time_type stamp = std::filesystem::last_write_time( unitsFolder() / app.m_unitFile, gone );
             if ( gone || stamp == app.m_unitStamp )
             {
                 return;

@@ -1,6 +1,8 @@
 // What is kept in files beside the program: the settings and the screenshots.
 #include "platform/windows/app.h"
 
+#include <functional>
+
 namespace crt
 {
     namespace overlay
@@ -44,7 +46,7 @@ namespace crt
         void rereadDim()
         {
             std::error_code gone;
-            const auto      stamp = std::filesystem::last_write_time( settingsFile(), gone );
+            const std::filesystem::file_time_type stamp = std::filesystem::last_write_time( settingsFile(), gone );
             if ( gone || stamp == app.m_settingsStamp )
             {
                 return;
@@ -115,7 +117,7 @@ namespace crt
             // Written aside and then renamed, so that a crash cannot leave half a file.
             const std::filesystem::path file  = settingsFile();
             const std::filesystem::path aside = file.wstring() + L".new";
-            auto                        write = [&text]( const std::filesystem::path& to )
+            const std::function<bool( const std::filesystem::path& )> write = [&text]( const std::filesystem::path& to )
             {
                 std::ofstream out( to, std::ios::binary | std::ios::trunc );
                 out << text;
@@ -176,13 +178,9 @@ namespace crt
             crt::Settings settings = as.m_settings;
             settings.m_trails = settings.m_faintTail = false;
             std::vector<std::vector<std::uint8_t>> fields;
-            drawFields( app.m_renderer, image.m_width, image.m_height, view, as.m_tube, settings, 4, false, 0, gpuMs,
+            drawFields( app.m_renderer, image.m_width, image.m_height, view, as.m_tube, settings, kShotFields, false, 0, gpuMs,
                         [&]( std::vector<std::uint8_t>&& field ) { fields.push_back( std::move( field ) ); } );
-            image.m_bgra = blendFields( fields, false );
-            for ( size_t i = 3; i < image.m_bgra.size(); i += 4 )
-            {
-                image.m_bgra[i] = 255; // as it looks over black
-            }
+            image.m_bgra = blendShot( fields, false );
 
             SYSTEMTIME now;
             GetLocalTime( &now );
@@ -313,8 +311,9 @@ namespace crt
             app.m_lockHotkey       = state.m_lockHotkey;
             app.m_screenshotHotkey = state.m_screenshotHotkey;
             // A position is only used if a monitor is still there.
-            auto onScreen   = []( const RECT& r ) { return !IsRectEmpty( &r ) && MonitorFromRect( &r, MONITOR_DEFAULTTONULL ); };
-            auto moveOutput = [&]
+            const std::function<bool( const RECT& )> onScreen = []( const RECT& r )
+            { return !IsRectEmpty( &r ) && MonitorFromRect( &r, MONITOR_DEFAULTTONULL ); };
+            const std::function<void()> moveOutput = [&]
             {
                 const RECT r = toWindows( state.m_output );
                 if ( onScreen( r ) )

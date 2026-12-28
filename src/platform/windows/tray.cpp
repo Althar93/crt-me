@@ -1,6 +1,8 @@
 // The tray icon, its menu and notices.
 #include "platform/windows/app.h"
 
+#include <functional>
+
 namespace crt
 {
     namespace overlay
@@ -32,199 +34,219 @@ namespace crt
             Shell_NotifyIconW( action, &data );
         }
 
+        namespace
+        {
+
+            //! Adds to a popup menu, or to the submenu that group() is filling.
+            struct TrayMenu
+            {
+                HMENU m_into;
+
+                void item( UINT id, const wchar_t* text, bool checked, bool usable = true ) const
+                {
+                    AppendMenuW( m_into, MF_STRING | ( checked ? MF_CHECKED : 0u ) | ( usable ? 0u : MF_GRAYED ), id, text );
+                }
+
+                void line() const
+                {
+                    AppendMenuW( m_into, MF_SEPARATOR, 0, nullptr );
+                }
+
+                //! Fills a submenu and hangs it on the current one. DestroyMenu of the whole menu frees it too.
+                void group( const wchar_t* text, const std::function<void()>& fill, bool usable = true )
+                {
+                    const HMENU parent = m_into;
+                    const HMENU child  = CreatePopupMenu();
+                    m_into             = child;
+                    fill();
+                    m_into = parent;
+                    AppendMenuW( parent, MF_POPUP | ( usable ? 0u : MF_GRAYED ), reinterpret_cast<UINT_PTR>( child ), text );
+                }
+            };
+
+        } // namespace
+
         void showTrayMenu()
         {
-            HMENU menu = CreatePopupMenu();
-            HMENU into = menu; // the menu that item() and line() add to
-            auto  item = [&into]( UINT id, const wchar_t* text, bool checked, bool usable = true )
-            { AppendMenuW( into, MF_STRING | ( checked ? MF_CHECKED : 0u ) | ( usable ? 0u : MF_GRAYED ), id, text ); };
-            auto line = [&into] { AppendMenuW( into, MF_SEPARATOR, 0, nullptr ); };
-            // Fills a submenu and hangs it on the current one. DestroyMenu(menu) frees it too.
-            auto group = [&into]( const wchar_t* text, auto fill, bool usable = true )
-            {
-                const HMENU parent = into;
-                const HMENU child  = CreatePopupMenu();
-                into               = child;
-                fill();
-                into = parent;
-                AppendMenuW( parent, MF_POPUP | ( usable ? 0u : MF_GRAYED ), reinterpret_cast<UINT_PTR>( child ), text );
-            };
+            HMENU                menu = CreatePopupMenu();
+            TrayMenu             tray{ menu };
             const crt::Settings& s    = app.m_settings;
             const bool           ntsc = s.m_standard == crt::Standard::Ntsc;
             const bool           rgb  = s.m_connection == crt::Connection::Rgb;
 
-            item( kMenuEdit, L"Move / resize\tCtrl+Alt+C", app.m_editMode );
-            item( kMenuCrt, L"CRT effect", s.m_enabled );
-            line();
+            tray.item( kMenuEdit, L"Move / resize\tCtrl+Alt+C", app.m_editMode );
+            tray.item( kMenuCrt, L"CRT effect", s.m_enabled );
+            tray.line();
             // Read afresh each time, so that files added or removed show without a restart.
             app.m_unitList.clear();
-            group( L"TV unit",
-                   [&]
-                   {
-                       for ( const std::wstring& file : unitChoices() )
-                       {
-                           Unit         unit;
-                           std::wstring error;
-                           std::wstring label;
-                           const bool   good = readUnit( unitsFolder() / file, unit, error );
-                           label             = good ? unit.m_name : file + L" (has a mistake: choose to see it)";
-                           for ( size_t at = label.find( L'&' ); at != std::wstring::npos; at = label.find( L'&', at + 2 ) )
-                           {
-                               label.insert( at, 1, L'&' ); // a single & would underline the next letter
-                           }
-                           item( kMenuUnitFirst + UINT( app.m_unitList.size() ), label.c_str(), app.m_unitFile == file );
-                           app.m_unitList.push_back( file );
-                       }
-                       line();
-                       item( kMenuUnitFolder, L"Open units folder", false );
-                   } );
-            group( L"Signal",
-                   [&]
-                   {
-                       item( kMenuPal, L"PAL (50 Hz)", s.m_standard == crt::Standard::Pal, ( app.m_unit.m_signals & 1 ) != 0 );
-                       item( kMenuNtsc, L"NTSC (60 Hz)", ntsc, ( app.m_unit.m_signals & 2 ) != 0 );
-                       item( kMenuC64, L"Commodore 64, PAL (50.12 Hz)", s.m_standard == crt::Standard::C64Pal, ( app.m_unit.m_signals & 4 ) != 0 );
-                       item( kMenuNative, L"Native: the source's resolution (not a broadcast signal)", s.m_standard == crt::Standard::Native,
-                             ( app.m_unit.m_signals & 8 ) != 0 );
-                       line();
-                       // Native takes its line count from the source, so there is none to choose.
-                       const bool sized = s.m_standard != crt::Standard::Native;
-                       const bool pal   = s.m_standard == crt::Standard::Pal;
-                       const bool woven = s.interlacing();
-                       item( kMenuLines240, L"240 lines (progressive)", sized && !woven && s.m_signalHeight == 240, sized );
-                       item( kMenuLines288, L"288 lines (PAL, progressive)", sized && !woven && s.m_signalHeight == 288, sized && !ntsc );
-                       item( kMenuLines480, L"480 lines (NTSC, interlaced)", woven && ntsc, ntsc );
-                       item( kMenuLines576, L"576 lines (PAL, interlaced)", woven && pal, pal );
-                       line();
-                       item( kMenuMatchPixels, L"Auto-detect source scaling (2x, 3x, 4x\u2026)", app.m_matchPixels );
-                       const int found = app.m_image.m_width ? app.m_imageScale : app.m_detectedScale;
-                       if ( app.m_matchPixels && found > 1 )
-                       {
-                           const std::wstring text = L"Detected: " + std::to_wstring( found ) + L"x pixels";
-                           item( 0, text.c_str(), false, false );
-                       }
-                   } );
-            group( L"Input",
-                   [&]
-                   {
-                       item( kMenuRgb, L"RGB", rgb, ( app.m_unit.m_inputs & 1 ) != 0 );
-                       item( kMenuSVideo, L"S-Video", s.m_connection == crt::Connection::SVideo, ( app.m_unit.m_inputs & 2 ) != 0 );
-                       item( kMenuComposite, L"Composite", s.m_connection == crt::Connection::Composite, ( app.m_unit.m_inputs & 4 ) != 0 );
-                       item( kMenuRf, L"Aerial / RF", s.m_connection == crt::Connection::Rf, ( app.m_unit.m_inputs & 8 ) != 0 );
-                   } );
-            line();
-            group( L"Effects",
-                   [&]
-                   {
-                       item( 0, L"Simulated", false, false ); // a heading
-                       // RGB has no separate colour signal to bleed.
-                       group(
-                           rgb ? L"Colour bleed (not on RGB)" : L"Colour bleed",
-                           [&]
-                           {
-                               item( kMenuBleedOff, L"Off", s.m_bleed == 0 );
-                               item( kMenuBleedTypical, L"Typical", s.m_bleed == 1 );
-                               item( kMenuBleedHeavy, L"Heavy", s.m_bleed == 2 );
-                           },
-                           !rgb );
-                       group( L"Phosphor and tube",
-                              [&]
-                              {
-                                  item( kMenuSaturation, L"Phosphor saturation", s.m_saturation );
-                                  item( kMenuScatter, L"Electron scatter", s.m_scatter );
-                                  item( kMenuDoming, L"Mask doming", s.m_doming );
-                                  item( kMenuTail, L"Long faint tail", s.m_faintTail );
-                              } );
-                       group( L"Set condition",
-                              [&]
-                              {
-                                  item( kMenuIdeal, L"Faultless", s.m_condition == crt::Condition::Ideal );
-                                  item( kMenuTypical, L"Typical", s.m_condition == crt::Condition::Typical );
-                                  item( kMenuWorn, L"Worn", s.m_condition == crt::Condition::Worn );
-                              } );
-                       group( L"White point",
-                              [&]
-                              {
-                                  item( kMenuWhite9300, L"9300 K", s.m_white9300K );
-                                  item( kMenuWhiteD65, L"D65", !s.m_white9300K );
-                              } );
-                       item( kMenuDrive, L"Contrast and colour drive\u2026",
-                             s.m_contrast != 100 || s.m_drive[0] != 100 || s.m_drive[1] != 100 || s.m_drive[2] != 100 );
-                       group( L"Glare",
-                              [&]
-                              {
-                                  item( kMenuRoomDark, L"Dark", s.m_room == 0 );
-                                  item( kMenuRoomDim, L"Dim", s.m_room == 1 );
-                                  item( kMenuRoomLit, L"Lit", s.m_room == 2 );
-                              } );
-                       item( kMenuCurved, L"Curved faceplate", s.m_curved );
-                       item( kMenuHalation, L"Halation", s.m_halation );
-                       item( kMenuOverscan, L"Overscan (as much as the set's)", s.m_overscan );
-                       item( kMenuHighQuality, L"High quality target (large VRAM cost)", s.m_highQuality );
-                       item( kMenuWarmUp, L"Realistic warm-up", app.m_realWarmUp );
-                       item( kMenuShutDown, L"Realistic shut-down", app.m_realShutDown );
-                       item( kMenuDegauss, L"Degauss", false );
-                       line();
-                       item( 0, L"Emulated", false, false );
-                       item( kMenuTrails, L"Phosphor trails (emulated)", s.m_trails );
-                       group( L"Phosphor grain (emulated)",
-                              [&]
-                              {
-                                  item( kMenuGrainOff, L"Off", s.m_grain == 0 );
-                                  item( kMenuGrainLow, L"Low", s.m_grain == 1 );
-                                  item( kMenuGrainMedium, L"Medium", s.m_grain == 2 );
-                                  item( kMenuGrainHigh, L"High", s.m_grain == 3 );
-                              } );
-                       item( kMenuBurnIn, L"Burn-in (emulated, sped up)", s.m_burnIn );
-                       item( kMenuRollingScan, L"Rolling scan (emulated)", s.m_rollingScan );
-                       group( L"Brightness (emulated)",
-                              [&]
-                              {
-                                  item( kMenuExposure, L"Tone mapped, exposure slider\u2026", s.m_toneExposure > 0 );
-                                  item( kMenuBrightOff, L"Off: the tube's own light", s.m_toneExposure == 0 );
-                              } );
-                       item( kMenuBloom, L"Bloom, with the tone map (emulated)", s.m_bloom, s.m_toneExposure > 0 );
-                       item( kMenuSoftEdge, L"Shadow around the set (emulated)", s.m_softEdge );
-                   } );
-            group( L"Frame and snapping",
-                   [&]
-                   {
-                       item( kMenuAspect, L"Lock picture shape", app.m_lockAspect );
-                       item( kMenuTrueSize, trueSizeLabel().c_str(), app.m_trueSize, app.m_unit.m_tube.m_fit != crt::Fit::Match );
-                       item( kMenuFrames, L"Separate source (green) and output (yellow)", app.m_separateFrames );
-                   } );
-            line();
-            item( kMenuLock, ( L"Lock: leave the mouse alone\t" + app.m_lockHotkey ).c_str(), app.m_locked );
+            tray.group( L"TV unit",
+                        [&]
+                        {
+                            for ( const std::wstring& file : unitChoices() )
+                            {
+                                Unit         unit;
+                                std::wstring error;
+                                std::wstring label;
+                                const bool   good = readUnit( unitsFolder() / file, unit, error );
+                                label             = good ? unit.m_name : file + L" (has a mistake: choose to see it)";
+                                for ( size_t at = label.find( L'&' ); at != std::wstring::npos; at = label.find( L'&', at + 2 ) )
+                                {
+                                    label.insert( at, 1, L'&' ); // a single & would underline the next letter
+                                }
+                                tray.item( kMenuUnitFirst + UINT( app.m_unitList.size() ), label.c_str(), app.m_unitFile == file );
+                                app.m_unitList.push_back( file );
+                            }
+                            tray.line();
+                            tray.item( kMenuUnitFolder, L"Open units folder", false );
+                        } );
+            tray.group( L"Signal",
+                        [&]
+                        {
+                            tray.item( kMenuPal, L"PAL (50 Hz)", s.m_standard == crt::Standard::Pal, ( app.m_unit.m_signals & 1 ) != 0 );
+                            tray.item( kMenuNtsc, L"NTSC (60 Hz)", ntsc, ( app.m_unit.m_signals & 2 ) != 0 );
+                            tray.item( kMenuC64, L"Commodore 64, PAL (50.12 Hz)", s.m_standard == crt::Standard::C64Pal, ( app.m_unit.m_signals & 4 ) != 0 );
+                            tray.item( kMenuNative, L"Native: the source's resolution (not a broadcast signal)", s.m_standard == crt::Standard::Native,
+                                       ( app.m_unit.m_signals & 8 ) != 0 );
+                            tray.line();
+                            // Native takes its line count from the source, so there is none to choose.
+                            const bool sized = s.m_standard != crt::Standard::Native;
+                            const bool pal   = s.m_standard == crt::Standard::Pal;
+                            const bool woven = s.interlacing();
+                            tray.item( kMenuLines240, L"240 lines (progressive)", sized && !woven && s.m_signalHeight == 240, sized );
+                            tray.item( kMenuLines288, L"288 lines (PAL, progressive)", sized && !woven && s.m_signalHeight == 288, sized && !ntsc );
+                            tray.item( kMenuLines480, L"480 lines (NTSC, interlaced)", woven && ntsc, ntsc );
+                            tray.item( kMenuLines576, L"576 lines (PAL, interlaced)", woven && pal, pal );
+                            tray.line();
+                            tray.item( kMenuMatchPixels, L"Auto-detect source scaling (2x, 3x, 4x\u2026)", app.m_matchPixels );
+                            const int found = app.m_image.m_width ? app.m_imageScale : app.m_detectedScale;
+                            if ( app.m_matchPixels && found > 1 )
+                            {
+                                const std::wstring text = L"Detected: " + std::to_wstring( found ) + L"x pixels";
+                                tray.item( 0, text.c_str(), false, false );
+                            }
+                        } );
+            tray.group( L"Input",
+                        [&]
+                        {
+                            tray.item( kMenuRgb, L"RGB", rgb, ( app.m_unit.m_inputs & 1 ) != 0 );
+                            tray.item( kMenuSVideo, L"S-Video", s.m_connection == crt::Connection::SVideo, ( app.m_unit.m_inputs & 2 ) != 0 );
+                            tray.item( kMenuComposite, L"Composite", s.m_connection == crt::Connection::Composite, ( app.m_unit.m_inputs & 4 ) != 0 );
+                            tray.item( kMenuRf, L"Aerial / RF", s.m_connection == crt::Connection::Rf, ( app.m_unit.m_inputs & 8 ) != 0 );
+                        } );
+            tray.line();
+            tray.item( kMenuDrive, L"Contrast, colour, tint and drive\u2026",
+                       s.m_contrast != 100 || s.m_colour != 100 || s.m_tint != 0 || s.m_drive[0] != 100 || s.m_drive[1] != 100 || s.m_drive[2] != 100 );
+            tray.group( L"Effects",
+                        [&]
+                        {
+                            tray.item( 0, L"Simulated", false, false ); // a heading
+                            // RGB has no separate colour signal to bleed.
+                            tray.group(
+                                rgb ? L"Colour bleed (not on RGB)" : L"Colour bleed",
+                                [&]
+                                {
+                                    tray.item( kMenuBleedOff, L"Off", s.m_bleed == 0 );
+                                    tray.item( kMenuBleedTypical, L"Typical", s.m_bleed == 1 );
+                                    tray.item( kMenuBleedHeavy, L"Heavy", s.m_bleed == 2 );
+                                },
+                                !rgb );
+                            tray.group( L"Phosphor and tube",
+                                        [&]
+                                        {
+                                            tray.item( kMenuSaturation, L"Phosphor saturation", s.m_saturation );
+                                            tray.item( kMenuScatter, L"Electron scatter", s.m_scatter );
+                                            tray.item( kMenuDoming, L"Mask doming", s.m_doming );
+                                            tray.item( kMenuTail, L"Long faint tail", s.m_faintTail );
+                                        } );
+                            tray.group( L"Set condition",
+                                        [&]
+                                        {
+                                            tray.item( kMenuIdeal, L"Faultless", s.m_condition == crt::Condition::Ideal );
+                                            tray.item( kMenuTypical, L"Typical", s.m_condition == crt::Condition::Typical );
+                                            tray.item( kMenuWorn, L"Worn", s.m_condition == crt::Condition::Worn );
+                                        } );
+                            tray.group( L"White point",
+                                        [&]
+                                        {
+                                            tray.item( kMenuWhite9300, L"9300 K", s.m_white9300K );
+                                            tray.item( kMenuWhiteD65, L"D65", !s.m_white9300K );
+                                        } );
+                            tray.group( L"Glare",
+                                        [&]
+                                        {
+                                            tray.item( kMenuRoomDark, L"Dark", s.m_room == 0 );
+                                            tray.item( kMenuRoomDim, L"Dim", s.m_room == 1 );
+                                            tray.item( kMenuRoomLit, L"Lit", s.m_room == 2 );
+                                        } );
+                            tray.item( kMenuCurved, L"Curved faceplate", s.m_curved );
+                            tray.item( kMenuHalation, L"Halation", s.m_halation );
+                            tray.item( kMenuOverscan, L"Overscan (as much as the set's)", s.m_overscan );
+                            tray.item( kMenuHighQuality, L"High quality target (large VRAM cost)", s.m_highQuality );
+                            tray.item( kMenuWarmUp, L"Realistic warm-up", app.m_realWarmUp );
+                            tray.item( kMenuShutDown, L"Realistic shut-down", app.m_realShutDown );
+                            tray.item( kMenuDegauss, L"Degauss", false );
+                            tray.line();
+                            tray.item( 0, L"Emulated", false, false );
+                            tray.item( kMenuTrails, L"Phosphor trails (emulated)", s.m_trails );
+                            tray.group( L"Phosphor grain (emulated)",
+                                        [&]
+                                        {
+                                            tray.item( kMenuGrainOff, L"Off", s.m_grain == 0 );
+                                            tray.item( kMenuGrainLow, L"Low", s.m_grain == 1 );
+                                            tray.item( kMenuGrainMedium, L"Medium", s.m_grain == 2 );
+                                            tray.item( kMenuGrainHigh, L"High", s.m_grain == 3 );
+                                        } );
+                            tray.item( kMenuBurnIn, L"Burn-in (emulated, sped up)", s.m_burnIn );
+                            tray.item( kMenuRollingScan, L"Rolling scan (emulated)", s.m_rollingScan );
+                            tray.group( L"Brightness (emulated)",
+                                        [&]
+                                        {
+                                            tray.item( kMenuExposure, L"Tone mapped, exposure slider\u2026", s.m_toneExposure > 0 );
+                                            tray.item( kMenuBrightOff, L"Off: the tube's own light", s.m_toneExposure == 0 );
+                                        } );
+                            tray.item( kMenuBloom, L"Bloom, with the tone map (emulated)", s.m_bloom, s.m_toneExposure > 0 );
+                            tray.item( kMenuSoftEdge, L"Shadow around the set (emulated)", s.m_softEdge );
+                        } );
+            tray.group( L"Frame and snapping",
+                        [&]
+                        {
+                            tray.item( kMenuAspect, L"Lock picture shape", app.m_lockAspect );
+                            tray.item( kMenuTrueSize, trueSizeLabel().c_str(), app.m_trueSize, app.m_unit.m_tube.m_fit != crt::Fit::Match );
+                            tray.item( kMenuFrames, L"Separate source (green) and output (yellow)", app.m_separateFrames );
+                        } );
+            tray.line();
+            tray.item( kMenuLock, ( L"Lock: leave the mouse alone\t" + app.m_lockHotkey ).c_str(), app.m_locked );
             if ( app.m_settings.m_wearPercent )
             {
-                item( kMenuRepair, ( L"Wear from shaking (emulated): " + std::to_wstring( app.m_settings.m_wearPercent ) + L"% (repair)" ).c_str(), false );
+                tray.item( kMenuRepair, ( L"Wear from shaking (emulated): " + std::to_wstring( app.m_settings.m_wearPercent ) + L"% (repair)" ).c_str(),
+                           false );
             }
-            item( kMenuReset, L"Reset settings to default...", false );
-            item( kMenuDocs, L"Documentation", false );
-            item( kMenuAbout, L"About", app.m_aboutSince != 0 );
-            line();
-            item( kMenuOpenImage, L"Open image...", false );
+            tray.item( kMenuReset, L"Reset settings to default...", false );
+            tray.item( kMenuDocs, L"Documentation", false );
+            tray.item( kMenuAbout, L"About", app.m_aboutSince != 0 );
+            tray.line();
+            tray.item( kMenuOpenImage, L"Open image...", false );
             if ( app.m_image.m_width )
             {
-                item( kMenuCloseImage, L"Back to the screen\tEsc", false );
+                tray.item( kMenuCloseImage, L"Back to the screen\tEsc", false );
             }
-            group( L"Screenshots",
-                   [&]
-                   {
-                       item( kMenuShot, ( L"Save screenshot\t" + app.m_screenshotHotkey ).c_str(), false );
-                       item( kMenuShotFolder, L"Open screenshots folder", false );
-                       line();
-                       item( kMenuShotPng, L"Save as PNG", !app.m_shotJpeg );
-                       item( kMenuShotJpg, L"Save as JPG", app.m_shotJpeg );
-                   } );
-            group( L"Debug",
-                   [&]
-                   {
-                       item( kMenuReadout, L"Benchmark: show FPS, latency and costs", app.m_readout );
-                       item( kMenuTestCard, L"Test card", app.m_testCard );
-                   } );
-            line();
-            item( kMenuExit, L"Exit", false );
+            tray.group( L"Screenshots",
+                        [&]
+                        {
+                            tray.item( kMenuShot, ( L"Save screenshot\t" + app.m_screenshotHotkey ).c_str(), false );
+                            tray.item( kMenuShotFolder, L"Open screenshots folder", false );
+                            tray.line();
+                            tray.item( kMenuShotPng, L"Save as PNG", !app.m_shotJpeg );
+                            tray.item( kMenuShotJpg, L"Save as JPG", app.m_shotJpeg );
+                        } );
+            tray.group( L"Debug",
+                        [&]
+                        {
+                            tray.item( kMenuReadout, L"Benchmark: show FPS, latency and costs", app.m_readout );
+                            tray.item( kMenuTestCard, L"Test card", app.m_testCard );
+                        } );
+            tray.line();
+            tray.item( kMenuExit, L"Exit", false );
 
             POINT cursor;
             GetCursorPos( &cursor );

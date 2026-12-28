@@ -3,6 +3,7 @@
 #define CRTME_CORE_GLASS_H
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <vector>
 
 #include "core/tube.h"
@@ -73,7 +74,8 @@ namespace crt
                 const int    y0  = int( std::floor( y ) );
                 const double fx  = x - x0;
                 const double fy  = y - y0;
-                auto         add = [&]( int dx, int dy, double w ) { grid[size_t( dy + radius ) * size + size_t( dx + radius )] += share * w; };
+                const std::function<void( int, int, double )> add = [&]( int dx, int dy, double w )
+                { grid[size_t( dy + radius ) * size + size_t( dx + radius )] += share * w; };
                 add( x0, y0, ( 1 - fx ) * ( 1 - fy ) );
                 add( x0 + 1, y0, fx * ( 1 - fy ) );
                 add( x0, y0 + 1, ( 1 - fx ) * fy );
@@ -87,7 +89,7 @@ namespace crt
         {
             for ( int x = 0; x <= radius; ++x )
             {
-                const auto at                                    = [&]( int dx, int dy ) { return grid[size_t( dy + radius ) * size + size_t( dx + radius )]; };
+                const std::function<double( int, int )> at       = [&]( int dx, int dy ) { return grid[size_t( dy + radius ) * size + size_t( dx + radius )]; };
                 kernel.m_value[size_t( y ) * ( radius + 1 ) + x] = float( 0.25 * ( at( x, y ) + at( -x, y ) + at( x, -y ) + at( -x, -y ) ) );
             }
         }

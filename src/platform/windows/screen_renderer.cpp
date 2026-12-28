@@ -5,6 +5,7 @@
 #include <vulkan/vulkan_win32.h>
 
 #include <algorithm>
+#include <functional>
 #include <chrono>
 #include <cstring>
 #include <filesystem>
@@ -38,7 +39,7 @@ namespace crt
             wchar_t exe[MAX_PATH];
             GetModuleFileNameW( nullptr, exe, MAX_PATH );
             std::ifstream file( std::filesystem::path( exe ).parent_path() / L"room" / L"lythwood_room_1k.hdr", std::ios::binary );
-            auto          image = crt::readHdr( file );
+            std::optional<crt::HdrImage> image = crt::readHdr( file );
             if ( !image )
             {
                 throw winrt::hresult_error( HRESULT_FROM_WIN32( ERROR_FILE_NOT_FOUND ), L"Missing or unreadable room picture" );
@@ -206,7 +207,7 @@ namespace crt
         using Clock             = std::chrono::steady_clock;
         Clock::time_point since = Clock::now();
         m_drawTimes             = {};
-        auto lap                = [&]( CpuStage stage )
+        const std::function<void( CpuStage )> lap = [&]( CpuStage stage )
         {
             const Clock::time_point now       = Clock::now();
             m_drawTimes[std::size_t( stage )] = std::chrono::duration<double, std::milli>( now - since ).count();
@@ -277,7 +278,7 @@ namespace crt
         vkGetPhysicalDeviceProperties( gpu.m_physical, &properties );
         gpuMs = double( ticks[1] - ticks[0] ) * properties.limits.timestampPeriod * 1e-6 / kTimed;
 
-        const auto* pixels = static_cast<const std::uint8_t*>( read.data() );
+        const std::uint8_t* pixels = static_cast<const std::uint8_t*>( read.data() );
         return { pixels, pixels + std::size_t( width ) * height * bytes };
     }
 
@@ -351,7 +352,8 @@ namespace crt
         m_context->CopySubresourceRegion( staging.get(), 0, 0, 0, 0, m_source.texture(), 0, &box );
         D3D11_MAPPED_SUBRESOURCE mapped;
         check_hresult( m_context->Map( staging.get(), 0, D3D11_MAP_READ, 0, &mapped ) );
-        const auto grid = crt::findPixelGrid( static_cast<const std::uint8_t*>( mapped.pData ), int( desc.Width ), int( desc.Height ), int( mapped.RowPitch ) );
+        const crt::PixelGrid grid =
+            crt::findPixelGrid( static_cast<const std::uint8_t*>( mapped.pData ), int( desc.Width ), int( desc.Height ), int( mapped.RowPitch ) );
         m_context->Unmap( staging.get(), 0 );
         return grid;
     }
@@ -390,7 +392,7 @@ namespace crt
         size_t matches = 0;
         for ( UINT y = 0; y < desc.Height; ++y )
         {
-            auto row = static_cast<const unsigned char*>( mapped.pData ) + y * mapped.RowPitch;
+            const unsigned char* row = static_cast<const unsigned char*>( mapped.pData ) + y * mapped.RowPitch;
             for ( UINT x = 0; x < desc.Width; ++x )
             {
                 const unsigned char* bgra = row + x * 4;

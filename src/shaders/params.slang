@@ -27,7 +27,7 @@ struct VideoParams
     float4 rf;              // x: noise, y: ghost level, z: ghost delay (samples), w: sound beat level
     float4 tuning;          // x: static, y: muted, z: IF cut-off (cycles per sample), w: unused
     float4 colourError;     // x: decoder phase error (radians), y: delayed line's size,
-                            // z: delayed line's phase error (radians), w: unused
+                            // z: delayed line's phase error (radians), w: the colour control (1: as sent)
     float4 colourFilter;    // the set's colour circuits. x: offset of the first weight,
                             // y: how many weights (0: ideal), zw: unused
     float4 chromaTaps[16];  // the weights of colourFilter, four to a row

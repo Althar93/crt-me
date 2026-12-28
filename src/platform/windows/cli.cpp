@@ -1,6 +1,8 @@
 // Running the tube on a still picture, without a window.
 #include "platform/windows/app.h"
 
+#include <functional>
+
 namespace crt
 {
     namespace overlay
@@ -9,21 +11,27 @@ namespace crt
         namespace
         {
 
+            //! Appends a value's bytes as they lie in memory.
+            template <class Value> void appendBytes( std::string& to, Value value )
+            {
+                to.append( reinterpret_cast<const char*>( &value ), sizeof( value ) );
+            }
+
             // An OpenEXR file, the plain kind: red, green and blue as 32-bit floats, a line at a time, not
             // compressed. Written here rather than with the library, which is large for so little.
             void saveLinear( const wchar_t* path, const Image& image )
             {
                 std::string head;
-                auto        number    = []( std::string& to, auto value ) { to.append( reinterpret_cast<const char*>( &value ), sizeof( value ) ); };
-                auto        attribute = [&]( const char* name, const char* type, const std::string& value )
+                const std::function<void( const char*, const char*, const std::string& )> attribute =
+                    [&]( const char* name, const char* type, const std::string& value )
                 {
                     head.append( name ).push_back( '\0' );
                     head.append( type ).push_back( '\0' );
-                    number( head, std::int32_t( value.size() ) );
+                    appendBytes( head, std::int32_t( value.size() ) );
                     head += value;
                 };
-                number( head, std::int32_t( 20000630 ) ); // says it is an EXR
-                number( head, std::int32_t( 2 ) );        // of version 2, in scanlines
+                appendBytes( head, std::int32_t( 20000630 ) ); // says it is an EXR
+                appendBytes( head, std::int32_t( 2 ) );        // of version 2, in scanlines
                 std::string channels;
                 std::string window;
                 std::string centre;
@@ -32,19 +40,19 @@ namespace crt
                 for ( const char name : { 'B', 'G', 'R' } )
                 { // in the order of their names, as the format asks
                     channels += { name, '\0' };
-                    number( channels, std::int32_t( 2 ) ); // float
-                    number( channels, std::int32_t( 0 ) );
-                    number( channels, std::int32_t( 1 ) ); // a value for every pixel, across and down
-                    number( channels, std::int32_t( 1 ) );
+                    appendBytes( channels, std::int32_t( 2 ) ); // float
+                    appendBytes( channels, std::int32_t( 0 ) );
+                    appendBytes( channels, std::int32_t( 1 ) ); // a value for every pixel, across and down
+                    appendBytes( channels, std::int32_t( 1 ) );
                 }
                 channels.push_back( '\0' );
                 for ( const std::int32_t corner : { 0, 0, std::int32_t( image.m_width ) - 1, std::int32_t( image.m_height ) - 1 } )
                 {
-                    number( window, corner );
+                    appendBytes( window, corner );
                 }
-                number( centre, 0.0f );
-                number( centre, 0.0f );
-                number( one, 1.0f );
+                appendBytes( centre, 0.0f );
+                appendBytes( centre, 0.0f );
+                appendBytes( one, 1.0f );
                 attribute( "channels", "chlist", channels );
                 attribute( "compression", "compression", zero );
                 attribute( "dataWindow", "box2i", window );
@@ -60,7 +68,7 @@ namespace crt
                 const std::uint64_t first = head.size() + std::uint64_t( image.m_height ) * 8;
                 for ( UINT y = 0; y < image.m_height; ++y )
                 {
-                    number( head, first + std::uint64_t( y ) * ( 8 + bytes ) );
+                    appendBytes( head, first + std::uint64_t( y ) * ( 8 + bytes ) );
                 }
 
                 FILE* file = nullptr;
@@ -69,7 +77,7 @@ namespace crt
                     throw winrt::hresult_error( E_FAIL );
                 }
                 bool               whole  = fwrite( head.data(), 1, head.size(), file ) == head.size();
-                const auto         pixels = reinterpret_cast<const float*>( image.m_bgra.data() ); // here RGBA, in floats
+                const float*       pixels = reinterpret_cast<const float*>( image.m_bgra.data() ); // here RGBA, in floats
                 std::vector<float> line( size_t( image.m_width ) * 3 );
                 for ( UINT y = 0; y < image.m_height; ++y )
                 {
@@ -93,7 +101,7 @@ namespace crt
             // picture, across and down: of floats from a reference render, else of sRGB bytes.
             std::pair<double, double> luminance( const Image& image, bool linear )
             {
-                auto light = []( std::uint8_t v )
+                const std::function<double( std::uint8_t )> light = []( std::uint8_t v )
                 {
                     const double s = v / 255.0;
                     return s <= 0.04045 ? s / 12.92 : std::pow( ( s + 0.055 ) / 1.055, 2.4 );
@@ -147,7 +155,9 @@ namespace crt
                 settings.m_toneExposure = 0;
                 const Image raw{ width, height, renderer.drawImage( width, height, view, tube, settings, gpuMs, true ) };
 
-                const auto [average, peak] = luminance( raw, true );
+                const std::pair<double, double> measured = luminance( raw, true );
+                const double                    average  = measured.first;
+                const double                    peak     = measured.second;
                 if ( average <= 0 )
                 {
                     return;
@@ -174,7 +184,7 @@ namespace crt
                 for ( size_t i = 0; i < out.size() / sizeof( float ); ++i )
                 {
                     double sum = 0;
-                    for ( const auto& field : fields )
+                    for ( const std::vector<std::uint8_t>& field : fields )
                     {
                         sum += reinterpret_cast<const float*>( field.data() )[i];
                     }
@@ -192,7 +202,7 @@ namespace crt
             {
                 const bool alpha = i % 4 == 3;
                 double     sum   = 0;
-                for ( const auto& field : fields )
+                for ( const std::vector<std::uint8_t>& field : fields )
                 {
                     sum += alpha ? double( field[i] ) : light[field[i]];
                 }
@@ -201,6 +211,19 @@ namespace crt
                 out[i]         = std::uint8_t( std::lround( alpha ? sum : s * 255 ) );
             }
             return out;
+        }
+
+        std::vector<std::uint8_t> blendShot( const std::vector<std::vector<std::uint8_t>>& fields, bool linear )
+        {
+            std::vector<std::uint8_t> shot = blendFields( fields, linear );
+            if ( !linear )
+            {
+                for ( std::size_t i = 3; i < shot.size(); i += 4 )
+                {
+                    shot[i] = 255;
+                }
+            }
+            return shot;
         }
 
         void drawFields( Renderer& renderer, UINT width, UINT height, View view, const crt::Tube& tube, const crt::Settings& settings, int count, bool settle,
@@ -249,7 +272,7 @@ namespace crt
             bool            oneField    = false;
             int             fieldCount  = 0;     // --fields; 0: one, or an interlaced picture's two
             bool            separate    = false; // each field to a file of its own, not averaged
-            float           enlarged    = 1;
+            float           enlarged    = 0; // --enlarged; 0: found from the picture, as the app does
             double          displayNits = 0; // the monitor's white, to report nits against; 0 for no report
             for ( int i = 6; i < argc; ++i )
             {
@@ -378,6 +401,14 @@ namespace crt
                 else if ( option == L"--contrast" && i + 1 < argc ) // per cent
                 {
                     settings.m_contrast = std::clamp( _wtoi( argv[++i] ), 50, 150 );
+                }
+                else if ( option == L"--colour" && i + 1 < argc ) // per cent; not on RGB, which has no decoder
+                {
+                    settings.m_colour = std::clamp( _wtoi( argv[++i] ), 0, 200 );
+                }
+                else if ( option == L"--tint" && i + 1 < argc ) // degrees, above 0 towards green
+                {
+                    settings.m_tint = std::clamp( _wtoi( argv[++i] ), -45, 45 );
                 }
                 else if ( option == L"--off" )
                 {
@@ -558,7 +589,7 @@ namespace crt
             renderer.setSourcePixels( input.m_bgra, input.m_width, input.m_height );
 
             View view;
-            view.m_widthGiven  = true; // --signal, or the standard's own: a render does not follow its source
+            view.m_widthGiven  = across != 0; // --signal; otherwise the signal follows the source, as in the app
             view.m_snow        = snow ? 1.0f : 0.0f;
             view.m_cropSize[0] = float( input.m_width );
             view.m_cropSize[1] = float( input.m_height );
@@ -576,7 +607,20 @@ namespace crt
             {
                 unit.m_tube.m_widthMm = unit.m_tube.m_heightMm * view.m_cropSize[0] / view.m_cropSize[1];
             }
-            keepProportions( view, view.m_cropSize[0] / view.m_cropSize[1], unit.m_tube );
+            if ( view.m_card )
+            {
+                fitCard( view, unit.m_tube );
+            }
+            else
+            {
+                keepProportions( view, view.m_cropSize[0] / view.m_cropSize[1], unit.m_tube );
+            }
+            if ( enlarged == 0 )
+            {
+                const int stride = int( input.m_width ) * 4;
+                enlarged         = view.m_card ? 1.0f
+                                               : float( std::max( crt::findPixelGrid( input.m_bgra.data(), int( input.m_width ), int( input.m_height ), stride ).m_scale, 1 ) );
+            }
             view.m_field          = field;
             view.m_enlarged       = enlarged;
             view.m_power          = power;
@@ -600,7 +644,7 @@ namespace crt
                     spent[i] = 0.05 + 0.1 * double( ( i * 5 ) % kCpuStages );
                 }
                 int        tall  = 0;
-                const auto chart = drawChart( spent, made, L"FPS 60\nLatency 12.3 ms\nVRAM 123 MB", tall );
+                const std::vector<std::uint8_t> chart = drawChart( spent, made, L"FPS 60\nLatency 12.3 ms\nVRAM 123 MB", tall );
                 renderer.setChart( chart, UINT( kChartWidth ), UINT( tall ) );
             }
             if ( !caption.empty() )
@@ -636,7 +680,7 @@ namespace crt
                 View earlier          = view;
                 earlier.m_cropSize[0] = float( before.m_width );
                 earlier.m_cropSize[1] = float( before.m_height );
-                const Signalled then  = signalled( earlier, unit.m_tube, settings, false, 1 );
+                const Signalled then  = signalled( earlier, unit.m_tube, settings, false, enlarged );
                 renderer.drawImage( UINT( width ), UINT( height ), earlier, then.m_tube, then.m_settings, gpuMs, true );
                 renderer.setSourcePixels( input.m_bgra, input.m_width, input.m_height );
                 view.m_seconds = 1.0 / crt::signalFor( settings.m_standard ).m_fieldsPerSecond;
@@ -652,14 +696,14 @@ namespace crt
             {
                 return 2;
             }
-            const Signalled as    = signalled( view, unit.m_tube, settings, false, 1 );
-            const int       count = fieldCount ? fieldCount : settings.m_interlaced && !oneField ? 2 : 1;
+            const Signalled as    = signalled( view, unit.m_tube, settings, false, enlarged );
+            const int       count = fieldCount ? fieldCount : oneField ? 1 : kShotFields;
             // An average is held in memory; a sequence is written as it goes.
             if ( ( separate && !fieldCount ) || count > ( separate ? 600 : 64 ) )
             {
                 return 2;
             }
-            const auto save = [&]( const std::wstring& path )
+            const std::function<void( const std::wstring& )> save = [&]( const std::wstring& path )
             {
                 if ( view.m_linear )
                 {
@@ -697,7 +741,7 @@ namespace crt
                         } );
             if ( !separate )
             {
-                output.m_bgra = count > 1 ? blendFields( drawn, view.m_linear ) : std::move( drawn.front() );
+                output.m_bgra = blendShot( drawn, view.m_linear );
                 save( out );
             }
 

@@ -1,6 +1,8 @@
 // The program: its window's messages, its loop and its start.
 #include "platform/windows/app.h"
 
+#include <functional>
+
 namespace crt
 {
     namespace overlay
@@ -272,7 +274,7 @@ namespace crt
                 }
                 if ( app.m_ready )
                 {
-                    auto pos = reinterpret_cast<WINDOWPOS*>( lparam );
+                    WINDOWPOS* pos = reinterpret_cast<WINDOWPOS*>( lparam );
                     if ( !( pos->flags & SWP_NOSIZE ) )
                     {
                         app.m_renderer.resize( pos->cx, pos->cy );
@@ -567,7 +569,7 @@ int WINAPI wWinMain( HINSTANCE instance, HINSTANCE, PWSTR, int )
     {
         winrt::init_apartment( winrt::apartment_type::single_threaded );
         const Image image  = loadImage( argv[2] );
-        const auto  grid   = crt::findPixelGrid( image.m_bgra.data(), int( image.m_width ), int( image.m_height ), int( image.m_width ) * 4 );
+        const crt::PixelGrid grid   = crt::findPixelGrid( image.m_bgra.data(), int( image.m_width ), int( image.m_height ), int( image.m_width ) * 4 );
         FILE*       report = nullptr;
         if ( _wfopen_s( &report, argv[3], L"w" ) != 0 || !report )
         {
@@ -597,7 +599,7 @@ int WINAPI wWinMain( HINSTANCE instance, HINSTANCE, PWSTR, int )
     }
 
     // Says why the program is giving up: in the report if it is being tested, else to the person.
-    const auto failed = [&]( const std::wstring& why )
+    const std::function<int( const std::wstring& )> failed = [&]( const std::wstring& why )
     {
         const std::wstring text = L"crt-me failed: " + why;
         if ( testing )

@@ -1,6 +1,8 @@
 // The pointer: the frames and corner buttons, and dragging and resizing by hand.
 #include "platform/windows/app.h"
 
+#include <functional>
+
 namespace crt
 {
     namespace overlay
@@ -148,8 +150,8 @@ namespace crt
         // the magnifying glass and the bug.
         int buttonAcross( Button button, int width, float scale )
         {
-            auto left  = [&]( int in ) { return int( std::lround( in * scale ) ); };
-            auto right = [&]( int in ) { return width - left( in ); };
+            const std::function<int( int )> left  = [&]( int in ) { return int( std::lround( in * scale ) ); };
+            const std::function<int( int )> right = [&]( int in ) { return width - left( in ); };
             switch ( button )
             {
             case kPowerButton:
@@ -299,7 +301,7 @@ namespace crt
             }
             POINT cursor{};
             GetCursorPos( &cursor );
-            auto atEdge = [&cursor]( HWND window )
+            const std::function<bool( HWND )> atEdge = [&cursor]( HWND window )
             {
                 RECT outer;
                 GetWindowRect( window, &outer );
@@ -331,7 +333,7 @@ namespace crt
             }
             // The yellow frame with its buttons and the orange outline come and go alike: up in about a
             // sixth of a second, held a while once no longer wanted, then faded.
-            auto faded = [now]( float shown, ULONGLONG wantedAt )
+            const std::function<float( float, ULONGLONG )> faded = [now]( float shown, ULONGLONG wantedAt )
             {
                 constexpr float kHoldMs = 1500;
                 constexpr float kFadeMs = 333;

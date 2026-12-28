@@ -8,7 +8,7 @@ namespace crt
     void Presenter::attach( ID3D11Device* device, HWND hwnd )
     {
         m_device.copy_from( device );
-        auto                         dxgiDevice = m_device.as<IDXGIDevice1>();
+        const winrt::com_ptr<IDXGIDevice1> dxgiDevice = m_device.as<IDXGIDevice1>();
         winrt::com_ptr<IDXGIAdapter> adapter;
         check_hresult( dxgiDevice->GetAdapter( adapter.put() ) );
         winrt::com_ptr<IDXGIFactory2> factory;
@@ -32,7 +32,7 @@ namespace crt
         desc.Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
         check_hresult( factory->CreateSwapChainForComposition( m_device.get(), &desc, nullptr, m_swapChain.put() ) );
 
-        auto waitable = m_swapChain.as<IDXGISwapChain2>();
+        const winrt::com_ptr<IDXGISwapChain2> waitable = m_swapChain.as<IDXGISwapChain2>();
         check_hresult( waitable->SetMaximumFrameLatency( 1 ) );
         m_frameSlot = waitable->GetFrameLatencyWaitableObject();
 

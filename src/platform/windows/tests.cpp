@@ -1,5 +1,7 @@
 // The checks and measurements run from the command line.
 #include "platform/windows/app.h"
+
+#include <functional>
 #include "core/chroma.h"
 
 namespace crt
@@ -190,7 +192,7 @@ namespace crt
                 MapWindowPoints( target, nullptr, reinterpret_cast<POINT*>( &client ), 2 );
                 const POINT middle{ ( client.left + client.right ) / 2, ( client.top + client.bottom ) / 2 };
 
-                auto dragOnto = [&]( HWND window, POINT from )
+                const std::function<bool( HWND, POINT )> dragOnto = [&]( HWND window, POINT from )
                 {
                     std::atomic<bool> done    = false;
                     bool              dragged = false;
@@ -287,7 +289,8 @@ namespace crt
                 FILETIME kernel;
                 FILETIME user;
                 GetProcessTimes( GetCurrentProcess(), &created, &exited, &kernel, &user );
-                auto value = []( FILETIME t ) { return double( ( ULONGLONG( t.dwHighDateTime ) << 32 ) | t.dwLowDateTime ) * 1e-7; };
+                const std::function<double( FILETIME )> value = []( FILETIME t )
+                { return double( ( ULONGLONG( t.dwHighDateTime ) << 32 ) | t.dwLowDateTime ) * 1e-7; };
                 return value( kernel ) + value( user );
             }
 
@@ -359,7 +362,7 @@ namespace crt
             }
             const std::wstring          file  = L"zz-unit-test.json";
             const std::filesystem::path path  = unitsFolder() / file;
-            auto                        write = [&path]( const char* text ) { std::ofstream( path, std::ios::binary | std::ios::trunc ) << text; };
+            const std::function<void( const char* )> write = [&path]( const char* text ) { std::ofstream( path, std::ios::binary | std::ios::trunc ) << text; };
             write( R"({"name": "test", "mask": {"type": "grille", "pitchMm": 0.8}, "inputs": ["rf"]})" );
             chooseUnit( file );
             run( 500 );
@@ -413,13 +416,13 @@ namespace crt
             bool pass = chosen && reloaded && kept && genericAgain && shown == 1.0f && later == 0.0f && aboutUp && filled && restored;
             // A matching set takes the shape of the source: the green frame's with separate frames, and
             // otherwise whatever the window is made. The generic set puts the window back to 4:3.
-            auto shapeNow = []
+            const std::function<double()> shapeNow = []
             {
                 RECT r;
                 GetWindowRect( app.m_hwnd, &r );
                 return double( r.right - r.left ) / ( r.bottom - r.top );
             };
-            auto screenShape = [] { return double( app.m_tube.m_widthMm ) / app.m_tube.m_heightMm; };
+            const std::function<double()> screenShape = [] { return double( app.m_tube.m_widthMm ) / app.m_tube.m_heightMm; };
             app.m_lockAspect = true;
             setSeparateFrames( true );
             chooseUnit( L"default.json" );
@@ -716,11 +719,12 @@ namespace crt
             pass = pass && toRgb && putBack;
             // Shaking wears the set; carrying it steadily across does not; a reset mends it. The window
             // is really moved, as if dragged.
-            auto carry   = []( int x, int y ) { SetWindowPos( app.m_hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE ); };
+            const std::function<void( int, int )> carry = []( int x, int y )
+            { SetWindowPos( app.m_hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE ); };
             app.m_sizing = true;
             app.m_shake  = {};
             // A faster drag wobbles the picture more.
-            auto wobbleAt = [&carry]( int step )
+            const std::function<float( int )> wobbleAt = [&carry]( int step )
             {
                 app.m_disturbance = app.m_dragSpeed = 0;
                 for ( int i = 0; i < 10; ++i )
@@ -798,7 +802,7 @@ namespace crt
             const bool trueSized =
                 !( desk.dwFlags & MONITORINFOF_PRIMARY ) || std::abs( sized.right - sized.left - std::lround( app.m_tube.m_widthMm * across / 800.0 ) ) <= 1;
             // No resize handle at true size.
-            auto leftEdge = []
+            const std::function<int()> leftEdge = []
             {
                 RECT r;
                 GetWindowRect( app.m_hwnd, &r );
@@ -862,7 +866,7 @@ namespace crt
             LARGE_INTEGER start;
             LARGE_INTEGER stop;
             QueryPerformanceFrequency( &frequency );
-            auto timeMoves = [&]( HWND window )
+            const std::function<std::pair<double, double>( HWND )> timeMoves = [&]( HWND window )
             {
                 RECT r;
                 GetWindowRect( window, &r );
@@ -887,8 +891,8 @@ namespace crt
             app.m_shotJpeg           = true;
             saved                    = saveScreenshot( beside, jpg ) && saved;
             app.m_shotJpeg           = false;
-            const auto source        = timeMoves( app.m_source.hwnd() );
-            const auto output        = timeMoves( app.m_hwnd );
+            const std::pair<double, double> source        = timeMoves( app.m_source.hwnd() );
+            const std::pair<double, double> output        = timeMoves( app.m_hwnd );
             FILE*      report        = nullptr;
             if ( _wfopen_s( &report, reportPath.c_str(), L"w" ) != 0 || !report )
             {
@@ -978,7 +982,7 @@ namespace crt
                     {
                         continue;
                     }
-                    const auto& s = app.m_samples;
+                    const std::vector<Sample>& s = app.m_samples;
                     fprintf( report, "  reaches the app    %s\n", spread( s, []( const Sample& a ) { return a.m_arrived - a.m_captured; } ).c_str() );
                     fprintf( report, "  wait before draw   %s\n", spread( s, []( const Sample& a ) { return a.m_drawStart - a.m_arrived; } ).c_str() );
                     fprintf( report, "  draw (CPU)         %s\n", spread( s, []( const Sample& a ) { return a.m_drawEnd - a.m_drawStart; } ).c_str() );
@@ -1066,7 +1070,7 @@ namespace crt
             }
             BYTE  alpha    = 0;
             DWORD affinity = 0;
-            auto  opacity  = [&alpha]( HWND window )
+            const std::function<int( HWND )> opacity  = [&alpha]( HWND window )
             {
                 alpha = 0;
                 GetLayeredWindowAttributes( window, nullptr, &alpha, nullptr );
@@ -1124,7 +1128,7 @@ namespace crt
             HWND snapped = CreateWindowExW( 0, L"STATIC", L"snapped app", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 380, 40, 320, 200, nullptr, nullptr,
                                             GetModuleHandleW( nullptr ), nullptr );
             app.m_source.attach( snapped );
-            auto check = [&]( const char* name, auto act )
+            const std::function<void( const char*, const std::function<void()>& )> check = [&]( const char* name, const std::function<void()>& act )
             {
                 SetForegroundWindow( other );
                 run( 500 );
@@ -1277,8 +1281,8 @@ namespace crt
             const POINT inside{ ( client.left + client.right ) / 2, ( client.top + client.bottom ) / 2 };
             const POINT title{ inside.x, client.top - 10 };
             HWND        named   = nullptr;
-            const auto  content = snapTargetAt( inside, &named );
-            const auto  whole   = snapTargetAt( title );
+            const std::optional<RECT> content = snapTargetAt( inside, &named );
+            const std::optional<RECT> whole   = snapTargetAt( title );
             DestroyWindow( window );
 
             const bool contentOk = content && EqualRect( &*content, &client ) && named == window;

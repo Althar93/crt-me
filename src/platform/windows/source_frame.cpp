@@ -4,6 +4,7 @@
 #include <winrt/base.h>
 
 #include <algorithm>
+#include <functional>
 
 namespace crt
 {
@@ -36,9 +37,9 @@ namespace crt
         // First the dark line, then the green over it.
         template <class F> void framing( int width, int height, int b, int dpi, F f )
         {
-            auto px = [dpi]( int value ) { return MulDiv( value, dpi, 96 ); };
+            const std::function<int( int )> px = [dpi]( int value ) { return MulDiv( value, dpi, 96 ); };
             // A band of the given thickness just outside the source.
-            auto ring = [&]( int inner, int outer, bool dark )
+            const std::function<void( int, int, bool )> ring = [&]( int inner, int outer, bool dark )
             {
                 const int a = b - outer;
                 const int z = b - inner;
@@ -147,7 +148,7 @@ namespace crt
         }
         m_aimedWhen = GetTickCount64();
         HWND window = nullptr;
-        if ( const auto target = snapTargetAt( at, &window ) )
+        if ( const std::optional<RECT> target = snapTargetAt( at, &window ) )
         {
             m_aimed = window;
             setArea( *target );
@@ -391,11 +392,11 @@ namespace crt
     {
         if ( message == WM_NCCREATE )
         {
-            auto self    = static_cast<SourceFrame*>( reinterpret_cast<CREATESTRUCTW*>( lparam )->lpCreateParams );
+            SourceFrame* self = static_cast<SourceFrame*>( reinterpret_cast<CREATESTRUCTW*>( lparam )->lpCreateParams );
             self->m_hwnd = hwnd;
             SetWindowLongPtrW( hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>( self ) );
         }
-        auto self = reinterpret_cast<SourceFrame*>( GetWindowLongPtrW( hwnd, GWLP_USERDATA ) );
+        SourceFrame* self = reinterpret_cast<SourceFrame*>( GetWindowLongPtrW( hwnd, GWLP_USERDATA ) );
         return self ? self->handle( message, wparam, lparam ) : DefWindowProcW( hwnd, message, wparam, lparam );
     }
 

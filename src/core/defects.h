@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <utility>
 
 namespace crt
@@ -50,7 +51,7 @@ namespace crt
     inline Defects withWear( Defects d, float wear )
     {
         const Defects wrecked{ 2.4f, 1.4f, 0.05f, 0.55f, 0.022f, 0.018f, 0.08f, 1.2f, 0.35f, 0.3f, 0.35f };
-        auto          toward = [wear]( float from, float to ) { return from + wear * std::max( to - from, 0.0f ); };
+        const std::function<float( float, float )> toward = [wear]( float from, float to ) { return from + wear * std::max( to - from, 0.0f ); };
         d.m_convergenceMm    = toward( d.m_convergenceMm, wrecked.m_convergenceMm );
         d.m_defocus          = toward( d.m_defocus, wrecked.m_defocus );
         d.m_breathing        = toward( d.m_breathing, wrecked.m_breathing );
@@ -92,8 +93,10 @@ namespace crt
                 m_started = true;
                 return false;
             }
-            for ( auto [axis, now] : { std::pair<Axis*, int>{ &m_x, left }, { &m_y, top } } )
+            for ( const std::pair<Axis*, int>& move : { std::pair<Axis*, int>{ &m_x, left }, { &m_y, top } } )
             {
+                Axis* const axis = move.first;
+                const int   now  = move.second;
                 const int step = now - axis->m_at;
                 const int way  = step > 0 ? 1 : step < 0 ? -1 : 0;
                 if ( way && axis->m_way && way != axis->m_way )
@@ -209,7 +212,7 @@ namespace crt
         }
         // The gun's current, 1 being all it can pass: space-charge limited, so it rises faster than
         // the bias falls.
-        auto current = []( double at )
+        const std::function<double( double )> current = []( double at )
         { return std::pow( 1.0 - std::exp( -at / kBiasSeconds ), 2.4 ) * std::exp( -std::max( at - kGunHoldSeconds, 0.0 ) / kGunSeconds ); };
         // The high voltage is the charge left on the tube, so it has to be followed step by step.
         double           anode = 1.0;
@@ -221,7 +224,8 @@ namespace crt
         const double voltage = std::max( anode, 0.1 );
         const double beam    = current( t );
         // A scan coil's deflection is its current, over the root of the voltage the beam was given.
-        auto scan      = [&]( double seconds ) { return float( std::exp( -std::max( t - kScanHoldSeconds, 0.0 ) / seconds ) / std::sqrt( voltage ) ); };
+        const std::function<float( double )> scan = [&]( double seconds )
+        { return float( std::exp( -std::max( t - kScanHoldSeconds, 0.0 ) / seconds ) / std::sqrt( voltage ) ); };
         s.m_width      = scan( kLineSeconds );
         s.m_height     = scan( kFieldSeconds );
         s.m_brightness = float( std::exp( -t / kVideoSeconds ) );

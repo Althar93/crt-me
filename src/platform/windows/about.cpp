@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <functional>
 #include <cstring>
 #include <cwchar>
 
@@ -12,7 +13,7 @@ namespace crt
     std::vector<std::uint8_t> drawAboutCard( int width, int height, const std::wstring& lockHotkey, const std::wstring& screenshotHotkey )
     {
         // A shortcut from the settings, in capitals and padded to line up with the rest.
-        auto row = []( std::wstring keys, const wchar_t* does )
+        const std::function<std::wstring( std::wstring, const wchar_t* )> row = []( std::wstring keys, const wchar_t* does )
         {
             CharUpperBuffW( keys.data(), DWORD( keys.size() ) );
             keys.resize( std::max<size_t>( keys.size() + 1, 12 ), L' ' );

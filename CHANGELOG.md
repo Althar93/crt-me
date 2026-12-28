@@ -1,10 +1,12 @@
 # Changelog
 
-CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork. [How AI was used](README.md#made-with-ai).
+CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork. [How AI was used](README.md#disclaimer-made-with-ai).
 
 ## Unreleased
 
 - The Commodore 1702's overscan is now 0% across and 2% down, measured from a photograph, instead of an assumed 5%.
+- Colour and tint sliders (the set's own controls; not on RGB), and `--colour` and `--tint` for offline renders.
+- Offline renders now come out as the app's screenshots do: the same signal width, pixel detection and four-field capture.
 - A contrast slider, with the red, green and blue drive.
 - Unit files can round the corners of the picture, as a bezel does (`screen.cornerRadiusMm`) and bow its edges (`screen.edgeBowMm`); the Commodore 1702 does both.
 - The picture wobbles with any drag, in step with its speed. Before, slow movements left it still.

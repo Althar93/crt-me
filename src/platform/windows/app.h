@@ -319,6 +319,11 @@ namespace crt
         View      currentView();
         //! The average of several fields' pictures, in linear light.
         std::vector<std::uint8_t> blendFields( const std::vector<std::vector<std::uint8_t>>& fields, bool linear );
+        //! A still is taken as a camera would, with a shutter open over this many fields. The app's
+        //! screenshot and the offline renderer both take theirs this way, so that they come out alike.
+        constexpr int             kShotFields = 4;
+        //! The fields of a still, averaged, and opaque: as it looks over black.
+        std::vector<std::uint8_t> blendShot( const std::vector<std::vector<std::uint8_t>>& fields, bool linear );
         //! Draws fields one after another, as they follow each other on the set, and hands each to take.
         //! settle runs the first until the supply and trails are steady. Each later field moves them on by
         //! fieldSeconds; 0 leaves them, and the clock, where they are. gpuMs is that of the first.

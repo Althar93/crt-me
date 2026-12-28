@@ -167,6 +167,8 @@ float4 decodeMain(float4 position : SV_Position) : SV_Target
         float2 before = filtered ? setColour(x, line - 1) : idealColour(x, line - 1);
         uv = (uv + delayedSize * before) / (1.0 + delayedSize);
     }
+    const float colourControl = video.colourError.w;
+    uv *= colourControl;
     float r = y + uv.y / 0.877;
     float b = y + uv.x / 0.492;
     float g = (y - 0.299 * r - 0.114 * b) / 0.587;

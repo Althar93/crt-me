@@ -117,7 +117,7 @@ namespace crt
 
             void finish()
             {
-                for ( const auto& item : m_object.items() )
+                for ( const nlohmann::detail::iteration_proxy_value<Json::const_iterator>& item : m_object.items() )
                 {
                     if ( !m_known.count( item.key() ) )
                     {
@@ -246,7 +246,7 @@ namespace crt
             const wchar_t* words[4]{ L"rgb", L"svideo", L"composite", L"rf" };
             if ( json["inputs"].is_array() )
             {
-                for ( const auto& item : json["inputs"] )
+                for ( const Json& item : json["inputs"] )
                 {
                     unsigned bit = 0;
                     for ( int i = 0; i < 4; ++i )
@@ -292,7 +292,7 @@ namespace crt
             const wchar_t* words[4]{ L"pal", L"ntsc", L"c64", L"native" }; // as crt::Standard
             if ( json["signals"].is_array() )
             {
-                for ( const auto& item : json["signals"] )
+                for ( const Json& item : json["signals"] )
                 {
                     unsigned bit = 0;
                     for ( int i = 0; i < 4; ++i )
@@ -335,7 +335,7 @@ namespace crt
             return false;
         }
         // Three primaries in a line cannot make white.
-        const auto*  p    = t.m_phosphor;
+        const Chromaticity* p    = t.m_phosphor;
         const double area = ( p[1].m_x - p[0].m_x ) * ( p[2].m_y - p[0].m_y ) - ( p[2].m_x - p[0].m_x ) * ( p[1].m_y - p[0].m_y );
         if ( area < 0.02 && area > -0.02 )
         {

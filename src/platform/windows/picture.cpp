@@ -74,13 +74,7 @@ namespace crt
                 view.m_cropOrigin[0] = view.m_cropOrigin[1] = 0;
                 view.m_cropSize[0]                          = float( app.m_image.m_width );
                 view.m_cropSize[1]                          = float( app.m_image.m_height );
-                // The Default set is imagined to suit its source, so there the picture's shape is kept.
-                crt::Tube drawn = app.m_tube;
-                if ( drawn.m_fit == crt::Fit::Match )
-                {
-                    drawn.m_fit = crt::Fit::Keep;
-                }
-                keepProportions( view, double( app.m_image.m_width ) / app.m_image.m_height, drawn );
+                fitPictureFile( view, app.m_image.m_width, app.m_image.m_height, app.m_tube );
             }
             view.m_enlarged = sourceEnlargement();
             return view;
@@ -196,9 +190,7 @@ namespace crt
                 view.m_cropOrigin[0] = view.m_cropOrigin[1] = 0;
                 view.m_cropSize[0]                          = float( aboutWidth() );
                 view.m_cropSize[1]                          = float( app.m_settings.m_signalHeight );
-                crt::Tube drawn                             = app.m_tube;
-                drawn.m_fit                                 = crt::Fit::Keep; // the card is drawn for a 4:3 screen, whatever the set
-                keepProportions( view, 4.0 / 3.0, drawn );
+                fitCard( view, app.m_tube );
             }
             view.m_caption = !app.m_aboutSince && app.m_captionUntil != 0;
             retune( app, app.m_settings, app.m_unitFile, seconds(), view );
@@ -326,7 +318,7 @@ namespace crt
         static void drawPanel()
         {
             int        height = 0;
-            const auto chart  = drawChart( app.m_cpuTimes, app.m_gpuTimes, app.m_readoutText, height );
+            const std::vector<std::uint8_t> chart  = drawChart( app.m_cpuTimes, app.m_gpuTimes, app.m_readoutText, height );
             app.m_renderer.setChart( chart, UINT( kChartWidth ), UINT( height ) );
         }
 
@@ -465,7 +457,7 @@ namespace crt
             }
             LARGE_INTEGER frequency;
             QueryPerformanceFrequency( &frequency );
-            for ( auto sample = app.m_samples.rbegin(); sample != app.m_samples.rend(); ++sample )
+            for ( std::vector<Sample>::reverse_iterator sample = app.m_samples.rbegin(); sample != app.m_samples.rend(); ++sample )
             {
                 if ( sample->m_present == id && sample->m_shown == 0 )
                 {

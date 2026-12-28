@@ -23,7 +23,7 @@ namespace crt
 
     Image loadImage( const std::wstring& path )
     {
-        auto                              wic = factory();
+        const winrt::com_ptr<IWICImagingFactory> wic = factory();
         winrt::com_ptr<IWICBitmapDecoder> decoder;
         check_hresult( wic->CreateDecoderFromFilename( path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, decoder.put() ) );
         winrt::com_ptr<IWICBitmapFrameDecode> frame;
@@ -48,7 +48,7 @@ namespace crt
         const std::wstring extension = std::filesystem::path( path ).extension().wstring();
         const bool         jpeg      = _wcsicmp( extension.c_str(), L".jpg" ) == 0 || _wcsicmp( extension.c_str(), L".jpeg" ) == 0;
 
-        auto                       wic = factory();
+        const winrt::com_ptr<IWICImagingFactory> wic = factory();
         winrt::com_ptr<IWICStream> stream;
         check_hresult( wic->CreateStream( stream.put() ) );
         check_hresult( stream->InitializeFromFilename( path.c_str(), GENERIC_WRITE ) );

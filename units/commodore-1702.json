@@ -27,6 +27,11 @@
     "shape": "spherical",
     "radiusMm": 550
   },
+  "signals": [
+    "ntsc",
+    "pal",
+    "c64"
+  ],
   "inputs": [
     "svideo",
     "composite"
