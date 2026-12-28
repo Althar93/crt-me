@@ -11,6 +11,10 @@ source -> encoding -> cable -> decoder -> video amp -> electron guns -> deflecti
 
 Each stage distorts the picture in its own way, so each is a separate module in the model.
 
+The diagram shows where each part sits in a set, then follows the signal through CRT-me's shaders, with what each one simulates or emulates.
+
+![A side-on cutaway of a CRT, then a timeline of CRT-me's shader stages from source to eye, each with a drawing and its effects](images/pipeline.svg)
+
 ## 2. Signal
 
 | Connection | What is lost | Visible result |
@@ -75,7 +79,7 @@ Electrons pass through a thin aluminium film (which reflects light forward) and 
 | SMPTE C | .630 .340 | .310 .595 | .155 .070 |
 | EBU | .640 .330 | .290 .600 | .150 .060 |
 
-- **White point:** D65 in Western broadcast; about 9300 K (bluish) on Japanese and many consumer sets.
+- **White point:** D65 in Western broadcast; about 9300 K (bluish) on Japanese and many consumer sets. A set gets its white by how hard it drives each of the three guns.
 - **Saturation:** output stops rising linearly at high current density.
 - **Burn-in and wear:** uneven ageing leaves ghost images.
 
@@ -85,7 +89,7 @@ About 1 to 2 cm thick, refractive index about 1.5 to 1.57, often tinted to impro
 
 - **Parallax and refraction:** the image sits behind the front surface and shifts with viewing angle.
 - **Halation:** phosphor light hitting the front surface beyond the critical angle (asin(1/n), about 41 degrees at n = 1.53) reflects totally back to the phosphor layer and scatters again. For a flat slab of thickness t it first returns at radius 2t·tan(41°), about 1.7t. This gives a wide, soft glow around bright areas. Tinted glass suppresses it, because reflected light crosses the glass several times.
-- **Scatter inside the tube:** backscattered electrons land elsewhere and lift the black level.
+- **Scatter inside the tube:** backscattered electrons land elsewhere, on all three phosphors alike, and lift the black level.
 - **Front reflections:** the room reflects off the glass (about 4% uncoated), and ambient light also reflects diffusely off the phosphor, so an "off" screen looks grey, not black.
 
 ## 8. Transient behaviour

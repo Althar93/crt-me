@@ -35,8 +35,7 @@ FEATURES = {
     "flat, lit room": "--flat --room 2",
     "worn, burn-in": "--condition worn --burn-in --rolling",
     "effect off": "--off --buttons --caption off",
-    "no tone map": "--tonemap off --overscan",
-    "reinhard": "--tonemap 2",
+    "overscan": "--overscan",
 }
 
 

@@ -6,14 +6,13 @@ struct FrameLayoutParams
 {
     float4 crop;            // source region. xy: origin, zw: size (source pixels)
     float4 sizes;           // xy: source size, zw: signal size. In decodeMain x: samples per line
-    float4 target;          // xy: output size (in encodeMain x: samples per line), z: CRT enabled, w: unused
+    float4 target;          // xy: output size (in encodeMain x: samples per line), zw: unused
     float4 edge;            // x: reach of the black around the picture as it clears (mm, 0: solid black),
                             // y: unused, zw: share of the source region, across and down, that is source
     float4 overscan;        // x: share of the picture hidden at each side, y: at the top and bottom, zw: unused
     float4 lens;            // magnifying glass. xy: centre, z: radius (output pixels, 0: none), w: unused
-    float4 tone;            // x: hand out linear light (a reference render), y: tone map (0: none,
-                            // 1: Reinhard, 2: Khronos PBR Neutral), z: 1 / Reinhard's white point squared
-                            // (0: none), w: bloom sigma (output pixels, 0: none)
+    float4 tone;            // x: hand out linear light (a reference render) instead of tone mapping,
+                            // yz: unused, w: bloom sigma (output pixels, 0: none)
 };
 
 // The signal on the cable, and the set's circuits that decode it.
@@ -25,7 +24,7 @@ struct VideoParams
                             // w: encoder second colour cut-off (cycles per sample)
     float4 bands;           // x: luma cut-off, y: chroma cut-off (cycles per sample), zw: unused
     float4 rf;              // x: noise, y: ghost level, z: ghost delay (samples), w: sound beat level
-    float4 tuning;          // x: static, y: muted, z: IF cut-off (cycles per sample), w: unused
+    float4 tuning;          // x: static, y: muted, z: IF cut-off (cycles per sample), w: lettering to show
     float4 colourError;     // x: decoder phase error (radians), y: delayed line's size,
                             // z: delayed line's phase error (radians), w: the colour control (1: as sent)
     float4 colourFilter;    // the set's colour circuits. x: offset of the first weight,
@@ -47,6 +46,7 @@ struct GunParams
     float4 faults2;         // x: pincushion, y: tilt, z: hum, w: line jitter (picture widths)
     float4 power;           // x: raster width, y: raster height, z: brightness, w: degauss
     float4 collapse;        // switching off. x: glow, y: spread (mm), z: beams apart (mm), w: time (s)
+    float4 white;           // rgb: current of the red, green and blue guns at the set's white, w: unused
 };
 
 // The mask and the phosphors behind it.

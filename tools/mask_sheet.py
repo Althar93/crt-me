@@ -13,7 +13,7 @@ With --zoom it writes zoom-area.png (the same patch of screen at each size, its 
 and zoom-pixels.png (the pixels as they are, where moire would show), from grey as seen by default. Each
 size is given in output pixels per mask repeat, and "light" is the patch's mean brightness in linear
 light, which should hardly change with size.
-Changes to unit files show at once; changes to shaders or code need --build. Needs Pillow.
+Changes to unit files show at once; changes to shaders or code need --build. Needs NumPy and Pillow.
 """
 import argparse
 import json
@@ -22,7 +22,10 @@ import subprocess
 import sys
 import tempfile
 
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
+
+from sharpness import read_exr
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXE = ROOT / "build" / "Release" / "crt-me.exe"
@@ -75,20 +78,30 @@ def make_source(path):
     image.save(path)
 
 
+def encoded(light):
+    """Linear light as an sRGB picture."""
+    v = np.clip(light, 0, 1)
+    v = np.where(v <= 0.0031308, v * 12.92, 1.055 * v ** (1 / 2.4) - 0.055)
+    return Image.fromarray(np.round(v * 255).astype(np.uint8))
+
+
 def render(path, unit, scale, seen, source, temp, grain=0):
     """The set drawn at a number of pixels to a millimetre (fewer, if that would be too large)."""
     height_mm = unit.get("screen", {}).get("heightMm", 203)
     scale = min(scale, LARGEST / (height_mm * 4 / 3))
     height = round(height_mm * scale)
     width = height * 4 // 3
-    rendered = temp / "render.png"
+    # Without the tone map is the reference render, whose light is encoded here, clipped at white.
+    rendered = temp / ("render.png" if seen else "render.exr")
     # Everything that could differ from one run to the next is fixed here.
     subprocess.run([str(EXE), "--render", str(source), str(rendered), str(width), str(height),
                     "--unit", str(path), "--standard", "ntsc", "--input", "rgb", "--flat",
-                    "--no-halation", "--no-trails", "--grain", str(grain), "--condition", "faultless",
-                    *([] if seen else ["--tonemap", "off"])], check=True)
-    with Image.open(rendered) as image:
-        image = image.convert("RGB")
+                    "--no-halation", "--no-trails", "--grain", str(grain), "--condition", "faultless"], check=True)
+    if seen:
+        with Image.open(rendered) as opened:
+            image = opened.convert("RGB")
+    else:
+        image = encoded(read_exr(rendered))
     rendered.unlink()
     return image, scale
 

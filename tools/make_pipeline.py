@@ -18,9 +18,8 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "docs" / "images" / "pipe
 STAGES = [
     ("01_source", "Source", "Desktop pixels to video voltage", [
         ("Resample to the signal's lines and pixels", "s"),
+        ("Interlaced fields", "s"),
         ("Black outside the source", "p"),
-        ("The set's on-screen lettering", "p"),
-        ("Blanking while the input changes", "e"),
     ]),
     ("02_encode", "Encode", "RGB to a PAL or NTSC waveform (not on RGB)", [
         ("Luma and colour difference signals", "s"),
@@ -34,12 +33,20 @@ STAGES = [
         ("Colour bleed and ringing", "s"),
         ("Tint error, PAL delay line, Hanover bars", "s"),
         ("Static from an empty channel", "s"),
+        ("The set's colour and tint controls", "s"),
     ]),
-    ("04_beam", "Electron gun", "Voltage to beam current along each line", [
+    ("04_beam", "Video and electron gun", "Voltage to beam current along each line", [
+        ("The set's on-screen lettering", "s"),
+        ("Blanking while the input changes", "e"),
         ("Video amplifier softening", "s"),
+        ("Contrast and red, green and blue drive", "s"),
         ("Gun gamma (2.4)", "s"),
         ("Horizontal spot size", "s"),
         ("Softer focus toward the sides", "s"),
+        ("White balance: how hard each gun is driven", "s"),
+        ("Brightness limiter", "s"),
+        ("Mains hum", "s"),
+        ("Dimmer while warming up", "s"),
     ]),
     ("05_mask", "Mask and phosphors", "Which parts of the screen can glow", [
         ("Slot mask, aperture grille or dot mask", "s"),
@@ -56,7 +63,6 @@ STAGES = [
     ("07_deflection", "Deflection", "Where the raster is drawn", [
         ("Picture swells when bright", "s"),
         ("Pincushion, tilt and overscan", "s"),
-        ("Brightness limiter", "s"),
         ("Degauss ripple", "s"),
         ("Ripple when the window is moved", "e"),
     ]),
@@ -73,24 +79,20 @@ STAGES = [
         ("Phosphor saturation", "s"),
         ("Electron scatter lifting blacks", "s"),
         ("Colour drift from mask doming", "s"),
-        ("Phosphor grain", "e"),
-    ]),
-    ("11_effects", "Whole-screen effects", "Changes to all the light given off", [
-        ("Mains hum", "s"),
         ("Colour patches while degaussing", "s"),
-        ("Switch-off collapse and afterglow", "s"),
+        ("Phosphor grain", "e"),
         ("Rolling scan", "e"),
     ]),
-    ("12_controls", "Overlay controls", "Not part of the television", [
-        ("Move and resize handles", "p"),
+    ("11_effects", "Switching off", "What the screen shows as the set dies", [
+        ("Switch-off collapse and afterglow", "s"),
     ]),
     ("13_output", "Output", "Light from the face to your monitor", [
-        ("Phosphor colours and white point", "s"),
+        ("Conversion to your monitor's colours", "p"),
         ("Tinted glass, room glare and reflections", "s"),
         ("Bloom", "e"),
         ("Tone map for brightness", "e"),
         ("Shadow around the set", "e"),
-        ("Buttons and magnifying glass", "p"),
+        ("Rounded corners and bowed edges of the bezel", "s"),
     ]),
 ]
 
@@ -227,14 +229,6 @@ def effects_art():
     return out + shape("M 53 -9 A 13 13 0 1 0 71 -9 M 62 -18 V -3", stroke=DARK, width=3)
 
 
-def controls_art():
-    """A window frame with a move grip."""
-    out = rect(-78, -40, 156, 80, "none", "#d9822b", extra='stroke-width="2"')
-    out += "".join(rect(x - 5, y - 5, 10, 10, "#d9822b", "none") for x in (-78, 78) for y in (-40, 40))
-    out += rect(-24, -34, 48, 14, "#d9822b", "none", 3)
-    return out + "".join(oval(x, y, 1.5, 1.5, DARK, "none") for x in range(-16, 20, 8) for y in (-30, -24))
-
-
 def output_art():
     """You."""
     out = shape("M -66 0 Q 0 -54 66 0 Q 0 54 -66 0 Z", "#ffffff", DARK, 2.5)
@@ -243,7 +237,7 @@ def output_art():
 
 
 DRAWINGS = [source_art, encode_art, cable_art, gun_art, mask_art, supply_art, yoke_art,
-            halation_art, glass_art, screen_art, effects_art, controls_art, output_art]
+            halation_art, glass_art, screen_art, effects_art, output_art]
 
 
 def tag(x, y, number, name, to):
@@ -320,10 +314,9 @@ def draw():
         height = max(ROW, 74 + LINE * len(bullets(effects)))
         middle = y + height / 2
         centres.append(middle)
-        dashed = ' stroke-dasharray="6 4"' if shader == "12_controls" else ""
         out.append(f'<g transform="translate({ART} {middle})">{drawing()}</g>')
         out.append(shape(f"M {ART + 110} {middle} H {SPINE - 18}", stroke="#d0d7de"))
-        out.append(rect(CARD, y + 6, WIDTH - CARD - 20, height - 12, "#ffffff", "#d0d7de", 10, dashed))
+        out.append(rect(CARD, y + 6, WIDTH - CARD - 20, height - 12, "#ffffff", "#d0d7de", 10))
         out.append(oval(SPINE, middle, 17, 17, DARK, "none"))
         out.append(text(SPINE, middle + 5, shader[:2], 13, "#ffffff", 'text-anchor="middle" font-weight="bold"'))
         out.append(text(CARD + 18, y + 31, title, 16, extra='font-weight="bold"'))
@@ -356,7 +349,8 @@ def draw():
     y += 24
     for note in [
         "Numbers follow the shader files, the order of the journey. The program runs some steps differently:",
-        "05, 07, 09, 10, 11 and 12 are parts of the final pass (13); 06 and 08 prepare what that pass reads.",
+        "05, 07, 09, 10 and 11 serve the final pass (13); 06 and 08 prepare what it reads. There is no 12:",
+        "the overlay's own buttons and handles are not part of the television, and are left out.",
         "Drawings are schematic, not to scale. Many strengths are assumed rather than measured from a real set.",
     ]:
         head.append(text(20, y, note, 12, "#656d76"))

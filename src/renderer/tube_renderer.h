@@ -102,8 +102,10 @@ namespace crt
         VkPipeline m_haloEmissionPass{};
         VkPipeline m_haloPass{};
         VkPipeline m_tubePass{};
+        VkPipeline m_disabledPass{}; //!< in place of the tube pass with the CRT effect off
         VkPipeline m_fixedMaskPass{};
         VkPipeline m_linearTubePass{}; //!< to the screen's kind of image, and to floats
+        VkPipeline m_linearDisabledPass{};
 
         GpuImage m_signal;
         GpuImage m_wire;

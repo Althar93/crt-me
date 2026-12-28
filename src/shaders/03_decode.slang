@@ -135,7 +135,6 @@ float4 decodeMain(float4 position : SV_Position) : SV_Target
     const float delayedSize = video.colourError.y;
     const float delayedPhaseError = video.colourError.z;
     const float snow = video.tuning.x; // tuner static
-    const float2 lineAndRows = float2(frame.sizes.x, frame.sizes.w); // samples per line, signal lines
     float2 here = idealColour(x, line); // also what brightness is cleared of, below
 
     float y = received(x, line).r;
@@ -173,12 +172,10 @@ float4 decodeMain(float4 position : SV_Position) : SV_Target
     float b = y + uv.x / 0.492;
     float g = (y - 0.299 * r - 0.114 * b) / 0.587;
     float3 rgb = float3(r, g, b);
+    // With no colour burst to find, the set switches its colour off.
     if (snow > 0.0)
     {
-        // With no colour burst to find, the set switches its colour off. Its own lettering is
-        // added after the detector, so it stays readable.
-        float4 lettering = caption.SampleLevel(linearClamp, position.xy / lineAndRows, 0);
-        rgb = lerp(rgb, lerp(float3(tunerStatic(x, line)), lettering.rgb, lettering.a), snow);
+        rgb = lerp(rgb, float3(tunerStatic(x, line)), snow);
     }
     return float4(rgb, 1);
 }

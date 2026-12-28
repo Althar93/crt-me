@@ -165,7 +165,6 @@ namespace crt
             kMenuGrainHigh,
             kMenuBurnIn,
             kMenuTrueSize,
-            kMenuBrightOff,
             kMenuExposure,
             kMenuBloom,
             kMenuDrive,

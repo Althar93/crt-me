@@ -87,7 +87,7 @@ set(SHADER_OUT "")
 # Each entry point becomes a SPIR-V file of its own. The shifts give the constants, textures and
 # sampler the binding numbers the renderer uses (PassSet in src/renderer/gpu.cpp).
 set(SHADER_BINDINGS -fvk-b-shift 0 0 -fvk-t-shift 1 0 -fvk-s-shift 16 0)
-foreach(entry vsMain signalMain linesMain tubeMain haloEmissionMain haloMain encodeMain decodeMain
+foreach(entry vsMain signalMain linesMain tubeMain tubeMainDisabled haloEmissionMain haloMain encodeMain decodeMain
     supplyMain trailMain domeMain burnMain fixedMaskMain faceMain bloomAcrossMain bloomDownMain vsOverlay overlayMain)
   set(out "${CMAKE_BINARY_DIR}/shaders/${entry}.spv")
   set(stage fragment)

@@ -129,8 +129,8 @@ namespace crt
                m[0][2] * ( m[1][0] * m[2][1] - m[1][1] * m[2][0] );
     }
 
-    //! Linear phosphor light to linear sRGB, scaled so tube white just fits the display.
-    inline Matrix3 phosphorToSrgb( const Chromaticity ( &primary )[3], Chromaticity white )
+    //! Each primary's XYZ for one unit of luminance, one to a column.
+    inline Matrix3 primariesXyz( const Chromaticity ( &primary )[3] )
     {
         Matrix3 p{};
         for ( int c = 0; c < 3; ++c )
@@ -139,9 +139,14 @@ namespace crt
             p[1][c] = 1.0;
             p[2][c] = ( 1.0 - primary[c].m_x - primary[c].m_y ) / primary[c].m_y;
         }
-        // Scale each primary so that equal drive gives the white point (Cramer's rule).
+        return p;
+    }
+
+    //! The luminance each primary gives to make the white point (Cramer's rule).
+    inline std::array<double, 3> primaryScales( const Matrix3& p, Chromaticity white )
+    {
         const double w[3] = { white.m_x / white.m_y, 1.0, ( 1.0 - white.m_x - white.m_y ) / white.m_y };
-        double       scale[3];
+        std::array<double, 3> scale{};
         for ( int c = 0; c < 3; ++c )
         {
             Matrix3 replaced = p;
@@ -151,6 +156,34 @@ namespace crt
             }
             scale[c] = det( replaced ) / det( p );
         }
+        return scale;
+    }
+
+    //! The current each gun takes at the set's white, the largest being 1. No figure is to hand for
+    //! how much light each phosphor gives for its current, so D65 is taken as equal currents.
+    inline std::array<double, 3> gunBalance( const Chromaticity ( &primary )[3], Chromaticity white )
+    {
+        const Matrix3               p         = primariesXyz( primary );
+        const std::array<double, 3> wanted    = primaryScales( p, white );
+        const std::array<double, 3> reference = primaryScales( p, chromaticityOf( WhitePoint::D65 ) );
+        std::array<double, 3>       balance{};
+        for ( int c = 0; c < 3; ++c )
+        {
+            balance[c] = wanted[c] / reference[c];
+        }
+        const double largest = std::max( { balance[0], balance[1], balance[2] } );
+        for ( double& v : balance )
+        {
+            v /= largest;
+        }
+        return balance;
+    }
+
+    //! Linear phosphor light to linear sRGB, scaled so tube white just fits the display.
+    inline Matrix3 phosphorToSrgb( const Chromaticity ( &primary )[3], Chromaticity white )
+    {
+        const Matrix3               p     = primariesXyz( primary );
+        const std::array<double, 3> scale = primaryScales( p, white );
 
         constexpr Matrix3 xyzToSrgb{ { { 3.2406, -1.5372, -0.4986 }, { -0.9689, 1.8758, 0.0415 }, { 0.0557, -0.2040, 1.0570 } } };
         Matrix3           out{};
@@ -227,7 +260,7 @@ namespace crt
         int       m_grain        = 2;                 //!< emulated: uneven phosphor coating; off, low, medium, high
         bool      m_burnIn       = false;             //!< emulated and sped up: what stays on screen wears the phosphor
         bool      m_bloom        = true;              //!< emulated: with the tone map, a glow around bright spots
-        float     m_toneExposure = 8;                 //!< emulated: above 0, the light is scaled by this and tone mapped to suit the monitor
+        float     m_toneExposure = 8;                 //!< emulated: above 0; the light is scaled by this and tone mapped to suit the monitor
         float     m_exposure     = 1.0f;              //!< the light, scaled as a camera would, for matching photographs
         bool      m_curved       = true;
         bool      m_halation     = true;

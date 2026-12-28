@@ -7,7 +7,8 @@ float3 saturated(float3 drive)
     const float greenSaturation = screen.phosphor.x;
     const float blueSaturation = screen.phosphor.y;
     float3 k = float3(0.0, greenSaturation, blueSaturation);
-    return drive * (1.0 + k) / (1.0 + k * drive);
+    const float3 white = gun.white.rgb; // the current of each gun at full white
+    return drive * (1.0 + k * white) / (1.0 + k * drive);
 }
 
 // A bulging mask lets the beams land on their neighbours' phosphors. It is worst part of the way
@@ -19,7 +20,7 @@ float3 domed(float3 e, float2 uv)
         return e;
     float2 heat = dome.SampleLevel(linearClamp, uv, 0).rg;
     float side = uv.x - 0.5;
-    float amount = saturate(doming * max(heat.r - heat.g, 0.0) * sin(3.14159265 * saturate(2.0 * abs(side))));
+    float amount = saturate(doming * max(heat.r - heat.g, 0.0) * sin(PI * saturate(2.0 * abs(side))));
     return lerp(e, side > 0.0 ? e.brg : e.gbr, amount);
 }
 
@@ -47,8 +48,7 @@ float grain(float2 uv, float2 footprint)
         return 1.0;
     float2 mm = uv * pictureSize;
     float pixel = max(footprint.x * pictureSize.x, 0.01);
-    return 1.0 + strength * (mottle(mm, pixel, 0.7, 11.0) + mottle(mm, pixel, 0.25, 12.0)
-                               + mottle(mm, pixel, 0.11, 13.0));
+    return 1.0 + strength * (mottle(mm, pixel, 0.7, 11.0) + mottle(mm, pixel, 0.25, 12.0) + mottle(mm, pixel, 0.11, 13.0));
 }
 
 // What the screen does to the light at one place that stays the same from frame to frame, so that
@@ -116,13 +116,14 @@ float3 tube(float2 uv, float2 footprint, float4 mask)
         emission += beam * share / height;
     }
 
-    emission = domed(emission, uv);
+    emission = impurity(domed(emission, uv), uv) * rollingScanGain(uv);
     float mean = maskOpen();
     float3 lit = emission * mask.rgb * gain;
     // Worn phosphor gives less.
     if (burnIn > 0.0)
         lit *= 1.0 - burnIn * saturate(burn.SampleLevel(linearClamp, uv, 0).rgb);
     // Electrons bounced off the mask and the inside of the tube land anywhere, mask or no mask.
-    lit += scatter * current * mean * gain;
+    const float brightness = gun.power.z;
+    lit += scatter * current * limiterGain(current) * brightness * mean * gain;
     return lit * mask.a;
 }

@@ -20,8 +20,6 @@ namespace crt
         float m_kept[2]{ 1, 1 };      //!< share of that region, about its centre, that is source; the rest is black
         float m_enlarged  = 1;        //!< source pixels to one of the original picture, where it was found enlarged
         bool  m_linear    = false;    //!< a reference render: linear light, as four floats a pixel
-        float m_toneWhite = -1;       //!< tone map, with the light that comes out as full white; 0: no such
-                                      //! light (plain Reinhard); below 0: no tone map
         float      m_lens[3]{};       //!< magnified part of the picture: centre and radius (0: none)
         float      m_snow    = 0;     //!< how much of the picture is tuner static, which only the aerial input has
         float      m_muted   = 0;     //!< how far the set blanks the picture while it changes over
@@ -92,6 +90,7 @@ namespace crt
         float m_faults2[4];
         float m_power[4];
         float m_collapse[4];
+        float m_white[4];
     };
 
     //! The mask and the phosphors behind it.
@@ -167,9 +166,8 @@ namespace crt
         const float  smoothing = float( 1.0 - std::exp( -view.m_seconds / 0.06 ) );
         const float  fields    = float( view.m_seconds * signal.m_fieldsPerSecond );
         const double lumaHz    = connection == Connection::Rf ? signal.m_rfLumaHz : signal.m_lumaHz;
-        const bool   mapped    = settings.m_toneExposure > 0;
-        // Bloom goes with the tone map. Its sigma is 0.3 of a scanline, in output pixels.
-        const bool  bloomed    = mapped && settings.m_bloom && !view.m_linear && settings.m_enabled;
+        // Bloom goes with the tone map, so a reference render has neither. Its sigma is 0.3 of a scanline, in output pixels.
+        const bool  bloomed    = settings.m_bloom && !view.m_linear && settings.m_enabled;
         const float bloomSigma = bloomed ? 0.3f * float( height ) / float( settings.m_signalHeight ) : 0.0f;
         const bool  rowToLine  = sourceRowsPerLine( view, settings ) > 0;
         // Radiance of the room's light, relative to the tube's white.
@@ -182,16 +180,12 @@ namespace crt
         p.m_frame = {
             .m_crop   = { view.m_cropOrigin[0], view.m_cropOrigin[1], view.m_cropSize[0], view.m_cropSize[1] },
             .m_sizes  = { source.m_width, source.m_height, signalWidth, float( settings.m_signalHeight ) },
-            .m_target = { float( width ), float( height ), settings.m_enabled ? 1.0f : 0.0f },
+            .m_target = { float( width ), float( height ) },
             // Only a window can be seen through; a saved picture is black to its edges.
             .m_edge     = { view.m_shadow && settings.m_softEdge ? shadowWidthMm( tube ) : 0.0f, 0.0f, view.m_kept[0], view.m_kept[1] },
             .m_overscan = { settings.m_overscan ? tube.m_overscanAcross / 100 : 0.0f, settings.m_overscan ? tube.m_overscanDown / 100 : 0.0f },
             .m_lens     = { view.m_lens[0], view.m_lens[1], view.m_lens[2] },
-            .m_tone     = { view.m_linear ? 1.0f : 0.0f,
-                            mapped                  ? 2.0f
-                            : view.m_toneWhite >= 0 ? 1.0f
-                                                    : 0.0f,
-                            view.m_toneWhite > 0 ? 1.0f / ( view.m_toneWhite * view.m_toneWhite ) : 0.0f, bloomSigma },
+            .m_tone     = { view.m_linear ? 1.0f : 0.0f, 0.0f, 0.0f, bloomSigma },
         };
 
         p.m_video = {
@@ -213,7 +207,7 @@ namespace crt
             .m_drive = { settings.m_contrast * settings.m_drive[0] / 10000.0f, settings.m_contrast * settings.m_drive[1] / 10000.0f,
                          settings.m_contrast * settings.m_drive[2] / 10000.0f },
             // The tone map's exposure was chosen by eye for a set of 100 nits; others go by their own.
-            .m_light = { settings.m_exposure * ( mapped ? settings.m_toneExposure * tube.m_whiteNits / 100.0f : 1.0f ),
+            .m_light = { settings.m_exposure * ( view.m_linear ? 1.0f : settings.m_toneExposure * tube.m_whiteNits / 100.0f ),
                          // Interlaced: how far this field's lines lie below where progressive ones would.
                          settings.interlacing() ? ( view.m_field % 2 ? 0.25f : -0.25f ) : 0.0f,
                          // Rolling scan (emulated): depth, and one sweep every two seconds. Kept far below the
@@ -225,6 +219,14 @@ namespace crt
             .m_power    = { power.m_width, power.m_height, power.m_brightness, power.m_degauss },
             .m_collapse = { power.m_glow, power.m_radius, power.m_split, float( std::fmod( view.m_time, 1000.0 ) * signal.m_mainsHz / 50.0 ) },
         };
+
+        // How hard each gun is driven to make the set's white.
+        const Chromaticity          white = chromaticityOf( whitePointFor( tube, settings ) );
+        const std::array<double, 3> gun   = gunBalance( tube.m_phosphor, white );
+        for ( int c = 0; c < 3; ++c )
+        {
+            p.m_gun.m_white[c] = float( gun[c] );
+        }
 
         p.m_screen = {
             // Dots are on a triangular lattice, so both directions are counted in the same pitch.
@@ -262,12 +264,12 @@ namespace crt
             p.m_video.m_colourFilter[1] = float( taps.m_count );
             std::copy( taps.m_weight.begin(), taps.m_weight.end(), p.m_video.m_chromaTaps );
         }
-        const Matrix3 matrix = phosphorToSrgb( tube.m_phosphor, chromaticityOf( whitePointFor( tube, settings ) ) );
+        const Matrix3 matrix = phosphorToSrgb( tube.m_phosphor, white );
         for ( int row = 0; row < 3; ++row )
         {
             for ( int column = 0; column < 3; ++column )
             {
-                p.m_screen.m_colour[row][column] = float( matrix[row][column] );
+                p.m_screen.m_colour[row][column] = float( matrix[row][column] / gun[column] );
             }
         }
         return p;

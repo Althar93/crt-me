@@ -7,18 +7,19 @@
 // Windowed-sinc low-pass tap.
 float lowPass(int n, float cutoff, int reach)
 {
-    float x = 6.2831853 * cutoff * n;
-    float sinc = n == 0 ? 1.0 : sin(x) / x;
-    return 2.0 * cutoff * sinc * (0.5 + 0.5 * cos(3.14159265 * n / (reach + 1.0)));
+    const float x    = TWO_PI * cutoff * n;
+    const float sinc = n == 0 ? 1.0 : sin(x) / x;
+
+    return 2.0 * cutoff * sinc * (0.5 + 0.5 * cos(PI * n / (reach + 1.0)));
 }
 
 // Subcarrier angle. Only the fraction of a cycle matters.
 float subcarrier(int sampleIndex, int line)
 {
     const float cyclesPerSample = video.carrier.x;
-    const float fieldPhase = video.carrier.y;
-    const float linePhase = video.standard.x;
-    return 6.2831853 * frac((sampleIndex + 0.5) * cyclesPerSample + line * linePhase + fieldPhase);
+    const float fieldPhase      = video.carrier.y;
+    const float linePhase       = video.standard.x;
+    return TWO_PI * frac((sampleIndex + 0.5) * cyclesPerSample + line * linePhase + fieldPhase);
 }
 
 // PAL inverts the V component's phase on alternate lines. NTSC does not.
@@ -34,12 +35,15 @@ float3 sampleSource(int sampleIndex, int line, float width)
 {
     const int signalWidth = int(frame.sizes.z);
     float start = sampleIndex * width, end = start + width;
+    // Only the columns from 0 to signalWidth are visited: outside the picture is black, and adds nothing.
+    const int first = max(int(floor(start)), 0);
+    const int last  = min(int(ceil(end)), signalWidth);
+
     float3 sum = 0;
-    [loop] for (int column = int(floor(start)); column < int(ceil(end)); ++column)
+    [loop] for (int column = first; column < last; ++column)
     {
         float share = (min(end, column + 1.0) - max(start, float(column))) / width;
-        if (column >= 0 && column < signalWidth) // outside the picture is black
-            sum += share * source.Load(int3(column, line, 0)).rgb;
+        sum += share * source.Load(int3(column, line, 0)).rgb;
     }
     return sum;
 }

@@ -12,6 +12,7 @@
 //   fixedMaskMain               13_output   (only when the set or the window changes)
 //   faceMain, bloomAcrossMain, bloomDownMain    13_output   (with bloom only)
 //   tubeMain                    13_output, which calls 05, 07, 09, 10 and 11
+//   tubeMainDisabled            13_output, in its place with the CRT effect off
 // A part may only use what is included above it.
 
 #include "params.slang"

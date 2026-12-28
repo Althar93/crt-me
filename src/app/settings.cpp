@@ -289,6 +289,11 @@ namespace crt
             state.m_settings.m_white = WhiteChoice::D65;
         }
         visit( state, reader );
+        // Earlier versions could turn the tone map off, saved as no exposure.
+        if ( state.m_settings.m_toneExposure <= 0 )
+        {
+            state.m_settings.m_toneExposure = Settings{}.m_toneExposure;
+        }
         return true;
     }
 

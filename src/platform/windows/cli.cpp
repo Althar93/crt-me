@@ -152,7 +152,6 @@ namespace crt
                 const Image shown{ width, height, renderer.drawImage( width, height, view, tube, settings, gpuMs, true ) };
                 view.m_linear           = true;
                 settings.m_exposure     = 1;
-                settings.m_toneExposure = 0;
                 const Image raw{ width, height, renderer.drawImage( width, height, view, tube, settings, gpuMs, true ) };
 
                 const std::pair<double, double> measured = luminance( raw, true );
@@ -268,7 +267,6 @@ namespace crt
             bool            buttons = false;  // the corner buttons without the yellow frame
             bool            full    = false;  // drawn as when filling the screen
             float           lens[3]{};        // magnifying glass: centre and radius in pixels
-            float           toneWhite   = -1; // tone mapped, see View
             bool            oneField    = false;
             int             fieldCount  = 0;     // --fields; 0: one, or an interlaced picture's two
             bool            separate    = false; // each field to a file of its own, not averaged
@@ -280,20 +278,6 @@ namespace crt
                 if ( option == L"--exposure" && i + 1 < argc )
                 {
                     settings.m_exposure = float( _wtof( argv[++i] ) );
-                }
-                else if ( option == L"--tonemap" && i + 1 < argc && std::wstring( argv[i + 1] ) == L"off" )
-                {
-                    settings.m_toneExposure = 0; // the tube's own light
-                    ++i;
-                }
-                else if ( option == L"--tonemap" && i + 1 < argc && std::wstring( argv[i + 1] ) == L"neutral" )
-                {
-                    settings.m_toneExposure = 1; // --exposure says how far
-                    ++i;
-                }
-                else if ( option == L"--tonemap" && i + 1 < argc )
-                {
-                    toneWhite = std::max( float( _wtof( argv[++i] ) ), 0.0f );
                 }
                 else if ( option == L"--about" )
                 {
@@ -661,15 +645,9 @@ namespace crt
             {
                 view.m_linear           = true;
                 settings.m_enabled      = true;
-                settings.m_toneExposure = 0;
                 settings.m_softEdge     = false;
                 view.m_separateFrames   = false;
                 view.m_buttons          = 0;
-            }
-            view.m_toneWhite = toneWhite;
-            if ( toneWhite >= 0 )
-            {
-                settings.m_toneExposure = 0; // the other curve, asked for by name
             }
             view.m_time  = double( field ) / crt::signalFor( settings.m_standard ).m_fieldsPerSecond;
             double gpuMs = 0;

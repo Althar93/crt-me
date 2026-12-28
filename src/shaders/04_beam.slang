@@ -1,6 +1,32 @@
-// The electron gun, horizontally: video amplifier, gamma and spot width along each scanline.
+// The video stage and the electron gun: the set's own lettering and blanking, the amplifier, gamma,
+// the guns' strengths for white, what turns the beam up or down, and its width along each scanline.
 
 // ---- Pass 2: beam current along each scanline, one output column per screen column. ----
+
+// One sample of the video as the set sends it to its amplifier: blanked while it changes over,
+// with its own lettering laid on top.
+float3 video_(int i, int line, int samplesPerLine)
+{
+    const float muted = video.tuning.y;
+    const bool lettered = video.tuning.w > 0.5;
+    const float signalLines = frame.sizes.w;
+
+    float3 v = source.Load(int3(i, line, 0)).rgb * (1.0 - muted);
+    if (lettered)
+    {
+        const float2 at = float2((i + 0.5) / samplesPerLine, (line + 0.5) / signalLines);
+        const float4 lettering = caption.SampleLevel(linearClamp, at, 0);
+        v = lerp(v, lettering.rgb, lettering.a);
+    }
+    return v;
+}
+
+// The automatic brightness limiter: turns the beam down when the picture asks for too much.
+float limiterGain(float current)
+{
+    const float limiter = gun.faults.w;
+    return 1.0 / (1.0 + limiter * saturate((current - 0.3) / 0.7));
+}
 
 // The source's sample-and-hold signal after the video amplifier's Gaussian low-pass.
 float3 voltage(float u, int line)
@@ -22,7 +48,7 @@ float3 voltage(float u, int line)
     {
         float after = phi(float3((u - i - 1) / sigma)).x;
         if (i >= 0 && i < samplesPerLine) // else blanking
-            v += source.Load(int3(i, line, 0)).rgb * (before - after);
+            v += video_(i, line, samplesPerLine) * (before - after);
         before = after;
     }
     return v;
@@ -54,5 +80,15 @@ float4 linesMain(float4 position : SV_Position) : SV_Target
         current += weight * pow(max(voltage(u + t * sigma, line) * drive, 0.0), 2.4);
         total += weight;
     }
-    return float4(current / total, 1);
+    // What turns the beam up or down: the guns' balance for white, the limiter, mains ripple on the
+    // supply and how hot the cathodes are.
+    const float3 white = gun.white.rgb;
+    const float humDepth = gun.faults2.z;
+    const float time = gun.collapse.w; // seconds
+    const float brightness = gun.power.z;
+    const float down = (line + 0.5) / frame.sizes.w;
+    const float hum = 1.0 + humDepth * sin(TWO_PI * (down - 0.6 * time));
+    const float gain = limiterGain(load.Load(int3(0, 0, 0)).r) * hum * brightness;
+
+    return float4(current / total * white * gain, 1);
 }

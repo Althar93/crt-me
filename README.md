@@ -26,7 +26,7 @@ CRT-me was built with help from Claude, Anthropic's AI. I appreciate the fact th
 
 For clarity, my use case for this particular project has been as follows:
 
-1. **Code.** Used to write and refactor the code, under heavy orchestration.
+1. **Code.** Used to write and refactor the code, under heavy human orchestration & code reviews
 2. **Documents and diagrams.** Used to author & maintain the documentation, and to draw diagrams, both to show what the program does and as learning material, such as [How a CRT works](docs/01-crt-physics.md).
 3. **Testing.** Used to conduct comprehensive A/B comparisons ([`tools/ab.py`](tools/ab.py)), performance measurements with the built-in [benchmark](#test-card-and-benchmark) and regression tests ([`tools/regress.py`](tools/regress.py)).
 4. **TV units.** Used to iterate on unit parameters against reference footage (e.g. photographs) to converge on an authentic image. [TV units](docs/08-units.md) indicates where each figure comes from, including those that are only assumed.
@@ -179,6 +179,7 @@ I do not own a CRT yet, so I have only been able to calibrate the units against 
 - [Masks: every pattern, and how to set one](docs/07-masks.md)
 - [TV units: every figure and where it comes from](docs/08-units.md)
 - [How a CRT works](docs/01-crt-physics.md)
+- [The path of the signal, as a diagram](docs/images/pipeline.svg)
 - [Overlay architecture](docs/02-architecture.md)
 
 ## Licence

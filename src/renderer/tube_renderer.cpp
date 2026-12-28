@@ -58,6 +58,8 @@ namespace crt
         m_fixedMaskPass  = m_passes.pipeline( shader, "vsMain", "fixedMaskMain", VK_FORMAT_R16G16B16A16_SFLOAT );
         m_tubePass       = m_passes.pipeline( shader, "vsMain", "tubeMain", VK_FORMAT_B8G8R8A8_UNORM );
         m_linearTubePass = m_passes.pipeline( shader, "vsMain", "tubeMain", VK_FORMAT_R32G32B32A32_SFLOAT );
+        m_disabledPass       = m_passes.pipeline( shader, "vsMain", "tubeMainDisabled", VK_FORMAT_B8G8R8A8_UNORM );
+        m_linearDisabledPass = m_passes.pipeline( shader, "vsMain", "tubeMainDisabled", VK_FORMAT_R32G32B32A32_SFLOAT );
 
         // Kept in ordinary memory until the room is first lit. Half floats hold a Radiance picture's
         // eight bits of precision, and take half the memory.
@@ -147,13 +149,14 @@ namespace crt
     {
         const std::uint32_t width  = targets.m_width;
         const std::uint32_t height = targets.m_height;
-        const FrameParams   p      = frameParams( input, tube, settings, { targets.m_pictureWidth, targets.m_pictureHeight, m_roomMean }, width, height );
+        FrameParams         p      = frameParams( input, tube, settings, { targets.m_pictureWidth, targets.m_pictureHeight, m_roomMean }, width, height );
         // The signal-rate passes and bloom have values of their own to work out.
         const Signal        signal      = signalFor( settings.m_standard );
         const bool          encoded     = p.m_video.m_carrier[2] != float( Connection::Rgb );
         const std::uint32_t lineSamples = encoded ? signal.m_samplesPerLine : settings.m_signalWidth;
         const bool          bloomed     = p.m_frame.m_tone[3] > 0;
         m_timer                         = targets.m_timer;
+        p.m_video.m_tuning[3]           = targets.m_lettering != VK_NULL_HANDLE ? 1.0f : 0.0f;
 
         // The scanlines, face and bloom are the large images: their format and the pipelines to match.
         const int      high  = settings.m_highQuality ? 1 : 0;
@@ -196,8 +199,24 @@ namespace crt
                 video = m_decoded.view();
                 m_passes.constants( commands, &p );
             }
-            pass( commands, Stage::Lines, m_linesPass[high], video, m_lines );
-            last = m_lines.view();
+            // The limiter goes by what the supply last saw.
+            const bool supplyFresh = !m_load[0].image();
+            ensure( commands, m_load[0], 1, 1 );
+            ensure( commands, m_load[1], 1, 1 );
+            pass( commands, Stage::Lines, m_linesPass[high], video, m_lines, VK_NULL_HANDLE, m_load[m_loadIndex].view() );
+            const VkImageView beam = m_lines.view();
+            m_loadIndex ^= 1;
+            pass( commands, Stage::Supply, m_supplyPass, beam, m_load[m_loadIndex], m_load[m_loadIndex ^ 1].view() );
+            current = m_load[m_loadIndex].view();
+            if ( supplyFresh )
+            {
+                // The first frame draws its lines again, limited by what it has just measured.
+                m_passes.bind( 0, video );
+                m_passes.bind( 1, VK_NULL_HANDLE );
+                m_passes.bind( 2, current );
+                m_passes.draw( commands, m_linesPass[high], m_lines.view(), m_lines.width(), m_lines.height() );
+            }
+            last = beam;
 
             if ( settings.m_trails || settings.m_faintTail )
             {
@@ -207,11 +226,6 @@ namespace crt
                 pass( commands, Stage::Trails, m_trailPass, last, m_trail[m_trailIndex], m_trail[m_trailIndex ^ 1].view() );
                 last = m_trail[m_trailIndex].view();
             }
-            ensure( commands, m_load[0], 1, 1 );
-            ensure( commands, m_load[1], 1, 1 );
-            m_loadIndex ^= 1;
-            pass( commands, Stage::Supply, m_supplyPass, last, m_load[m_loadIndex], m_load[m_loadIndex ^ 1].view() );
-            current = m_load[m_loadIndex].view();
             if ( settings.m_doming )
             {
                 // Heat in the mask over a coarse grid; it takes a few seconds to come and go.
@@ -223,7 +237,7 @@ namespace crt
                 stage.m_screen.m_wear[0] = m_domeFresh ? 1.0f : float( 1.0 - std::exp( -input.m_seconds / 3.0 ) );
                 m_domeFresh     = false;
                 m_passes.constants( commands, &stage );
-                pass( commands, Stage::Doming, m_domePass, last, m_dome[m_domeIndex], m_dome[m_domeIndex ^ 1].view(), current );
+                pass( commands, Stage::Doming, m_domePass, beam, m_dome[m_domeIndex], m_dome[m_domeIndex ^ 1].view(), current );
                 m_passes.constants( commands, &p );
             }
             else
@@ -246,7 +260,7 @@ namespace crt
                     stage.m_screen.m_wear[1] = float( 1.0 - std::exp( -m_burnWaited / 90.0 ) );
                     m_burnWaited    = 0;
                     m_passes.constants( commands, &stage );
-                    pass( commands, Stage::BurnIn, m_burnPass, last, m_burn[m_burnIndex], m_burn[m_burnIndex ^ 1].view() );
+                    pass( commands, Stage::BurnIn, m_burnPass, beam, m_burn[m_burnIndex], m_burn[m_burnIndex ^ 1].view() );
                     m_passes.constants( commands, &p );
                 }
             }
@@ -278,7 +292,10 @@ namespace crt
         m_passes.bind( 0, last );
         m_passes.bind( 1, halo );
         m_passes.bind( 2, current );
-        m_passes.draw( commands, targets.m_format == VK_FORMAT_B8G8R8A8_UNORM ? m_tubePass : m_linearTubePass, targets.m_output, width, height );
+        const bool       screenKind = targets.m_format == VK_FORMAT_B8G8R8A8_UNORM;
+        const VkPipeline tubePass   = screenKind ? m_tubePass : m_linearTubePass;
+        const VkPipeline offPass    = screenKind ? m_disabledPass : m_linearDisabledPass;
+        m_passes.draw( commands, settings.m_enabled ? tubePass : offPass, targets.m_output, width, height );
         if ( m_timer )
         {
             m_timer->mark( commands, std::uint32_t( Stage::Tube ) );

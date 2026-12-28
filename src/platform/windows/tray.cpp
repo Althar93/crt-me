@@ -200,13 +200,8 @@ namespace crt
                                         } );
                             tray.item( kMenuBurnIn, L"Burn-in (emulated, sped up)", s.m_burnIn );
                             tray.item( kMenuRollingScan, L"Rolling scan (emulated)", s.m_rollingScan );
-                            tray.group( L"Brightness (emulated)",
-                                        [&]
-                                        {
-                                            tray.item( kMenuExposure, L"Tone mapped, exposure slider\u2026", s.m_toneExposure > 0 );
-                                            tray.item( kMenuBrightOff, L"Off: the tube's own light", s.m_toneExposure == 0 );
-                                        } );
-                            tray.item( kMenuBloom, L"Bloom, with the tone map (emulated)", s.m_bloom, s.m_toneExposure > 0 );
+                            tray.item( kMenuExposure, L"Brightness (emulated)\u2026", false );
+                            tray.item( kMenuBloom, L"Bloom (emulated)", s.m_bloom );
                             tray.item( kMenuSoftEdge, L"Shadow around the set (emulated)", s.m_softEdge );
                             tray.line();
                             tray.item( 0, L"Rendering quality", false, false );
@@ -339,9 +334,6 @@ namespace crt
                 break;
             case kMenuCrt:
                 app.m_settings.m_enabled = !app.m_settings.m_enabled;
-                break;
-            case kMenuBrightOff:
-                app.m_settings.m_toneExposure = 0;
                 break;
             case kMenuExposure:
                 showExposureSlider();

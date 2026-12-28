@@ -27,7 +27,9 @@ float4 haloEmissionMain(float4 position : SV_Position) : SV_Target
         }
     }
 
-    return float4(sum / 32.0 * maskMean(), 1);
+    // The glow comes from where the beams land, and only as the sweep lights it.
+    const float2 uv = (float2(texel) + 0.5) / haloSize;
+    return float4(impurity(sum / 32.0, uv) * rollingScanGain(uv) * maskMean(), 1);
 }
 
 [shader("fragment")]

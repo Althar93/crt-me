@@ -2,7 +2,9 @@
 
 // ---- State carried between frames. ----
 
-// Target 1x1: average beam current, smoothed as the high-voltage supply responds.
+// Target 1x1: the average beam current the picture asks for, smoothed as the high-voltage supply
+// responds, full white being 1. The limiter's cut is taken out again, so that it does not feed
+// back on itself.
 [shader("fragment")]
 float4 supplyMain(float4 position : SV_Position) : SV_Target
 {
@@ -12,7 +14,8 @@ float4 supplyMain(float4 position : SV_Position) : SV_Target
         for (int x = 0; x < 32; ++x)
             sum += dot(source.SampleLevel(linearClamp, float2((x + 0.5) / 32.0, (y + 0.5) / 24.0), 0).rgb, float3(1.0 / 3.0));
     float previous = second.Load(int3(0, 0, 0)).r;
-    return float4(lerp(previous, sum / 768.0, smoothing).xxx, 1);
+    const float atWhite = dot(gun.white.rgb, float3(1.0 / 3.0));
+    return float4(lerp(previous, sum / 768.0 / atWhite / limiterGain(previous), smoothing).xxx, 1);
 }
 
 // Emulated phosphor trails: what is still glowing from before.
@@ -42,7 +45,8 @@ float4 domeMain(float4 position : SV_Position) : SV_Target
             sum += dot(source.SampleLevel(linearClamp, uv, 0).rgb, float3(1.0 / 3.0));
         }
     float2 before = second.Load(int3(int2(cell), 0)).rg;
-    float2 now = float2(sum / 16.0, load.Load(int3(0, 0, 0)).r);
+    const float atWhite = dot(gun.white.rgb, float3(1.0 / 3.0));
+    float2 now = float2(sum / 16.0 / atWhite, load.Load(int3(0, 0, 0)).r);
     const float domeShare = screen.wear.x; // of this frame
     return float4(lerp(before, now, domeShare), 0, 1);
 }

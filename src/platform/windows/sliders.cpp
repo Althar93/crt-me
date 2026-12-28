@@ -151,10 +151,6 @@ namespace crt
 
         void showExposureSlider()
         {
-            if ( app.m_settings.m_toneExposure <= 0 ) // it was off
-            {
-                app.m_settings.m_toneExposure = crt::Settings{}.m_toneExposure;
-            }
             constexpr int kStops   = 16;
             constexpr int kPerStop = 10; // either way; slider positions
             const int     usual    = int( std::lround( std::log2( crt::Settings{}.m_toneExposure ) * kPerStop ) );

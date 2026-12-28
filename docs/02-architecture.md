@@ -20,9 +20,9 @@ The passes, in the order they run. Their entry points are pulled together by [`c
 |---|---|---|---|
 | Source | `01_source` | the picture resampled to the signal's samples and lines | always |
 | Encode, decode | `02_encode`, `03_decode` | the composite, S-Video or aerial signal, and the set's decoding of it | not on RGB |
-| Lines | `04_beam` | each scanline as the beam draws it across the output's width | always |
+| Lines | `04_beam` | each scanline's beam current across the output's width: blanking, the set's lettering, the guns' white balance, brightness, the limiter and mains hum | always |
+| Supply | `06_supply` | how much current the picture draws, which swells it and sets the limiter for the next frame | always |
 | Trails | `06_supply` | light left from earlier fields | with trails or the faint tail |
-| Supply | `06_supply` | the load on the set's supply, which sags and limits | always |
 | Doming | `06_supply` | heat in the mask | with doming |
 | Burn-in | `06_supply` | phosphor wear, once a second | with burn-in |
 | Halation | `08_halation` | light reflected inside the glass and back to the phosphor | with halation |

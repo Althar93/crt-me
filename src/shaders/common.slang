@@ -1,5 +1,8 @@
 // Shared helpers: the full-screen triangle, sRGB conversion, the normal distribution and noise.
 
+#define PI      (3.14159265)
+#define TWO_PI  (2.0 * PI)
+
 [shader("vertex")]
 float4 vsMain(uint id : SV_VertexID) : SV_Position
 {

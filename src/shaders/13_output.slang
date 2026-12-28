@@ -40,7 +40,6 @@ float3 pbrNeutral(float3 colour)
 // The light leaving the face at a point of it: phosphors, then the room on the glass.
 float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal, float4 mask)
 {
-    const bool curved           = optics.glass.z > 0.5;
     const bool halationOn       = optics.glass.w > 0.5;
     const float refractiveIndex = optics.glass.y;
 
@@ -64,12 +63,11 @@ float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal, f
             e += second.SampleLevel(linearClamp, uv, 0).rgb;
         }
 
-        e = impurity(e * screenGain(uv) * rollingScanGain(uv), uv);
     }
 
     if (glow > 0.0)
     {
-        e += afterglow(uv) * slotMask(uv, footprint) * gain;
+        e += afterglow(uv) * gun.white.rgb * slotMask(uv, footprint) * gain;
     }
 
     // The bezel hides what lies beyond its rounded corners.
@@ -95,7 +93,7 @@ float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal, f
         float cosIn = saturate(-dot(incoming, normal));
         float f0 = pow((refractiveIndex - 1.0) / (refractiveIndex + 1.0), 2.0);
         float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosIn, 5.0);
-        float3 mirrored = curved ? reflect(incoming, normal) : reflect(incoming, float3(0, 0, 1));
+        float3 mirrored = reflect(incoming, normal);
         colour += fresnel * roomRadiance(mirrored) * shown;
     }
 
@@ -114,6 +112,11 @@ void glassPoint(float2 pixel, out float2 uv, out float2 footprint, out float3 in
     const bool curved = optics.glass.z > 0.5;
     const float2 outputSize = frame.target.xy;
     float2 traced = phosphorPoint(pixel, incoming, normal);
+    // A faceplate shown flat mirrors the room as a flat one does.
+    if (!curved)
+    {
+        normal = float3(0, 0, 1);
+    }
     uv = curved ? traced : pixel / outputSize;
     footprint = curved ? max(abs(ddx(traced)) + abs(ddy(traced)), 1e-5) : 1.0 / outputSize;
 }
@@ -170,87 +173,106 @@ float4 bloomDownMain(float4 position : SV_Position) : SV_Target
 float4 screenPixel(float4 position, bool magnified)
 {
     const float2 outputSize = frame.target.xy;
-    const bool crtEnabled = frame.target.z > 0.5;
-    const bool linearOut = frame.tone.x > 0.5;
-    const float toneMap = frame.tone.y; // 0: none, 1: Reinhard, 2: Khronos PBR Neutral
-    const float invWhiteSquared = frame.tone.z;
-    const float bloomSigma = frame.tone.w;
+    const bool linearOut    = frame.tone.x > 0.5;
+    const float bloomSigma  = frame.tone.w;
 
     // Traced before any branch, because the derivatives need every pixel.
     float2 uv, footprint;
     float3 incoming, normal;
     glassPoint(position.xy, uv, footprint, incoming, normal);
 
-    if (crtEnabled)
+    // With bloom the face has been worked out already, for the blur to be taken from. Only
+    // under the magnifying glass is it worked out afresh, to come out sharp.
+    float3 colour;
+    if (bloomSigma <= 0.0 || magnified)
     {
-        // With bloom the face has been worked out already, for the blur to be taken from. Only
-        // under the magnifying glass is it worked out afresh, to come out sharp.
-        float3 colour;
-        if (bloomSigma <= 0.0 || magnified)
+        // The stored mask is for the pixel drawn, so under the glass it is worked out here.
+        float4 mask;
+        if (magnified)
         {
-            // The stored mask is for the pixel drawn, so under the glass it is worked out here.
-            float4 mask;
-            if (magnified)
-            {
-                mask = screenMask(uv, footprint);
-            }
-            else
-            {
-                mask = fixedMask.Load(int3(position.xy, 0));
-            }
-            colour = faceColour(uv, footprint, incoming, normal, mask);
+            mask = screenMask(uv, footprint);
         }
         else
         {
-            colour = face.Load(int3(position.xy, 0)).rgb;
+            mask = fixedMask.Load(int3(position.xy, 0));
         }
-        if (bloomSigma > 0.0)
-        {
-            colour = lerp(colour, spread.SampleLevel(linearClamp, position.xy / outputSize, 0).rgb, bloomShare);
-        }
-        if (linearOut)
-            return float4(colour, 1.0);
-        if (toneMap > 1.5)
-            colour = pbrNeutral(max(colour, 0.0));
-        else if (toneMap > 0.5)
-        {
-            // Reinhard's curve, taken from the brightest channel and applied to all three, so that
-            // the hue stays as it was. invWhiteSquared is one over the square of the white point.
-            float high = max(max(colour.r, colour.g), colour.b);
-            colour *= (1.0 + high * invWhiteSquared) / (1.0 + max(high, 0.0));
-        }
-        float alpha = shadowAlpha(uv);
-        return float4(linearToSrgb(colour) * alpha, alpha); // premultiplied
+
+        colour = faceColour(uv, footprint, incoming, normal, mask);
+    }
+    else
+    {
+        colour = face.Load(int3(position.xy, 0)).rgb;
     }
 
-    // CRT off: show the source region, scaled to the window, with any lettering over it.
-    const float2 cropOrigin = frame.crop.xy;
-    const float2 cropSize = frame.crop.zw;
-    const float2 sourceSize = frame.sizes.xy;
-    const float2 kept = frame.edge.zw; // share of the region that is source
-    float2 at = cropOrigin + position.xy / outputSize * cropSize;
-    float3 shown = 0;
-    if (!(any(at < 0.0) || any(at >= sourceSize) || any(abs(at - cropOrigin - 0.5 * cropSize) > 0.5 * cropSize * kept)))
-        shown = source.SampleLevel(linearClamp, at / sourceSize, 0).rgb;
-    float4 lettering = caption.SampleLevel(linearClamp, position.xy / outputSize, 0);
-    return float4(lerp(shown, lettering.rgb, lettering.a), 1);
+    // Mix bloom
+    if (bloomSigma > 0.0)
+    {
+        colour = lerp(colour, spread.SampleLevel(linearClamp, position.xy / outputSize, 0).rgb, bloomShare);
+    }
+
+    // Raw linear (HDR) vs. tone-mapped (LDR) output
+    if (linearOut)
+    {
+        return float4(colour, 1.0);
+    }
+    else
+    {
+        colour = pbrNeutral(max(colour, 0.0));
+    }
+
+    float alpha = shadowAlpha(uv);
+
+    return float4(linearToSrgb(colour) * alpha, alpha); // premultiplied
+}
+
+// The position in the picture that a pixel shows. Under a magnifying glass each pixel shows what is
+// a third as far from its middle.
+float4 lensPosition(float4 position, out bool magnified)
+{
+    const float2 lensCentre = frame.lens.xy;
+    const float lensRadius  = frame.lens.z;
+
+    magnified = length(position.xy - lensCentre) < lensRadius;
+    if (magnified)
+    {
+        position.xy = lensCentre + (position.xy - lensCentre) / 3.0;
+    }
+
+    return position;
 }
 
 // The picture. What the program draws over it is a separate pass: shaders/ui/overlay.slang.
 [shader("fragment")]
 float4 tubeMain(float4 position : SV_Position) : SV_Target
 {
-    // Under a magnifying glass each pixel shows what is a third as far from its middle. The
-    // picture is worked out there afresh, so mask and lines come out sharp.
-    const float2 lensCentre = frame.lens.xy;
-    const float lensRadius  = frame.lens.z;
-
-    bool magnified = length(position.xy - lensCentre) < lensRadius;
-    float4 shown = position;
-    if (magnified)
-    {
-        shown.xy = lensCentre + (position.xy - lensCentre) / 3.0;
-    }
+    // The picture under the glass is worked out there afresh, so mask and lines come out sharp.
+    bool magnified;
+    const float4 shown = lensPosition(position, magnified);
 
     return screenPixel(shown, magnified);
+}
+
+// In place of tubeMain with the CRT effect off: the source region, scaled to the window, with any
+// lettering over it.
+[shader("fragment")]
+float4 tubeMainDisabled(float4 position : SV_Position) : SV_Target
+{
+    bool magnified;
+    const float2 pixel      = lensPosition(position, magnified).xy;
+    const float2 outputSize = frame.target.xy;
+    const float2 cropOrigin = frame.crop.xy;
+    const float2 cropSize   = frame.crop.zw;
+    const float2 sourceSize = frame.sizes.xy;
+    const float2 kept       = frame.edge.zw; // share of the region that is source
+    const float2 at         = cropOrigin + pixel / outputSize * cropSize;
+
+    float3 shown = 0;
+    if (!(any(at < 0.0) || any(at >= sourceSize) || any(abs(at - cropOrigin - 0.5 * cropSize) > 0.5 * cropSize * kept)))
+    {
+        shown = source.SampleLevel(linearClamp, at / sourceSize, 0).rgb;
+    }
+
+    const float4 lettering = caption.SampleLevel(linearClamp, pixel / outputSize, 0);
+
+    return float4(lerp(shown, lettering.rgb, lettering.a), 1);
 }
