@@ -269,7 +269,7 @@ float4 marks(float4 position)
     // The test pattern and the move mode's border belong to the picture, so under the glass they
     // are magnified with it.
     float fromLens = length(position.xy - lens.xy);
-    float2 shown = fromLens < lens.z ? lens.xy + (position.xy - lens.xy) / 3.0 : position.xy;
+    float2 shown = fromLens < lens.z ? lens.xy + (position.xy - lens.xy) / 6.0 : position.xy;
     float4 pixel = 0; // nothing drawn yet
     float2 inset = min(shown, target.xy - shown);
     if (target.w > 0.5)

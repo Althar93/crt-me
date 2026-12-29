@@ -274,7 +274,7 @@ namespace crt
                 const double perMm = pixelsPerMm( app.m_monitor );
                 lens[0]            = float( cursor.x - r.left );
                 lens[1]            = float( cursor.y - r.top );
-                lens[2]            = float( perMm > 0 ? kLensRadiusMm * perMm : scaled( 76 ) ); // 2 cm at Windows' 96 dpi
+                lens[2]            = float( perMm > 0 ? kLensRadiusMm * perMm : scaled( 152 ) ); // 4 cm at Windows' 96 dpi
             }
             if ( std::equal( lens, lens + 3, app.m_lens ) )
             {

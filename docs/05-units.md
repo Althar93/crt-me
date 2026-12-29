@@ -16,7 +16,7 @@ Every set CRT-me ships with, each figure it uses, and how far to trust it. The v
 
 A value marked *default* is not in the set's file and is the program's fallback: the built-in generic slot-mask set's, except that slot ends are square.
 
-**Units of the beam figures:** spot height is a Gaussian sigma in lines of a 240-line picture, spot width and amplifier softness in pixels of a 320-wide picture. They are shares of the screen, so the beam is the same size in millimetres whatever signal or source resolution is used. The exception is *Default*, an invented set taken to be built for the source: with *Native*, its beam figures count the source's own pixels and lines.
+**Units of the beam figures:** spot height is a Gaussian sigma in lines of a 240-line picture, spot width and amplifier softness in pixels of a 320-wide picture. They are shares of the screen, so the beam is the same size in millimetres whatever signal or source resolution is used. The exception is *Default*, an invented set taken to be built for the source: with *Native*, its beam figures count the source's own pixels and lines, except that on a slot mask the spot height is never under 0.15 of the slot pitch (assumed), so that lines much finer than the slots run together instead of beating with them.
 
 ## What is measured
 

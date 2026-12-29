@@ -6,6 +6,10 @@
 namespace crt
 {
 
+    //! The smallest beam spot of a set built for its source, as a share of its slot pitch: a spot has a
+    //! size of its own, however fine the source. Assumed.
+    constexpr float kLeastSpotPerSlot = 0.15f;
+
     void keepProportions( View& view, double sourceShape, const Tube& tube )
     {
         const double screen = double( tube.m_widthMm ) / tube.m_heightMm;
@@ -70,8 +74,11 @@ namespace crt
             const float down   = 240.0f / s.m_settings.m_signalHeight;
             s.m_tube.m_spotHorizontal *= across;
             s.m_tube.m_videoAmp *= across;
-            s.m_tube.m_spotDark *= down;
-            s.m_tube.m_spotBright *= down;
+            // Lines much finer than the slots run together, where they would beat with them.
+            // Only a slot mask has gaps across it to beat with.
+            const float leastSpot = tube.m_mask == Mask::Slot ? kLeastSpotPerSlot * tube.m_slotPitchMm * 240.0f / tube.m_heightMm : 0.0f; // in lines of 240
+            s.m_tube.m_spotDark   = std::max( s.m_tube.m_spotDark * down, leastSpot );
+            s.m_tube.m_spotBright = std::max( s.m_tube.m_spotBright * down, leastSpot );
         }
         return s;
     }

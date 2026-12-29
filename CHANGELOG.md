@@ -7,6 +7,8 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 - Less work for the graphics card: the source is averaged with fewer reads and its sRGB decoding left to the card, and the halation and bloom blurs take their samples two by two. The picture differs very slightly.
 - The halation blur's arithmetic is in half precision where the card supports it.
 - *High quality target* now covers the halation images too: without it they are packed into 32 bits a pixel where the card allows.
+- The magnifying glass is twice as wide, 4 cm in radius, and shows the picture six times as large rather than three.
+- On the *Default* unit with *Native*, the beam spot no longer shrinks without limit as the source gets finer: it stays at least 0.15 of the slot pitch tall (assumed). Fine lines now run together instead of beating with the slot mask in repeating bands.
 
 ## 0.8.2 (29 December 2026)
 

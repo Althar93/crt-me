@@ -64,7 +64,7 @@ namespace crt
         //! Parts of the window that can be grabbed.
         //! Narrow enough and the two ends of the row of buttons would meet.
         constexpr int    kSmallestWidth = 480;
-        constexpr double kLensRadiusMm  = 20; //!< of the magnifying glass, on the monitor
+        constexpr double kLensRadiusMm  = 40; //!< of the magnifying glass, on the monitor
 
         enum Button
         {

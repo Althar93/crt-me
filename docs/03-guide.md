@@ -28,7 +28,7 @@ Move the pointer over the picture to show them, and rest it on one to see its na
 |---|---|---|
 | Top left | Screenshot (camera) | Saves the picture beside `crt-me.exe`, as PNG or JPG |
 | Top left | Screenshot folder | Opens where they are saved |
-| Top left | Magnifying glass | On or off: a lens 2 cm in radius follows the pointer and shows the picture three times as large, phosphors and lines drawn afresh. It hides over the buttons and while locked, and is lit while on |
+| Top left | Magnifying glass | On or off: a lens 4 cm in radius follows the pointer and shows the picture six times as large, phosphors and lines drawn afresh. It hides over the buttons and while locked, and is lit while on |
 | Top left | Benchmark (bug) | Shows or hides the frame rate, latency, and GPU and CPU cost; lit while on |
 | Top right | TV unit (monitor) | The next set |
 | Top right | Source (arrow into a box) | Drag it onto a window or video; a plain click drops the source |

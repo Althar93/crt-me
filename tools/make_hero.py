@@ -50,12 +50,12 @@ def buttons(images, temp):
 
 
 def magnifier(images, temp):
-    """The magnifying glass over the card's lettering, its button lit. The radius is what 2 cm
+    """The magnifying glass over the card's lettering, its button lit. The radius is what 4 cm
     comes to on a 24 inch 1080p monitor."""
     rendered = temp / "lens.png"
     subprocess.run([str(EXE), "--render", str(ROOT / "testcards" / "c64-pal.png"), str(rendered), "960", "720",
                     "--unit", str(ROOT / "units" / "commodore-1702.json"), "--standard", "c64", "--input", "svideo",
-                    "--room", "0", "--buttons", "--lens", "690", "540", "72"], check=True)
+                    "--room", "0", "--buttons", "--lens", "690", "540", "144"], check=True)
     Image.open(rendered).convert("RGB").save(images / "magnifier.jpg", quality=95, subsampling=0)
 
 

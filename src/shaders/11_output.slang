@@ -288,7 +288,7 @@ float4 lensPosition(float4 position, out bool magnified)
     magnified = length(position.xy - lensCentre) < lensRadius;
     if (magnified)
     {
-        position.xy = lensCentre + (position.xy - lensCentre) / 3.0;
+        position.xy = lensCentre + (position.xy - lensCentre) / 6.0;
     }
 
     return position;

@@ -129,7 +129,7 @@ Move the mouse over the picture and buttons fade in at its top corners, in the s
 |---|---|---|
 | <img src="docs/images/button-screenshot.png" width="32" alt="Camera"> | Screenshot | Saves the picture beside `crt-me.exe`, as PNG or JPG. So does `Ctrl+Alt+P`, which can be changed in the settings file. |
 | <img src="docs/images/button-folder.png" width="32" alt="Folder"> | Screenshot folder | Opens the folder screenshots are saved in. |
-| <img src="docs/images/button-magnifier.png" width="32" alt="Magnifying glass"> | Magnifying glass | On or off: a lens, 2 cm in radius on the monitor, follows the pointer and shows the CRT picture three times as large. |
+| <img src="docs/images/button-magnifier.png" width="32" alt="Magnifying glass"> | Magnifying glass | On or off: a lens, 4 cm in radius on the monitor, follows the pointer and shows the CRT picture six times as large. |
 | <img src="docs/images/button-bug.png" width="32" alt="Bug"> | Benchmark | Shows or hides the frame rate, latency, and GPU and CPU cost. |
 | <img src="docs/images/button-unit.png" width="32" alt="Monitor"> | TV unit | Steps through the sets in the `units` folder, showing each name on the screen for a moment. |
 | <img src="docs/images/button-source.png" width="32" alt="Arrow into a box"> | Source | Drag it onto a window or video to show that in the picture. A plain click goes back to showing what is behind the window. |
@@ -142,7 +142,7 @@ Move the mouse over the picture and buttons fade in at its top corners, in the s
 
 The magnifying glass shows what the picture is made of, here the Commodore 1702's slots and scanlines under the lettering:
 
-<img src="docs/images/magnifier.jpg" width="640" alt="The C64 test card with a round lens over some lettering, showing it three times as large with its phosphor slots and scanlines">
+<img src="docs/images/magnifier.jpg" width="640" alt="The C64 test card with a round lens over some lettering, showing it six times as large with its phosphor slots and scanlines">
 
 ## Playing with the mouse
 
