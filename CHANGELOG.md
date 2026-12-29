@@ -2,13 +2,17 @@
 
 CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork. [How AI was used](README.md#disclaimer-made-with-ai).
 
-## Unreleased
+## 0.8.2 (29 December 2026)
 
 - Effects now happen where a set would do them. White balance is how hard each gun is driven, so on 9300 K sets red and green run lower and stray light takes a slightly different colour; D65 sets look as before.
 - The set's lettering and input blanking are added after the cable, the limiter, mains hum and warm-up act on the beam, and the rolling scan and degaussing patches come before halation.
 - With *Curved faceplate* off, the glass's reflection strength now follows the flat face too.
 - The picture is always tone mapped: *Off: the tube's own light* is gone from the menu, leaving the exposure slider, and a saved setting of off returns to the default.
 - `--render` no longer has `--tonemap`; Reinhard's curve went with it. An `.exr` still holds the light as it is.
+- The Roadstar CTV-1020's picture has rounded corners and slightly bowed edges, fitted to a photograph of the set.
+- The picture is drawn to sRGB targets. The soft edges of the buttons and the magnifying glass's rim look a little bolder.
+- Doming is worked out on a grid that follows the screen's shape.
+- Halation uses a little less graphics card memory and bandwidth, with no visible difference expected.
 
 ## 0.8.1 (28 December 2026)
 
