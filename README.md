@@ -159,6 +159,10 @@ The bug button, or *Benchmark: show FPS, latency and costs* in the tray menu, sh
 - **CPU cost:** milliseconds a frame, as one bar divided among the stages, with each listed below, the dearest first. It runs from taking a captured frame to presenting it, and is part of the latency.
 - **GPU cost:** the same for the graphics card, beneath it.
 
+<img src="docs/images/benchmark.jpg" width="640" alt="The PAL test card on a Commodore 1702 monitor, with the benchmark panel at the bottom left listing frame rate, latency, video memory and the CPU and GPU cost of each stage">
+
+*The PAL test card on the Commodore 1702 over S-Video, with the benchmark shown. Drawn by the offline renderer: the figures are made up to show the layout, not measured.*
+
 For a longer report from the command line, see the [guide](docs/03-guide.md#benchmark).
 
 ## Get it

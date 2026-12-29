@@ -205,6 +205,10 @@ These are averages, and the latency is a median.
 
 The GPU cost is the same for the graphics card. The times are averages over half a second. A card that is not busy slows its clock, so they can be longer than under load; compare the shares.
 
+![The PAL test card on a Commodore 1702 monitor, with the benchmark panel at the bottom left listing frame rate, latency, video memory and the CPU and GPU cost of each stage](images/benchmark.jpg)
+
+*The PAL test card on the Commodore 1702 over S-Video, with the benchmark shown. Drawn by the offline renderer: the figures are made up to show the layout, not measured.*
+
 For a fuller report:
 
 With no other copy running:

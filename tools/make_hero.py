@@ -7,7 +7,8 @@ showing and the TV unit's name lettered on the screen; hero-sharp.jpg is the sam
 PVM-14M4U over RGB, faultless. docs/images/true-size/ has both at the size the sets really were
 on common screens, with a thumbnail of each. docs/images/logo.png is the program's icon,
 and buttons-corner.png and the button-*.png pictures show the buttons themselves. magnifier.jpg shows the
-magnifying glass over the card's lettering. sharpness.jpg sets a home
+magnifying glass over the card's lettering, and benchmark.jpg the program's own test card with the
+benchmark panel, its figures made up so that the picture comes out the same every time. sharpness.jpg sets a home
 set over composite beside a broadcast monitor over RGB.
 Needs Pillow and a built crt-me.exe.
 """
@@ -56,6 +57,17 @@ def magnifier(images, temp):
                     "--unit", str(ROOT / "units" / "commodore-1702.json"), "--standard", "c64", "--input", "svideo",
                     "--room", "0", "--buttons", "--lens", "690", "540", "72"], check=True)
     Image.open(rendered).convert("RGB").save(images / "magnifier.jpg", quality=95, subsampling=0)
+
+
+def benchmark(images, temp):
+    """The PAL test card on the 1702 with the benchmark panel. The offline renderer letters fixed,
+    made-up figures, so this is not a measurement of any machine."""
+    rendered = temp / "benchmark.png"
+    # --render wants a source picture, though the test card takes its place.
+    subprocess.run([str(EXE), "--render", str(ROOT / "testcards" / "c64-pal.png"), str(rendered), "960", "720",
+                    "--unit", str(ROOT / "units" / "commodore-1702.json"), "--standard", "pal", "--input", "svideo",
+                    "--room", "0", "--buttons", "--test-card", "--readout"], check=True)
+    Image.open(rendered).convert("RGB").save(images / "benchmark.jpg", quality=95, subsampling=0)
 
 
 def caption(unit):
@@ -122,11 +134,12 @@ def main():
         buttons(images, pathlib.Path(temp))
         sharpness(images, pathlib.Path(temp))
         magnifier(images, pathlib.Path(temp))
+        benchmark(images, pathlib.Path(temp))
         true_size(images, pathlib.Path(temp))
     with Image.open(ROOT / "src" / "platform" / "windows" / "crt-me.ico") as icon:
         icon.size = (256, 256)
         icon.convert("RGBA").save(images / "logo.png")
-    for name in ("hero.jpg", "hero-sharp.jpg", "logo.png", "sharpness.jpg", "magnifier.jpg"):
+    for name in ("hero.jpg", "hero-sharp.jpg", "logo.png", "sharpness.jpg", "magnifier.jpg", "benchmark.jpg"):
         print(name, (images / name).stat().st_size // 1024, "KB")
 
 
