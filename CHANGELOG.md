@@ -2,7 +2,7 @@
 
 CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents and its own artwork. [How AI was used](README.md#disclaimer-made-with-ai).
 
-## Unreleased
+## 0.8.3 (29 December 2026)
 
 - Less work for the graphics card: the source is averaged with fewer reads and its sRGB decoding left to the card, and the halation and bloom blurs take their samples two by two. The picture differs very slightly.
 - The halation blur's arithmetic is in half precision where the card supports it.
