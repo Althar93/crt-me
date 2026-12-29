@@ -216,7 +216,8 @@ namespace crt
         Rgb,
         SVideo,
         Composite,
-        Rf
+        Rf,
+        Vga //!< RGB at a VGA card's scan rates: a low-resolution source has each line sent twice
     };
     //! C64Pal: PAL colour with the VIC-II's timing. Native: not a broadcast standard, the source's own
     //! resolution, with NTSC's timing and colour for everything else.

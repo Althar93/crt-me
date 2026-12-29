@@ -6,6 +6,9 @@
 namespace crt
 {
 
+    //! The most lines a source may have and still have each sent twice over VGA.
+    constexpr int kDoubleScanUpTo = 240;
+
     //! The smallest beam spot of a set built for its source, as a share of its slot pitch: a spot has a
     //! size of its own, however fine the source. Assumed.
     constexpr float kLeastSpotPerSlot = 0.15f;
@@ -66,6 +69,12 @@ namespace crt
         }
         s.m_settings.m_signalWidth  = std::max( int( std::lround( view.m_cropSize[0] / enlargement ) ), 64 );
         s.m_settings.m_signalHeight = std::max( int( std::lround( view.m_cropSize[1] / enlargement ) ), 16 );
+        // A VGA card sends each line of its low-resolution modes twice.
+        if ( settings.m_connection == Connection::Vga && s.m_settings.m_signalHeight <= kDoubleScanUpTo )
+        {
+            s.m_settings.m_signalHeight *= 2;
+            s.m_doubled = true;
+        }
         // A real set's beam is the size it is, whatever it is fed. A matching set is imagined as built
         // for the source, so its beam is as fine as the source's pixels and lines.
         if ( tube.m_fit == Fit::Match )

@@ -112,7 +112,7 @@ Changing channel on the aerial input, or changing TV unit, brings a moment of st
 ## What it does
 
 - A movable, resizable overlay, or a separate source frame and output window.
-- PAL, NTSC and Commodore 64 PAL over RGB, S-Video, composite or aerial, or a *Native* signal at the source's own resolution (not a broadcast standard).
+- PAL, NTSC and Commodore 64 PAL over RGB, S-Video, composite, aerial or VGA, or a *Native* signal at the source's own resolution (not a broadcast standard).
 - Scanlines, slot mask, curvature, halation, reflections, colour bleed, phosphor trails, and the faults of a typical or worn set.
 - The set's own picture controls: contrast, colour, tint and the drive of each gun. Colour and tint do nothing on RGB, and tint has an effect only on NTSC.
 - Profiles of particular sets, as [JSON files you can write](units/README.md), including *Default*, a made-up flat one that takes the source's shape, whatever that is; double-clicked with no separate source, it filters the whole screen.
@@ -134,7 +134,7 @@ Move the mouse over the picture and buttons fade in at its top corners, in the s
 | <img src="docs/images/button-unit.png" width="32" alt="Monitor"> | TV unit | Steps through the sets in the `units` folder, showing each name on the screen for a moment. |
 | <img src="docs/images/button-source.png" width="32" alt="Arrow into a box"> | Source | Drag it onto a window or video to show that in the picture. A plain click goes back to showing what is behind the window. |
 | <img src="docs/images/button-signal.png" width="32" alt="Square wave"> | Signal | Steps through the signal standards the set takes (PAL, NTSC, C64, Native), showing each on the screen for a moment. |
-| <img src="docs/images/button-input.png" width="32" alt="S-Video socket"> | Input | Steps through the inputs the set has (RGB, S-Video, composite, aerial), showing each on the screen for a moment. |
+| <img src="docs/images/button-input.png" width="32" alt="S-Video socket"> | Input | Steps through the inputs the set has (RGB, S-Video, composite, aerial, VGA), showing each on the screen for a moment. |
 | <img src="docs/images/button-help.png" width="32" alt="Question mark"> | Help | Shows the version and controls on the screen itself; Esc or a click closes it. |
 | <img src="docs/images/button-true.png" width="32" alt="1:1 in brackets"> | True size | Shows the picture as large on your monitor as it was on the set. Lit a brighter yellow while on, grey for a unit with no size of its own. |
 | <img src="docs/images/button-full.png" width="32" alt="Corner brackets"> | Full screen | Fills the screen, keeping the shape; the same button then leaves full screen. |

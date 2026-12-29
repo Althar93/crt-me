@@ -25,14 +25,19 @@
     "transmission": 0.55,
     "viewingDistanceMm": 1000
   },
+  "signals": [
+    "native",
+    "pal",
+    "ntsc",
+    "c64"
+  ],
   "inputs": [
     "rgb",
+    "vga",
     "svideo",
     "composite",
     "rf"
   ],
-  "input": "rgb",
-  "signal": "native",
   "phosphor": {
     "whitePoint": "9300k"
   }

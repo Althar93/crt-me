@@ -37,10 +37,8 @@ The easiest start is to copy `commodore-1702.json`. Only `name` is required; any
 | `phosphor.whiteNits` | brightness of a white screen, cd/m²; 100 if not given | 30-500 |
 | `phosphor.whitePoint` | the white the set is adjusted to, `d65` or `9300k`; `9300k` if not given. Used while the *White point* menu is on *Set's own*. Only the PVM-14M4U's has a source; the others are assumed | |
 | `phosphor.persistence` | light left over to the next field, red, green, blue (emulated; needs *Phosphor trails*) | three numbers, 0-0.95 |
-| `inputs` | any of `rgb`, `svideo`, `composite`, `rf` | |
-| `signals` | any of `pal`, `ntsc`, `c64`, `native`; all of them if left out | |
-| `signal` | `native`: picking the set chooses the *Native* signal, the source's own resolution; leaving puts back the standard in use | |
-| `input` | one of them, switched to when the set is picked; leaving for a set without this puts back what was in use | |
+| `inputs` | any of `rgb`, `svideo`, `composite`, `rf`, `vga`; all but `vga` if left out. The order matters: choosing a unit keeps the input in use if it is listed, else takes the first. `vga` is RGB from a VGA card: on *Native*, a source of up to 240 lines has each line drawn twice | |
+| `signals` | any of `pal`, `ntsc`, `c64`, `native`; all of them if left out. Likewise kept if listed, else the first | |
 
 The size of the overlay window is yours to choose: a unit sets the proportions of mask and picture, not how big it is on your screen. A fine mask on a large tube can be finer than your display can show, and then fades to a plain colour.
 

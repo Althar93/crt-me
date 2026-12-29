@@ -628,7 +628,7 @@ namespace crt
             fprintf( report, "locks=%d\nunlocks=%d\nhotkeys_parse=%d\n", locked, unlocked, parsed );
             pass = pass && locked && unlocked && parsed;
             // The cable button goes round the inputs of the set in use, and no others.
-            pickUnit( kBuiltInUnit );
+            chooseUnit( kBuiltInUnit );
             app.m_settings.m_connection = crt::Connection::Rgb;
             int seen                    = 0;
             for ( int i = 0; i < 4; ++i )
@@ -643,25 +643,25 @@ namespace crt
             fprintf( report, "inputs_cycle=%d\n", inputs );
             pass = pass && inputs;
             // The signal button keeps to what the set takes; picking a set that lacks the standard in use
-            // switches, and leaving puts it back.
-            pickUnit( kBuiltInUnit );
+            // switches to its first, which is then kept by a set that takes it too.
+            chooseUnit( kBuiltInUnit );
             setStandard( crt::Standard::Pal );
-            pickUnit( L"sony-kv-13m51.json" );
+            chooseUnit( L"sony-kv-13m51.json" );
             const bool forced = app.m_settings.m_standard == crt::Standard::Ntsc;
             nextSignal();
             const bool only = app.m_settings.m_standard == crt::Standard::Ntsc;
-            pickUnit( kBuiltInUnit );
-            const bool standardBack = app.m_settings.m_standard == crt::Standard::Pal;
+            chooseUnit( kBuiltInUnit );
+            const bool standardKept = app.m_settings.m_standard == crt::Standard::Ntsc;
             int        met          = 0;
             for ( int i = 0; i < 4; ++i )
             {
                 nextSignal();
                 met |= 1 << int( app.m_settings.m_standard );
             }
-            fprintf( report, "signals_limited=%d\nsignals_cycle=%d\n", forced && only && standardBack, met == 15 );
-            pass = pass && forced && only && standardBack && met == 15;
+            fprintf( report, "signals_limited=%d\nsignals_cycle=%d\n", forced && only && standardKept, met == 15 );
+            pass = pass && forced && only && standardKept && met == 15;
             // Changing the input brings static; leaving it alone does not.
-            pickUnit( kBuiltInUnit );
+            chooseUnit( kBuiltInUnit );
             run( 300 ); // a draw may wait for the screen
             app.m_retunedAt = -10;
             run( 300 );
@@ -706,17 +706,23 @@ namespace crt
             }
             fprintf( report, "colour_filter_delay=%d\n", late );
             pass = pass && late;
-            // Picking the default set switches to RGB and Native, and leaving it puts both back.
-            pickUnit( kBuiltInUnit );
+            // A choice the next set has is kept; one it lacks gives way to the first it lists.
+            chooseUnit( kBuiltInUnit );
             app.m_settings.m_standard   = crt::Standard::C64Pal;
             app.m_settings.m_connection = crt::Connection::Composite;
-            pickUnit( kDefaultUnit );
-            const bool toRgb = app.m_settings.m_connection == crt::Connection::Rgb && app.m_settings.m_standard == crt::Standard::Native;
-            pickUnit( kBuiltInUnit );
-            const bool putBack        = app.m_settings.m_connection == crt::Connection::Composite && app.m_settings.m_standard == crt::Standard::C64Pal;
-            app.m_settings.m_standard = crt::Standard::Pal;
-            fprintf( report, "default_picks_rgb=%d\ninput_put_back=%d\n", toRgb, putBack );
-            pass = pass && toRgb && putBack;
+            chooseUnit( kDefaultUnit );
+            const bool choiceKept = app.m_settings.m_connection == crt::Connection::Composite && app.m_settings.m_standard == crt::Standard::C64Pal;
+            chooseUnit( L"ibm-8513.json" );
+            const bool vga = app.m_settings.m_connection == crt::Connection::Vga && app.m_settings.m_standard == crt::Standard::Native;
+            nextInput();
+            const bool vgaOnly = app.m_settings.m_connection == crt::Connection::Vga && nextOffered( 1u << 4, 0, 1 ) == 4 && placeAmong( 1u << 4, 4 ) == L"1/1";
+            chooseUnit( L"commodore-1702.json" );
+            const bool first = app.m_settings.m_connection == crt::Connection::SVideo && app.m_settings.m_standard == crt::Standard::Ntsc;
+            chooseUnit( kBuiltInUnit );
+            app.m_settings.m_connection = crt::Connection::Composite;
+            app.m_settings.m_standard   = crt::Standard::Pal;
+            fprintf( report, "choice_kept=%d\nfirst_listed=%d\nvga_input=%d\n", choiceKept, first, vga && vgaOnly );
+            pass = pass && choiceKept && first && vga && vgaOnly;
             // Shaking wears the set; carrying it steadily across does not; a reset mends it. The window
             // is really moved, as if dragged.
             const std::function<void( int, int )> carry = []( int x, int y )

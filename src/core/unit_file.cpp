@@ -1,5 +1,6 @@
 #include "core/unit_file.h"
 
+#include <bit>
 #include <nlohmann/json.hpp>
 
 #include <cwchar>
@@ -253,13 +254,13 @@ namespace crt
         {
             top.ignore( "inputs" );
             read.m_inputs = 0;
-            const wchar_t* words[4]{ L"rgb", L"svideo", L"composite", L"rf" };
+            const wchar_t* words[5]{ L"rgb", L"svideo", L"composite", L"rf", L"vga" };
             if ( json["inputs"].is_array() )
             {
                 for ( const Json& item : json["inputs"] )
                 {
                     unsigned bit = 0;
-                    for ( int i = 0; i < 4; ++i )
+                    for ( int i = 0; i < 5; ++i )
                     {
                         if ( item.is_string() && wide( item.get<std::string>() ) == words[i] )
                         {
@@ -268,31 +269,18 @@ namespace crt
                     }
                     if ( !bit )
                     {
-                        top.fail( L"inputs may only list: rgb, svideo, composite, rf" );
+                        top.fail( L"inputs may only list: rgb, svideo, composite, rf, vga" );
+                    }
+                    if ( bit && !read.m_inputs )
+                    {
+                        read.m_firstInput = Connection( std::countr_zero( bit ) );
                     }
                     read.m_inputs |= bit;
                 }
             }
             if ( !read.m_inputs )
             {
-                top.fail( L"inputs must list at least one of: rgb, svideo, composite, rf" );
-            }
-        }
-        std::wstring picks;
-        top.text( "input", picks );
-        if ( !picks.empty() )
-        {
-            const wchar_t* words[4]{ L"rgb", L"svideo", L"composite", L"rf" };
-            for ( int i = 0; i < 4; ++i )
-            {
-                if ( picks == words[i] )
-                {
-                    read.m_picks = i;
-                }
-            }
-            if ( read.m_picks < 0 || !( read.m_inputs & ( 1u << read.m_picks ) ) )
-            {
-                top.fail( L"input must be one of the set's inputs: rgb, svideo, composite, rf" );
+                top.fail( L"inputs must list at least one of: rgb, svideo, composite, rf, vga" );
             }
         }
         if ( json.contains( "signals" ) )
@@ -316,6 +304,10 @@ namespace crt
                     {
                         top.fail( L"signals may only list: pal, ntsc, c64, native" );
                     }
+                    if ( bit && !read.m_signals )
+                    {
+                        read.m_firstSignal = Standard( std::countr_zero( bit ) );
+                    }
                     read.m_signals |= bit;
                 }
             }
@@ -324,16 +316,9 @@ namespace crt
                 top.fail( L"signals must list at least one of: pal, ntsc, c64, native" );
             }
         }
-        std::wstring signal;
-        top.text( "signal", signal );
-        if ( signal == L"native" && ( read.m_signals & 8 ) )
-        {
-            read.m_native = true;
-        }
-        else if ( !signal.empty() )
-        {
-            top.fail( L"signal can only be: native, and signals must allow it" );
-        }
+        // Settings of 0.8.3 and before, which now say nothing: allowed, so that a user's own files still read.
+        top.ignore( "input" );
+        top.ignore( "signal" );
         top.finish();
         if ( !error.empty() )
         {

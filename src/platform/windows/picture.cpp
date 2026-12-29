@@ -417,7 +417,7 @@ namespace crt
         // the tube has warmed up.
         void showStartup()
         {
-            constexpr const wchar_t* inputs[]{ L"RGB", L"S-Video", L"Composite", L"Aerial (RF)" }; // as crt::Connection
+            constexpr const wchar_t* inputs[]{ L"RGB", L"S-Video", L"Composite", L"Aerial (RF)", L"VGA" }; // as crt::Connection
             showCaption( ( app.m_unitFile.empty() ? std::wstring( kGenericName ) : app.m_unit.m_name ) + L"\n" + signalName() + L", " +
                          inputs[int( app.m_settings.m_connection )] );
             // Without the warm-up there is nothing to wait for.

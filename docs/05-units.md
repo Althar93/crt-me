@@ -70,7 +70,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
 | Inputs | RGB, S-Video, composite, aerial | Arbitrary (assumed) | none |
-| Signals | PAL, NTSC, C64, Native *(default)* | Arbitrary (assumed) | none |
+| Signals | Native, PAL, NTSC, C64 | Arbitrary (assumed) | none |
 
 ## Commodore 1702 monitor
 
@@ -112,11 +112,11 @@ The names are the settings in a unit file. The drawings are not to scale.
 
 ## IBM 8513 VGA monitor
 
-[`ibm-8513.json`](../units/ibm-8513.json). A 12-inch IBM PS/2 colour monitor of 1987 with a dot mask. Pitch, viewing area, faceplate curvature and phosphor type come from an archived IBM specification sheet; the mask is listed as a shadow mask by CRT Database. It draws the source's own lines and pixels; the 200 and 350-line modes, which VGA draws doubled or at another size, are not treated apart. The dot size, beam and glass are assumed.
+[`ibm-8513.json`](../units/ibm-8513.json). A 12-inch IBM PS/2 colour monitor of 1987 with a dot mask. Pitch, viewing area, faceplate curvature and phosphor type come from an archived IBM specification sheet; the mask is listed as a shadow mask by CRT Database. It takes VGA, so it draws the source's own pixels and lines, with each line twice for a source of up to 240 lines, as a VGA card sends its low-resolution modes; the 350-line modes, and VGA's 70 Hz refresh, are not treated apart. The dot size, beam and glass are assumed.
 
-![The Native test card over RGB on the IBM 8513 VGA monitor](images/units/ibm-8513.jpg)
+![The Native test card over VGA on the IBM 8513 VGA monitor](images/units/ibm-8513.jpg)
 
-*The Native test card over RGB, as simulated: not a photograph of the set.*
+*The Native test card over VGA, as simulated: not a photograph of the set.*
 
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
@@ -142,7 +142,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
 | White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
-| Inputs | RGB | Sourced | [CRT Database: IBM 8513 page](https://crtdatabase.com/crts/ibm/ibm-8513) |
+| Inputs | VGA | Sourced | [CRT Database: IBM 8513 page](https://crtdatabase.com/crts/ibm/ibm-8513); VGA is its only input |
 | Signals | Native | Arbitrary (assumed) | none |
 
 ## Roadstar CTV-1020
@@ -221,7 +221,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 
 ## Sony PVM-14M4U monitor
 
-[`sony-pvm-14m4u.json`](../units/sony-pvm-14m4u.json). A broadcast monitor, much sharper than a home set. Pitch, mask, size, inputs and white point are sourced; component input is not modelled. The curve of the face, the beam, the glass, the phosphors and the damper wire are assumed. Picking it switches to RGB.
+[`sony-pvm-14m4u.json`](../units/sony-pvm-14m4u.json). A broadcast monitor, much sharper than a home set. Pitch, mask, size, inputs and white point are sourced; component input is not modelled. The curve of the face, the beam, the glass, the phosphors and the damper wire are assumed.
 
 ![The PAL test card over RGB on the Sony PVM-14M4U monitor](images/units/sony-pvm-14m4u.jpg)
 

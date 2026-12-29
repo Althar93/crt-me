@@ -14,8 +14,8 @@ namespace crt
         Tube         m_tube;            //!< anything the file leaves out keeps the value in core/tube.h
         unsigned     m_inputs  = 15;    //!< a bit for each Connection the set has
         unsigned     m_signals = 15;    //!< a bit for each Standard the set takes
-        int          m_picks   = -1;    //!< the Connection switched to when the set is picked; -1 for none
-        bool         m_native  = false; //!< picking it switches the signal to Native
+        Connection   m_firstInput  = Connection::Rgb; //!< the first the file lists: used where the one in use is not offered
+        Standard     m_firstSignal = Standard::Pal;   //!< likewise
     };
 
     //! The shape of a tube's picture. Sizes within a whisker of 4:3 are exactly that.
@@ -24,7 +24,7 @@ namespace crt
     //! A signal standard brings its line count with it, and the C64's its pixels across.
     void applyStandard( Settings& settings, Standard standard );
 
-    //! The input or standard in use where the unit has it, else the first it has.
+    //! The input or standard in use where the unit has it, else the first it lists.
     Connection takenConnection( const Unit& unit, Connection wanted );
     Standard   takenStandard( const Unit& unit, Standard wanted );
 

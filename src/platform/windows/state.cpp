@@ -191,7 +191,7 @@ namespace crt
             SYSTEMTIME now;
             GetLocalTime( &now );
             // The set and what it was fed (its unit file, input and signal), then when.
-            constexpr const wchar_t* inputs[]{ L"rgb", L"svideo", L"composite", L"rf" }; // as crt::Connection
+            constexpr const wchar_t* inputs[]{ L"rgb", L"svideo", L"composite", L"rf", L"vga" }; // as crt::Connection
             constexpr const wchar_t* signals[]{ L"pal", L"ntsc", L"c64", L"native" };    // as crt::Standard
             wchar_t                  taken[32];
             swprintf_s( taken, L"%04u%02u%02u-%02u%02u%02u-%03u", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond, now.wMilliseconds );

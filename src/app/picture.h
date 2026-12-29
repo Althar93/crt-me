@@ -14,6 +14,7 @@ namespace crt
     {
         Settings m_settings;
         Tube     m_tube;
+        bool     m_doubled = false; //!< each of the source's lines is sent twice
     };
 
     //! Where the set keeps the source's shape, black goes at its sides or above and below. Left to

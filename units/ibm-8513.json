@@ -1,11 +1,11 @@
 {
   "name": "IBM 8513 VGA monitor",
-  "notes": "A 12-inch IBM PS/2 colour monitor of 1987 with a dot mask. Pitch, viewing area, faceplate curvature and phosphor type come from an archived IBM specification sheet; the mask is listed as a shadow mask by CRT Database. It draws the source's own lines and pixels; the 200 and 350-line modes, which VGA draws doubled or at another size, are not treated apart. The dot size, beam and glass are assumed.",
+  "notes": "A 12-inch IBM PS/2 colour monitor of 1987 with a dot mask. Pitch, viewing area, faceplate curvature and phosphor type come from an archived IBM specification sheet; the mask is listed as a shadow mask by CRT Database. It takes VGA, so it draws the source's own pixels and lines, with each line twice for a source of up to 240 lines, as a VGA card sends its low-resolution modes; the 350-line modes, and VGA's 70 Hz refresh, are not treated apart. The dot size, beam and glass are assumed.",
   "sources": {
     "screen": "https://infania.net/misc/pcpartnerinfo/ctstips/3646.html (viewing area 212 x 155 mm)",
     "mask": "https://infania.net/misc/pcpartnerinfo/ctstips/3646.html (0.28 mm dot pitch); https://crtdatabase.com/crts/ibm/ibm-8513 (shadow mask)",
     "glass.radiusMm": "https://infania.net/misc/pcpartnerinfo/ctstips/3646.html (screen curvature 635 mm)",
-    "inputs": "https://crtdatabase.com/crts/ibm/ibm-8513 (analogue RGB)"
+    "inputs": "https://crtdatabase.com/crts/ibm/ibm-8513 (VGA, its only input)"
   },
   "screen": {
     "overscanAcrossPercent": 0,
@@ -30,13 +30,11 @@
     "radiusMm": 635
   },
   "inputs": [
-    "rgb"
+    "vga"
   ],
-  "input": "rgb",
   "signals": [
     "native"
   ],
-  "signal": "native",
   "phosphor": {
     "whitePoint": "9300k"
   }

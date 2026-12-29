@@ -150,7 +150,9 @@ namespace crt
     {
         const float signalWidth = float( settings.m_signalWidth );
         // Static comes out of the tuner, so while there is any the set is on its aerial input.
-        const Connection connection = view.m_snow > 0 ? Connection::Rf : settings.m_connection;
+        // To the set's circuits VGA is RGB; what differs is the lines it is sent.
+        const Connection wired      = settings.m_connection == Connection::Vga ? Connection::Rgb : settings.m_connection;
+        const Connection connection = view.m_snow > 0 ? Connection::Rf : wired;
         const bool       encoded    = connection != Connection::Rgb;
         // Samples along each line as they reach the video amplifier.
         Signal signal = signalFor( settings.m_standard );

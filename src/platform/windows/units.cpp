@@ -158,7 +158,7 @@ namespace crt
         // Empty for any other button.
         std::wstring choiceCaption( Button button )
         {
-            constexpr const wchar_t* inputs[]{ L"RGB", L"S-Video", L"Composite", L"Aerial (RF)" }; // as crt::Connection
+            constexpr const wchar_t* inputs[]{ L"RGB", L"S-Video", L"Composite", L"Aerial (RF)", L"VGA" }; // as crt::Connection
             const int                standard = int( app.m_settings.m_standard );
             const int                input    = int( app.m_settings.m_connection );
             if ( button == kSignalButton )
@@ -187,7 +187,12 @@ namespace crt
                 const int           down   = file ? int( app.m_image.m_height ) : in.bottom - in.top;
                 const std::wstring  input  = std::to_wstring( across ) + L" x " + std::to_wstring( down );
                 const View          view   = currentView();
-                const crt::Settings sent   = signalled( view, app.m_tube, app.m_settings, file, sourceEnlargement() ).m_settings;
+                const Signalled     as     = signalled( view, app.m_tube, app.m_settings, file, sourceEnlargement() );
+                crt::Settings       sent   = as.m_settings;
+                if ( as.m_doubled )
+                {
+                    sent.m_signalHeight /= 2; // the source's own lines are what is being named
+                }
                 if ( !app.m_settings.m_enabled )
                 {
                     return L"Source\n" + input;
@@ -239,25 +244,6 @@ namespace crt
             redraw();
         }
 
-        // Choosing a set by hand, which may switch the input too: unlike chooseUnit, which also serves to
-        // restore what was saved.
-        void pickUnit( const std::wstring& file )
-        {
-            const int           lastPicks = app.m_unit.m_picks;
-            const crt::Standard wanted    = standardWanted( app.m_switched, app.m_unit, app.m_settings.m_standard );
-            chooseUnit( file );
-            if ( app.m_unitFile != file )
-            {
-                return; // it would not read
-            }
-            const crt::Standard standard = settleSwitch( app.m_switched, app.m_unit, lastPicks, wanted, app.m_settings.m_connection );
-            if ( standard != app.m_settings.m_standard )
-            {
-                setStandard( standard );
-            }
-            redraw();
-        }
-
         // The cable button: on to the next input the set in use has, saying which.
         void nextInput( int way )
         {
@@ -305,7 +291,7 @@ namespace crt
                 std::wstring        error;
                 if ( readUnit( unitsFolder() / file, unit, error ) )
                 {
-                    pickUnit( file );
+                    chooseUnit( file );
                     showCaption( choiceCaption( kUnitButton ) );
                     redraw();
                     return;

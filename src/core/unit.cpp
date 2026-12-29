@@ -28,32 +28,12 @@ namespace crt
 
     Connection takenConnection( const Unit& unit, Connection wanted )
     {
-        if ( unit.m_inputs & ( 1u << int( wanted ) ) )
-        {
-            return wanted;
-        }
-        for ( const Connection input : { Connection::Composite, Connection::SVideo, Connection::Rgb, Connection::Rf } )
-        {
-            if ( unit.m_inputs & ( 1u << int( input ) ) )
-            {
-                return input;
-            }
-        }
-        return wanted;
+        return unit.m_inputs & ( 1u << int( wanted ) ) ? wanted : unit.m_firstInput;
     }
 
     Standard takenStandard( const Unit& unit, Standard wanted )
     {
-        if ( unit.m_signals & ( 1u << int( wanted ) ) )
-        {
-            return wanted;
-        }
-        int standard = 0;
-        while ( standard < 3 && !( unit.m_signals & ( 1u << standard ) ) )
-        {
-            ++standard;
-        }
-        return Standard( standard );
+        return unit.m_signals & ( 1u << int( wanted ) ) ? wanted : unit.m_firstSignal;
     }
 
 } // namespace crt

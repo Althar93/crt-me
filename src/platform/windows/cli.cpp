@@ -409,6 +409,10 @@ namespace crt
                     {
                         settings.m_connection = crt::Connection::SVideo;
                     }
+                    else if ( name == L"vga" )
+                    {
+                        settings.m_connection = crt::Connection::Vga;
+                    }
                     else if ( name == L"composite" )
                     {
                         settings.m_connection = crt::Connection::Composite;

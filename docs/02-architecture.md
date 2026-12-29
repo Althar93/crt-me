@@ -19,7 +19,7 @@ The passes, in the order they run. Their entry points are pulled together by [`c
 | Pass | Shader | What it works out | Runs |
 |---|---|---|---|
 | Source | `01_source` | the picture resampled to the signal's samples and lines | always |
-| Encode, decode | `02_encode`, `03_decode` | the composite, S-Video or aerial signal, and the set's decoding of it | not on RGB |
+| Encode, decode | `02_encode`, `03_decode` | the composite, S-Video or aerial signal, and the set's decoding of it | not on RGB or VGA |
 | Lines | `04_beam` | each scanline's beam current across the output's width: blanking, the set's lettering, the guns' white balance, brightness, the limiter and mains hum | always |
 | Supply | `06_supply` | how much current the picture draws, which swells it and sets the limiter for the next frame | always |
 | Trails | `06_supply` | light left from earlier fields | with trails or the faint tail |

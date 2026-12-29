@@ -32,7 +32,7 @@ def x(level,source="",note=""): return (level,source,note)
 def diag(n): s=db(n); return x(S,s,"diagonal; millimetres computed at 4:3")
 def three(n,keys): return {k:x(S,db(n)) for k in keys}
 K={
- "ibm-8513":{"screen":x(S,SPEC),"type":x(S,db("ibm/ibm-8513"),"the specification sheet gives a dot pitch"),"pitchMm":x(S,SPEC,"dot pitch"),"radiusMm":x(S,SPEC,"screen curvature"),"inputs":x(S,db("ibm/ibm-8513"))},
+ "ibm-8513":{"screen":x(S,SPEC),"type":x(S,db("ibm/ibm-8513"),"the specification sheet gives a dot pitch"),"pitchMm":x(S,SPEC,"dot pitch"),"radiusMm":x(S,SPEC,"screen curvature"),"inputs":x(S,db("ibm/ibm-8513"),"VGA is its only input")},
  "commodore-1702":{"screen":diag("commodore/commodore-1702a"),**three("commodore/commodore-1702a",["inputs"]),"cornerRadiusMm":x(M,"a photograph of this set and two drawings of it","the photograph gives 14 mm, the drawings 8 to 12"),"edgeBowMm":x(M,"a photograph of this set and two drawings of it","rough: they differ"),"type":x(S,UM,"vertical stripe"),"pitchMm":x(S,UM)},
  "roadstar-ctv-1020":{"screen":x(W,link("https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv","retailer listing"),"diagonal; millimetres computed at 4:3"),"inputs":x(W,link("https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv","retailer listing"),"SCART and aerial; that SCART has no RGB is assumed"),"cornerRadiusMm":x(F,"a photograph of this set","taking the listed size as given"),"edgeBowMm":x(F,"a photograph of this set")},
  "sony-kv-13m51":{**{k:x(F,"two photographs of the sibling KV-13M53","fitted to scanline depth") for k in ("spotDark","spotBright")},"overscan":x(M,"photographs of the sibling KV-13M53","estimated by eye; checked against screenshots, which put across about 1 point high"),"screen":x(R,db("sony/sony-kv-13m53")),"type":x(R,db("sony/sony-kv-13m53")),"pitchMm":x(M,WACK),"inputs":x(R,db("sony/sony-kv-13m53"))},
@@ -44,7 +44,7 @@ BASE={"cornerRadiusMm":0,"edgeBowMm":0,"widthMm":270,"heightMm":203,"overscanAcr
  "red":[0.63,0.34],"green":[0.31,0.595],"blue":[0.155,0.07],"reflectance":0.35,"whitePoint":"9300k","whiteNits":100,"persistence":[0.008,0.003,0.002]}
 m=re.search(r"kTrail\[3\]\s*=\s*\{([^}]*)\}",open("src/core/tube.h").read())
 if m: BASE["persistence"]=[float(v.strip().rstrip("f")) for v in m.group(1).split(",")]
-NAMES={"rgb":"RGB","svideo":"S-Video","composite":"composite","rf":"aerial","pal":"PAL","ntsc":"NTSC","c64":"C64","native":"Native"}
+NAMES={"rgb":"RGB","svideo":"S-Video","composite":"composite","rf":"aerial","vga":"VGA","pal":"PAL","ntsc":"NTSC","c64":"C64","native":"Native"}
 files=sorted(U.glob("*.json"),key=lambda f:(f.stem not in("default",),f.stem))
 out=["# TV units: values and where they come from","",
 "Every set CRT-me ships with, each figure it uses, and how far to trust it. The values are those of the files in [`units`](../units). Sources are those recorded in the files; most pages were not re-read when this table was made.","",
@@ -63,10 +63,10 @@ def picture(f,j):
     """Renders the set showing its test card: the C64's on a Commodore monitor, else the program's
     own for the first standard the set takes. Returns what the picture shows, for the caption."""
     inputs=j.get("inputs",["rgb","svideo","composite","rf"])
-    connection=next(i for i in ("rgb","svideo","composite","rf") if i in inputs)
+    connection=inputs[0]
     signals=j.get("signals",["pal","ntsc","c64","native"])
     c64=f.stem.startswith("commodore")
-    standard="c64" if c64 else signals[0]
+    standard="c64" if c64 else next((s for s in signals if s!="native"),"native")
     screen={"widthMm":BASE["widthMm"],"heightMm":BASE["heightMm"],**j.get("screen",{})}
     per_mm=dict(SCREENS)["1080p"]
     with tempfile.TemporaryDirectory() as folder:

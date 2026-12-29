@@ -121,6 +121,7 @@ namespace crt
             kMenuSVideo,
             kMenuComposite,
             kMenuRf,
+            kMenuVga,
             kMenuLines240,
             kMenuLines288,
             kMenuFrames,
@@ -249,7 +250,6 @@ namespace crt
             long long                       m_drawnField      = -1;
             ULONGLONG                       m_aboutSince      = 0; //!< when the About card went up; 0 while it is down
             crt::ShakeMeter                 m_shake;
-            crt::UnitSwitch                 m_switched;        //!< by the unit last picked
             bool                            m_readout = false; //!< frames a second, latency and video memory, on the picture
             std::wstring                    m_readoutText;
             std::wstring                    m_captionText;
@@ -414,7 +414,6 @@ namespace crt
         void                      nextSignal( int way = 1 ); //!< -1 steps back
         std::wstring              signalName();
         std::wstring              choiceCaption( Button button );
-        void                      pickUnit( const std::wstring& file );
         void                      nextInput( int way = 1 );
         std::vector<std::wstring> unitChoices();
         void                      nextUnit( int way = 1 );

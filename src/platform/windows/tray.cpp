@@ -72,7 +72,7 @@ namespace crt
             TrayMenu             tray{ menu };
             const crt::Settings& s    = app.m_settings;
             const bool           ntsc = s.m_standard == crt::Standard::Ntsc;
-            const bool           rgb  = s.m_connection == crt::Connection::Rgb;
+            const bool           rgb  = s.m_connection == crt::Connection::Rgb || s.m_connection == crt::Connection::Vga;
 
             tray.item( kMenuEdit, L"Move / resize\tCtrl+Alt+C", app.m_editMode );
             tray.item( kMenuCrt, L"CRT effect", s.m_enabled );
@@ -128,10 +128,11 @@ namespace crt
             tray.group( L"Input",
                         [&]
                         {
-                            tray.item( kMenuRgb, L"RGB", rgb, ( app.m_unit.m_inputs & 1 ) != 0 );
+                            tray.item( kMenuRgb, L"RGB", s.m_connection == crt::Connection::Rgb, ( app.m_unit.m_inputs & 1 ) != 0 );
                             tray.item( kMenuSVideo, L"S-Video", s.m_connection == crt::Connection::SVideo, ( app.m_unit.m_inputs & 2 ) != 0 );
                             tray.item( kMenuComposite, L"Composite", s.m_connection == crt::Connection::Composite, ( app.m_unit.m_inputs & 4 ) != 0 );
                             tray.item( kMenuRf, L"Aerial / RF", s.m_connection == crt::Connection::Rf, ( app.m_unit.m_inputs & 8 ) != 0 );
+                            tray.item( kMenuVga, L"VGA", s.m_connection == crt::Connection::Vga, ( app.m_unit.m_inputs & 16 ) != 0 );
                         } );
             tray.line();
             tray.item( kMenuDrive, L"Contrast, colour, tint and drive\u2026",
@@ -263,7 +264,8 @@ namespace crt
         {
             if ( id >= kMenuUnitFirst && id - kMenuUnitFirst < app.m_unitList.size() )
             {
-                pickUnit( app.m_unitList[id - kMenuUnitFirst] );
+                chooseUnit( app.m_unitList[id - kMenuUnitFirst] );
+                redraw();
             }
             switch ( id )
             {
@@ -447,6 +449,9 @@ namespace crt
                 break;
             case kMenuRf:
                 app.m_settings.m_connection = crt::Connection::Rf;
+                break;
+            case kMenuVga:
+                app.m_settings.m_connection = crt::Connection::Vga;
                 break;
             case kMenuLines240:
             case kMenuLines288:

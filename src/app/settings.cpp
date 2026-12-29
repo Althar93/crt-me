@@ -25,7 +25,7 @@ namespace crt
             crt::Settings& t = s.m_settings;
             visitor.flag( "crtEffect", t.m_enabled );
             visitor.number( "standard", t.m_standard, 0, 3 ); // PAL, NTSC, C64, native
-            visitor.number( "input", t.m_connection, 0, 3 );  // RGB, S-Video, composite, aerial
+            visitor.number( "input", t.m_connection, 0, 4 );  // RGB, S-Video, composite, aerial, VGA
             visitor.number( "linesPerField", t.m_signalHeight, 16, 1280 );
             visitor.flag( "interlaced", t.m_interlaced );
             visitor.number( "setCondition", t.m_condition, 0, 2 );
