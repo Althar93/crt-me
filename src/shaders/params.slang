@@ -84,16 +84,16 @@ cbuffer Params : register(b0)
     OpticsParams      optics;
 };
 
-Texture2D<float4> source   : register(t0);  // each pass reads its input here
-Texture2D<float4> second   : register(t1);  // halation kernel or image, or previous state
-Texture2D<float4> load     : register(t2);  // average beam current (1x1)
-Texture2D<float4> panorama : register(t3);  // the room, for reflections
-Texture2D<float4> dome     : register(t4);  // mask heat: here, and over the whole screen
-Texture2D<float4> burn     : register(t5);  // how long each place has been lit
-Texture2D<float4> caption  : register(t6);  // on-screen display over the picture; clear if unbound
-Texture2D<float4> fixedMask : register(t7); // the screen's mask at each output pixel: screenMask()
-Texture2D<float4> face     : register(t8);  // for bloom: the light leaving the face,
-Texture2D<float4> spread   : register(t9);  // and that light blurred
+Texture2D<float4> source    : register(t0);  // each pass reads its input here
+Texture2D<float4> second    : register(t1);  // halation kernel or image, or previous state
+Texture2D<float4> load      : register(t2);  // average beam current (1x1)
+Texture2D<float4> panorama  : register(t3);  // the room, for reflections
+Texture2D<float4> dome      : register(t4);  // mask heat: here, and over the whole screen
+Texture2D<float4> burn      : register(t5);  // how long each place has been lit
+Texture2D<float4> caption   : register(t6);  // on-screen display over the picture; clear if unbound
+Texture2D<float4> fixedMask : register(t7);  // the screen's mask at each output pixel: screenMask()
+Texture2D<float4> face      : register(t8);  // for bloom: the light leaving the face,
+Texture2D<float4> spread    : register(t9);  // and that light blurred
 
 SamplerState linearClamp   : register(s0);
 

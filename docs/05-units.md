@@ -147,7 +147,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 
 ## Roadstar CTV-1020
 
-[`roadstar-ctv-1020.json`](../units/roadstar-ctv-1020.json). A 10-inch portable PAL set. No manufacturer specification was found: the size, PAL and the SCART and aerial sockets come from a retailer's listing. That SCART carries composite only is assumed, as are the mask, pitch, glass and beam figures.
+[`roadstar-ctv-1020.json`](../units/roadstar-ctv-1020.json). A 10-inch portable PAL set. No manufacturer specification was found: the size, PAL and the SCART and aerial sockets come from a retailer's listing. That SCART carries composite only is assumed, as are the mask, pitch, glass and beam figures. The corners and bowed edges of the picture are fitted to a photograph.
 
 ![The PAL test card over composite on the Roadstar CTV-1020](images/units/roadstar-ctv-1020.jpg)
 
@@ -156,8 +156,8 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Measurement | Value | Confidence | Public source |
 |---|---|---|---|
 | Picture size | 188 × 141 mm | Weak: general or second-hand | [retailer listing](https://www.ami64.com/product-page/roadstar-ctv-1020-10-crt-tv); diagonal; millimetres computed at 4:3 |
-| Corner radius | 0 mm *(default)* | Arbitrary (assumed) | none |
-| Edge bow | 0 mm *(default)* | Arbitrary (assumed) | none |
+| Corner radius | 8 mm | Fitted to photos | a photograph of this set; taking the listed size as given |
+| Edge bow | 2 mm | Fitted to photos | a photograph of this set |
 | Overscan (across, down) | 5%, 5% at each edge | Arbitrary (assumed) | a usual figure for a set of the time, not measured on this one |
 | Mask type | slot | Arbitrary (assumed) | none |
 | Mask pitch | 0.6 mm | Arbitrary (assumed) | none |

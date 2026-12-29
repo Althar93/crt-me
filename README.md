@@ -22,7 +22,7 @@ Rather than acting as a mere layering of post-process filters & scanlines over t
 
 ## Disclaimer: made with AI
 
-CRT-me was built with help from Claude, Anthropic's AI. I appreciate the fact that not everyone wants to engage with AI or believes in its merits & that is a perfectly fine opinion to have.
+CRT-me was built with help from Claude, Anthropic's AI, as a way for me to learn & explore AI-use in software development. I appreciate the fact that not everyone wants to engage with AI or believes in its merits & that is a perfectly fine opinion to have.
 
 For clarity, my use case for this particular project has been as follows:
 
