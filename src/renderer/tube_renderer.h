@@ -45,6 +45,7 @@ namespace crt
     struct TubeTargets
     {
         VkImageView   m_picture       = VK_NULL_HANDLE; //!< the source
+        VkImageView   m_pictureLinear = VK_NULL_HANDLE; //!< the same through an sRGB view, read as linear light
         float         m_pictureWidth  = 0;
         float         m_pictureHeight = 0;
         VkImageView   m_lettering     = VK_NULL_HANDLE; //!< the set's on-screen display, laid over the signal; may be null
@@ -91,7 +92,9 @@ namespace crt
         VkPipeline m_facePass[2]{};
         VkPipeline m_bloomAcrossPass[2]{};
         VkPipeline m_bloomDownPass[2]{};
-        VkFormat   m_packedFormat = VK_FORMAT_UNDEFINED; //!< of the large images, below high quality
+        VkPipeline m_haloEmissionPass[2]{}; //!< the halation images are small, but take the same two formats
+        VkPipeline m_haloPass[2]{};
+        VkFormat   m_packedFormat = VK_FORMAT_UNDEFINED; //!< of the large and halation images, below high quality
         VkPipeline m_signalPass{};
         VkPipeline m_encodePass{};
         VkPipeline m_decodePass{};
@@ -99,8 +102,6 @@ namespace crt
         VkPipeline m_trailPass{};
         VkPipeline m_domePass{};
         VkPipeline m_burnPass{};
-        VkPipeline m_haloEmissionPass{};
-        VkPipeline m_haloPass{};
         VkPipeline m_tubePass{};
         VkPipeline m_disabledPass{}; //!< in place of the tube pass with the CRT effect off
         VkPipeline m_fixedMaskPass{};

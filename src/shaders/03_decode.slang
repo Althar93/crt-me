@@ -6,8 +6,8 @@
 float delayedSignal(int x, int line, float delay)
 {
     const int samplesPerLine = int(frame.sizes.x); // in the decoding pass
-    float at = x - delay;
-    int first = int(floor(at)) - 3;
+    const float at           = x - delay;
+    const int first          = int(floor(at)) - 3;
 
     float sum   = 0;
     float total = 0;
@@ -15,14 +15,18 @@ float delayedSignal(int x, int line, float delay)
     [loop] 
     for (int i = 0; i < 8; ++i)
     {
-        float d = at - (first + i);
-        float a = PI * (abs(d) < 1e-4 ? 1e-4 : d);
-        float weight = sin(a) / a * (0.54 + 0.46 * cos(a / 4.0));
-        int column = first + i;
-        float2 wire = column >= 0 && column < samplesPerLine ? source.Load(int3(column, line, 0)).rg : float2(0.0);
-        sum += weight * (wire.r + wire.g);
+        const int column    = first + i;
+        const float d       = at - (first + i);
+        const float a       = PI * (abs(d) < 1e-4 ? 1e-4 : d);
+
+        const float weight = sin(a) / a * (0.54 + 0.46 * cos(a / 4.0));
+      
+        const float2 wire = column >= 0 && column < samplesPerLine ? source.Load(int3(column, line, 0)).rg : float2(0.0);
+
+        sum   += weight * (wire.r + wire.g);
         total += weight;
     }
+
     return sum / total;
 }
 

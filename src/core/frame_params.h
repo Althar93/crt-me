@@ -35,6 +35,8 @@ namespace crt
     inline constexpr unsigned kHaloHeight = 120;
     //! In texels: 36 at 160 across, and the same reach over the glass at any other width.
     inline constexpr int kHaloRadius = kHaloWidth * 9 / 40;
+    //! What the kernel is multiplied by as it is stored; HALO_KERNEL_SCALE in shaders/08_halation.slang.
+    inline constexpr float kHaloKernelScale = 1024.0f;
 
     //! A game has a number of lines of its own, whether or not it has been enlarged. Like the console,
     //! give each a scanline and leave the rest black, where they are about as many as the set's:

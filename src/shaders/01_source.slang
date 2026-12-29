@@ -14,7 +14,10 @@ float4 signalMain(float4 position : SV_Position) : SV_Target
     const float rowsPerLine = gun.supply.w;
     const float fieldOffset = gun.light.y;
 
-    float2 step = cropSize / signalSize;
+    const float2 centre = cropOrigin + 0.5 * cropSize;
+    const float2 reach  = 0.5 * cropSize * kept;
+    float2 step         = cropSize / signalSize;
+
     float2 lo   = cropOrigin + floor(position.xy) * step;
 
     // Original rows one to a scanline, centred, with black above and below.
@@ -27,7 +30,7 @@ float4 signalMain(float4 position : SV_Position) : SV_Target
         lo.y   = cropOrigin.y + 0.5 * cropSize.y * (1.0 - kept.y) + (floor(position.y) - above) * step.y;
     }
 
-    // Interlaced, a field takes every other row of a picture with twice the lines.
+    // Interlaced, a field takes every other row of a picture with twice the lines
     if (fieldOffset != 0.0)
     {
         lo.y += (fieldOffset + 0.25) * step.y;
@@ -38,29 +41,35 @@ float4 signalMain(float4 position : SV_Position) : SV_Target
 
     float2 hi = lo + step;
 
-    // Beyond the source itself there is black, not whatever else is on the desktop.
-    float2 centre = cropOrigin + 0.5 * cropSize;
-    float2 reach  = 0.5 * cropSize * kept;
-    lo            = clamp(centre - reach, lo, hi);
-    hi            = clamp(centre + reach, lo, hi);
+    // Beyond the source itself there is black
+    lo = clamp(centre - reach, lo, hi);
+    hi = clamp(centre + reach, lo, hi);
 
-    // Source signal
+    // Source signal: the average of the source over lo to hi. Beyond the source's edges is black,
+    // which adds nothing. Texels are taken two by two, with one bilinear sample placed to weigh all
+    // four by how much of each is covered. The view is sRGB, so the sampler mixes linear light.
+    const float2 from = max(lo, 0.0);
+    const float2 to   = min(hi, sourceSize);
+
     float3 sum = 0;
-    for (int y = int(floor(lo.y)); y < int(ceil(hi.y)); ++y)
+    for (int y = int(floor(from.y)); y < int(ceil(to.y)); y += 2)
     {
-        float wy = min(hi.y, y + 1.0) - max(lo.y, float(y));
+        const float above = max(min(to.y, y + 1.0) - max(from.y, float(y)), 0.0);
+        const float below = max(min(to.y, y + 2.0) - max(from.y, y + 1.0), 0.0);
+        const float wy    = above + below;
+        const float atY   = y + 0.5 + below / max(wy, 1e-6);
 
-        for (int x = int(floor(lo.x)); x < int(ceil(hi.x)); ++x)
+        for (int x = int(floor(from.x)); x < int(ceil(to.x)); x += 2)
         {
-            float wx = min(hi.x, x + 1.0) - max(lo.x, float(x));
+            const float left  = max(min(to.x, x + 1.0) - max(from.x, float(x)), 0.0);
+            const float right = max(min(to.x, x + 2.0) - max(from.x, x + 1.0), 0.0);
+            const float wx    = left + right;
+            const float atX   = x + 0.5 + right / max(wx, 1e-6);
 
-            if (x >= 0 && y >= 0 && x < int(sourceSize.x) && y < int(sourceSize.y))
-            {
-                sum += wx * wy * srgbToLinear(source.Load(int3(x, y, 0)).rgb);
-            }
+            sum += wx * wy * source.SampleLevel(linearClamp, float2(atX, atY) / sourceSize, 0).rgb;
         }
     }
 
-    // Stored as the voltage a video source would send.
+    // Stored as the voltage a video source would send
     return float4(linearToSrgb(sum / (step.x * step.y)), 1);
 }

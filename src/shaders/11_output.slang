@@ -181,18 +181,24 @@ float4 faceMain(float4 position : SV_Position) : SV_Target
     return float4(faceColour(uv, footprint, incoming, normal, mask), 1.0);
 }
 
-// One direction of a Gaussian.
+// One direction of a Gaussian. Neighbouring texels are taken two at a time, with one bilinear
+// sample placed between them to give each its weight; past the edge the sampler repeats it.
 float4 blurred(float2 position, int2 along)
 {
     const float bloomSigma = frame.tone.w; // output pixels
-    int reach = min(int(ceil(2.5 * bloomSigma)), 32);
-    int2 size = int2(frame.target.xy);
-    float3 sum = 0;
+    const int reach        = min(int(ceil(2.5 * bloomSigma)), 32);
+    const float falloff    = -0.5 / (bloomSigma * bloomSigma);
+    const float2 size      = frame.target.xy;
+
+    float3 sum  = 0;
     float total = 0;
-    for (int i = -reach; i <= reach; ++i)
+    for (int i = -reach; i <= reach; i += 2)
     {
-        float weight = exp(-0.5 * float(i * i) / (bloomSigma * bloomSigma));
-        sum += weight * source.Load(int3(clamp(int2(position) + i * along, int2(0, 0), size - 1), 0)).rgb;
+        const float first  = exp(falloff * float(i * i));
+        const float next   = i < reach ? exp(falloff * float((i + 1) * (i + 1))) : 0.0; // the last is alone
+        const float weight = first + next;
+        const float2 at    = position + float2(along) * (i + next / weight);
+        sum += weight * source.SampleLevel(linearClamp, at / size, 0).rgb;
         total += weight;
     }
     return float4(sum / total, 1.0);

@@ -101,11 +101,12 @@ SamplerState linearClamp   : register(s0);
 // may round the corners, and draw its edges in from their middles towards their ends.
 float outsidePicture(float2 uv)
 {
-    const float2 pictureSize = optics.picture.xy; // mm
-    const float cornerRadius = optics.picture.z;  // mm
-    const float edgeBow = screen.unit.w;          // mm
-    float2 p = abs(uv - 0.5) * pictureSize;       // mm from the middle
-    float2 along = saturate(p.yx / (0.5 * pictureSize.yx)); // how far towards each edge's end
-    float2 q = p - (0.5 * pictureSize - edgeBow * along * along) + cornerRadius;
+    const float2 pictureSize = optics.picture.xy;                       // mm
+    const float cornerRadius = optics.picture.z;                        // mm
+    const float edgeBow      = screen.unit.w;                           // mm
+    const float2 p           = abs(uv - 0.5) * pictureSize;             // mm from the middle
+    const float2 along       = saturate(p.yx / (0.5 * pictureSize.yx)); // how far towards each edge's end
+    const float2 q           = p - (0.5 * pictureSize - edgeBow * along * along) + cornerRadius;
+
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - cornerRadius;
 }

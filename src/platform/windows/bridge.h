@@ -46,6 +46,11 @@ namespace crt
         {
             return m_view;
         }
+        //! For a B8G8R8A8_UNORM texture, the same read as sRGB: the sampler gives linear light. Else null.
+        VkImageView decodedView() const
+        {
+            return m_decodedView;
+        }
         std::uint32_t width() const
         {
             return m_width;
@@ -64,6 +69,7 @@ namespace crt
         VkImage                         m_image  = VK_NULL_HANDLE;
         VkDeviceMemory                  m_memory = VK_NULL_HANDLE;
         VkImageView                     m_view   = VK_NULL_HANDLE;
+        VkImageView                     m_decodedView = VK_NULL_HANDLE;
         std::uint32_t                   m_width  = 0;
         std::uint32_t                   m_height = 0;
     };

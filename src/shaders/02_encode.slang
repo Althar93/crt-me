@@ -56,17 +56,19 @@ float3 sampleSource(int sampleIndex, int line, float width)
 [shader("fragment")]
 float4 encodeMain(float4 position : SV_Position) : SV_Target
 {
-    int x = int(position.x);
-    int line = int(position.y);
-    const float signalWidth = frame.sizes.z;
-    const float samplesPerLine = frame.target.x; // what the target holds in this pass
-    const bool pal = video.standard.y > 0.5;
-    const float lumaCutoff = video.bands.x;
-    const float firstColourCutoff = video.standard.z;
-    const float secondColourCutoff = video.standard.w;
-    float toPixel = signalWidth / samplesPerLine;
-    float2 axis = pal ? float2(0.0, 1.0) : float2(0.544639, 0.838671); // sin, cos of 33 degrees
-    int reach = pal ? 13 : 24;          // NTSC's narrow filters need more taps
+    const int x                     = int(position.x);
+    const int line                  = int(position.y);
+
+    const float signalWidth         = frame.sizes.z;
+    const float samplesPerLine      = frame.target.x; // what the target holds in this pass
+    const bool pal                  = video.standard.y > 0.5;
+    const float lumaCutoff          = video.bands.x;
+    const float firstColourCutoff   = video.standard.z;
+    const float secondColourCutoff  = video.standard.w;
+
+    const float toPixel             = signalWidth / samplesPerLine;
+    const float2 axis               = pal ? float2(0.0, 1.0) : NTSC_IQ_AXIS;
+    const int reach                 = pal ? 13 : 24;          // NTSC's narrow filters need more taps
 
     float3 sum   = 0;
     float3 total = 0;
@@ -79,14 +81,15 @@ float4 encodeMain(float4 position : SV_Position) : SV_Target
         const float2 uv  = float2(B_MINUS_Y_TO_U * (rgb.b - y), R_MINUS_Y_TO_V * (rgb.r - y));
 
         // PAL carries U and V as they are; NTSC turns them into I and Q.
-        float2 pair = pal ? uv : float2(-uv.x * axis.x + uv.y * axis.y, uv.x * axis.y + uv.y * axis.x);
-        float3 weight = float3(abs(n) <= 8 ? lowPass(n, lumaCutoff, 8) : 0.0, lowPass(n, firstColourCutoff, reach), lowPass(n, secondColourCutoff, reach));
-        sum += weight * float3(y, pair);
+        const float2 pair = pal ? uv : float2(-uv.x * axis.x + uv.y * axis.y, uv.x * axis.y + uv.y * axis.x);
+        const float3 weight = float3(abs(n) <= 8 ? lowPass(n, lumaCutoff, 8) : 0.0, lowPass(n, firstColourCutoff, reach), lowPass(n, secondColourCutoff, reach));
 
+        sum   += weight * float3(y, pair);
         total += weight;
     }
 
     float3 yuv = sum / total;
+
     if (!pal) // back to U and V for modulation
     {
         yuv.yz = float2(-yuv.y * axis.x + yuv.z * axis.y, yuv.y * axis.y + yuv.z * axis.x);

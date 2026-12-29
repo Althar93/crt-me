@@ -36,6 +36,9 @@ namespace crt
         VkImageCreateInfo               info{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, &external };
         info.imageType = VK_IMAGE_TYPE_2D;
         info.format    = format;
+        // A source in bytes is also read as sRGB, through a second view of another format.
+        const bool decodable = format == VK_FORMAT_B8G8R8A8_UNORM;
+        info.flags           = decodable ? VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT : 0;
         info.extent    = { width, height, 1 };
         info.mipLevels = info.arrayLayers = 1;
         info.samples                      = VK_SAMPLE_COUNT_1_BIT;
@@ -61,6 +64,11 @@ namespace crt
         view.format           = info.format;
         view.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
         check( vkCreateImageView( m_device, &view, nullptr, &m_view ), "viewing a shared image" );
+        if ( decodable )
+        {
+            view.format = VK_FORMAT_B8G8R8A8_SRGB;
+            check( vkCreateImageView( m_device, &view, nullptr, &m_decodedView ), "viewing a shared image" );
+        }
     }
 
     void SharedTexture::reset()
@@ -68,6 +76,7 @@ namespace crt
         if ( m_device )
         {
             vkDestroyImageView( m_device, m_view, nullptr );
+            vkDestroyImageView( m_device, m_decodedView, nullptr );
             vkDestroyImage( m_device, m_image, nullptr );
             vkFreeMemory( m_device, m_memory, nullptr );
         }
@@ -75,6 +84,7 @@ namespace crt
         m_image   = VK_NULL_HANDLE;
         m_memory  = VK_NULL_HANDLE;
         m_view    = VK_NULL_HANDLE;
+        m_decodedView = VK_NULL_HANDLE;
         m_texture = nullptr;
         m_width = m_height = 0;
     }

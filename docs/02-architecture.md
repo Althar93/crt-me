@@ -30,7 +30,7 @@ The passes, in the order they run. Their entry points are pulled together by [`c
 | Face, bloom | `11_output` | the lit face, and a glow around its bright spots | with bloom |
 | Tube | `11_output` | what reaches the eye: the mask (`05`), deflection (`07`), glass (`09`), screen (`10`) and the glow of switching off | always |
 
-The signal passes work at the signal's size, so their cost does not grow with the window. The lines, face and bloom images grow with it: they are packed into 32 bits a pixel where the card allows, or 16-bit floats a channel with *High quality target*. Light is added and filtered in linear light.
+The signal passes work at the signal's size, so their cost does not grow with the window. The lines, face and bloom images grow with it. They and the small halation images are packed into 32 bits a pixel where the card allows, or 16-bit floats a channel with *High quality target*. Light is added and filtered in linear light.
 
 The program's own marks (frames, buttons, the benchmark chart) are drawn over the finished picture by [`overlay.slang`](../src/shaders/ui/overlay.slang), and are not part of the set.
 

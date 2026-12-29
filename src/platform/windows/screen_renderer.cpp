@@ -181,6 +181,7 @@ namespace crt
         const bool  card = view.m_card && m_card.view();
         TubeTargets targets;
         targets.m_picture       = card ? m_card.view() : m_source.view();
+        targets.m_pictureLinear = card ? m_card.decodedView() : m_source.decodedView();
         targets.m_pictureWidth  = card ? float( m_card.width() ) : sourceWidth();
         targets.m_pictureHeight = card ? float( m_card.height() ) : sourceHeight();
         targets.m_lettering     = view.m_caption ? m_caption.view() : VK_NULL_HANDLE;
@@ -189,8 +190,10 @@ namespace crt
         targets.m_width         = width;
         targets.m_height        = height;
         targets.m_timer         = timer;
+
         m_tube.render( commands, targets, view, tube, settings );
         m_ui.draw( commands, view, m_label.view(), m_chart.view(), output, format, width, height );
+
         if ( timer )
         {
             timer->mark( commands, std::uint32_t( crt::Stage::Overlay ) );

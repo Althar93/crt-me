@@ -12,10 +12,23 @@
 #define B_MINUS_Y_TO_U (0.492)
 #define R_MINUS_Y_TO_V (0.877)
 
+// NTSC sends I and Q instead, which are U and V turned by 33 degrees: its sine and cosine.
+#define NTSC_IQ_AXIS float2(0.544639, 0.838671)
+
+// real is half in a shader built with ENABLE_HALF_PRECISION, for cards with 16-bit arithmetic, and
+// float otherwise. CMakeLists.txt says which entry points are built with it.
+#ifdef ENABLE_HALF_PRECISION
+    typedef half real;
+    typedef half3 real3;
+#else
+    typedef float real;
+    typedef float3 real3;
+#endif
+
 [shader("vertex")]
 float4 vsMain(uint id : SV_VertexID) : SV_Position
 {
-    float2 uv = float2((id << 1) & 2, id & 2);
+    const float2 uv = float2((id << 1) & 2, id & 2);
     return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
 }
 

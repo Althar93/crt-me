@@ -79,6 +79,12 @@ namespace crt
         v13.robustImageAccess = VK_TRUE;
         VkPhysicalDeviceVulkan12Features v12{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, &v13 };
         v12.timelineSemaphore = VK_TRUE;
+        // Optional: without it, the shaders that would use halves run in full precision.
+        VkPhysicalDeviceVulkan12Features has12{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES };
+        VkPhysicalDeviceFeatures2        has{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &has12 };
+        vkGetPhysicalDeviceFeatures2( gpu.m_physical, &has );
+        gpu.m_float16     = has12.shaderFloat16 == VK_TRUE;
+        v12.shaderFloat16 = has12.shaderFloat16;
         VkPhysicalDeviceVulkan11Features v11{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES, &v12 };
         v11.shaderDrawParameters         = VK_TRUE; // the shaders' SV_VertexID asks for it
         const float             priority = 1;
@@ -142,6 +148,9 @@ namespace crt
         VkImageCreateInfo info{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
         info.imageType = VK_IMAGE_TYPE_2D;
         info.format    = format;
+        // A picture in bytes is also read as sRGB, through a second view of another format.
+        const bool decodable = format == VK_FORMAT_B8G8R8A8_UNORM;
+        info.flags           = decodable ? VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT : 0;
         info.extent    = { width, height, 1 };
         info.mipLevels = info.arrayLayers = 1;
         info.samples                      = VK_SAMPLE_COUNT_1_BIT;
@@ -161,6 +170,11 @@ namespace crt
         view.format           = format;
         view.subresourceRange = kWhole;
         check( vkCreateImageView( m_device, &view, nullptr, &m_view ), "creating an image view" );
+        if ( decodable )
+        {
+            view.format = VK_FORMAT_B8G8R8A8_SRGB;
+            check( vkCreateImageView( m_device, &view, nullptr, &m_decodedView ), "creating an image view" );
+        }
 
         VkImageMemoryBarrier move{ VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER };
         move.oldLayout           = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -180,6 +194,7 @@ namespace crt
         if ( m_device )
         {
             vkDestroyImageView( m_device, m_view, nullptr );
+            vkDestroyImageView( m_device, m_decodedView, nullptr );
             vkDestroyImage( m_device, m_image, nullptr );
             vkFreeMemory( m_device, m_memory, nullptr );
         }
@@ -187,6 +202,7 @@ namespace crt
         m_image  = VK_NULL_HANDLE;
         m_memory = VK_NULL_HANDLE;
         m_view   = VK_NULL_HANDLE;
+        m_decodedView = VK_NULL_HANDLE;
         m_width = m_height = 0;
     }
 

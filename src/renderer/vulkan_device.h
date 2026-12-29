@@ -22,6 +22,7 @@ namespace crt
         VkDevice         m_device   = VK_NULL_HANDLE;
         VkQueue          m_queue    = VK_NULL_HANDLE;
         std::uint32_t    m_family   = 0;
+        bool             m_float16  = false; //!< 16-bit arithmetic in shaders (shaderFloat16) is enabled
     };
 
     //! Makes a device of the renderer's own, for programs that have none to lend it.
@@ -74,6 +75,11 @@ namespace crt
         {
             return m_format;
         }
+        //! For a B8G8R8A8_UNORM image, the same read as sRGB: the sampler gives linear light. Else null.
+        VkImageView decodedView() const
+        {
+            return m_decodedView;
+        }
         std::uint32_t width() const
         {
             return m_width;
@@ -88,6 +94,7 @@ namespace crt
         VkImage        m_image  = VK_NULL_HANDLE;
         VkDeviceMemory m_memory = VK_NULL_HANDLE;
         VkImageView    m_view   = VK_NULL_HANDLE;
+        VkImageView    m_decodedView = VK_NULL_HANDLE;
         VkFormat       m_format = VK_FORMAT_UNDEFINED;
         std::uint32_t  m_width  = 0;
         std::uint32_t  m_height = 0;

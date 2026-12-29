@@ -1,6 +1,8 @@
 #include "renderer/tube_renderer.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <functional>
 #include <bit>
 #include <cmath>
 #include <cstring>
@@ -31,8 +33,6 @@ namespace crt
         const std::pair<const char*, VkPipeline*> passes[]
         {
             { "signalMain", &m_signalPass },      
-            { "haloEmissionMain", &m_haloEmissionPass },
-            { "haloMain", &m_haloPass },          
             { "encodeMain", &m_encodePass }, 
             { "decodeMain", &m_decodePass },
             { "supplyMain", &m_supplyPass },      
@@ -57,7 +57,9 @@ namespace crt
             { "linesMain", m_linesPass },
             { "faceMain", m_facePass },
             { "bloomAcrossMain", m_bloomAcrossPass },
-            { "bloomDownMain", m_bloomDownPass } 
+            { "bloomDownMain", m_bloomDownPass },
+            { "haloEmissionMain", m_haloEmissionPass },
+            { gpu.m_float16 ? "haloMainHalf" : "haloMain", m_haloPass } // the same blur, in half or full precision
         };
 
         for ( const std::pair<const char*, VkPipeline*>& pass : large )
@@ -106,12 +108,36 @@ namespace crt
         const HalationKernel kernel = halationKernel( tube, tube.m_widthMm / kHaloWidth, tube.m_heightMm / kHaloHeight, kHaloRadius );
         m_halationTotal         = kernel.m_total;
         m_halationTruncated     = kernel.m_truncated;
-        std::vector<std::uint16_t> halves( kernel.m_value.size() );
-        std::transform( kernel.m_value.begin(), kernel.m_value.end(), halves.begin(), toHalf );
+        // The blur takes the emission in blocks of two by two texels (08_halation.slang), from
+        // -kHaloRadius across and down; the last reaches one past the kernel, where it is nothing.
+        constexpr int kBlocks = kHaloRadius + 1;
+        const std::function<float( int, int )> at = [&kernel]( int dx, int dy ) -> float
+        {
+            const int x = std::abs( dx );
+            const int y = std::abs( dy );
+            return x > kHaloRadius || y > kHaloRadius ? 0.0f : kernel.m_value[std::size_t( y * kBlocks + x )];
+        };
+        std::vector<std::uint16_t> halves( std::size_t( kBlocks ) * kBlocks * 4 );
+        std::size_t                next = 0;
+        for ( int j = 0; j < kBlocks; ++j )
+        {
+            for ( int i = 0; i < kBlocks; ++i )
+            {
+                const int   x     = 2 * i - kHaloRadius;
+                const int   y     = 2 * j - kHaloRadius;
+                const float right = at( x + 1, y ) + at( x + 1, y + 1 );
+                const float below = at( x, y + 1 ) + at( x + 1, y + 1 );
+                const float total = at( x, y ) + at( x + 1, y ) + below;
+                halves[next++]    = toHalf( total > 0 ? right / total : 0.5f );
+                halves[next++]    = toHalf( total > 0 ? below / total : 0.5f );
+                halves[next++]    = toHalf( total * kHaloKernelScale );
+                halves[next++]    = 0;
+            }
+        }
         const std::size_t bytes = halves.size() * sizeof( std::uint16_t );
         m_kernelUpload.create( m_gpu, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT );
         std::memcpy( m_kernelUpload.data(), halves.data(), bytes );
-        m_kernel.create( m_gpu, commands, kHaloRadius + 1, kHaloRadius + 1, VK_FORMAT_R16_SFLOAT );
+        m_kernel.create( m_gpu, commands, kBlocks, kBlocks, VK_FORMAT_R16G16B16A16_SFLOAT );
         m_kernel.copyFrom( commands, m_kernelUpload.buffer() );
     }
 
@@ -171,7 +197,7 @@ namespace crt
         m_timer                         = targets.m_timer;
         p.m_video.m_tuning[3]           = targets.m_lettering != VK_NULL_HANDLE ? 1.0f : 0.0f;
 
-        // The scanlines, face and bloom are the large images: their format and the pipelines to match.
+        // The format of the scanlines, face, bloom and halation images, and the pipelines to match.
         const int      high  = settings.m_highQuality ? 1 : 0;
         const VkFormat large = high ? VK_FORMAT_R16G16B16A16_SFLOAT : m_packedFormat;
 
@@ -196,7 +222,7 @@ namespace crt
         {
             ensure( commands, m_signal, settings.m_signalWidth, settings.m_signalHeight );
             ensure( commands, m_lines, width, settings.m_signalHeight, large );
-            pass( commands, Stage::Source, m_signalPass, targets.m_picture, m_signal );
+            pass( commands, Stage::Source, m_signalPass, targets.m_pictureLinear, m_signal );
             VkImageView video = m_signal.view();
 
             if ( encoded )
@@ -290,10 +316,10 @@ namespace crt
             if ( settings.m_halation )
             {
                 prepareGlass( commands, tube );
-                ensure( commands, m_haloEmission, kHaloWidth, kHaloHeight );
-                ensure( commands, m_halo, kHaloWidth, kHaloHeight );
-                pass( commands, Stage::HaloLight, m_haloEmissionPass, last, m_haloEmission, VK_NULL_HANDLE, current );
-                pass( commands, Stage::HaloSpread, m_haloPass, m_haloEmission.view(), m_halo, m_kernel.view() );
+                ensure( commands, m_haloEmission, kHaloWidth, kHaloHeight, large );
+                ensure( commands, m_halo, kHaloWidth, kHaloHeight, large );
+                pass( commands, Stage::HaloLight, m_haloEmissionPass[high], last, m_haloEmission, VK_NULL_HANDLE, current );
+                pass( commands, Stage::HaloSpread, m_haloPass[high], m_haloEmission.view(), m_halo, m_kernel.view() );
                 halo = m_halo.view();
             }
 
