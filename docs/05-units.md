@@ -69,7 +69,7 @@ The names are the settings in a unit file. The drawings are not to scale.
 | Screen reflectance | 0.35 *(default)* | Arbitrary (assumed) | none |
 | White brightness, whole screen | 100 cd/m² *(default)* | Arbitrary (assumed) | none |
 | Phosphor trail (R, G, B) | 0.008, 0.003, 0.002 *(default)* | Arbitrary (assumed) | none |
-| Inputs | RGB, S-Video, composite, aerial | Arbitrary (assumed) | none |
+| Inputs | RGB, VGA, S-Video, composite, aerial | Arbitrary (assumed) | none |
 | Signals | Native, PAL, NTSC, C64 | Arbitrary (assumed) | none |
 
 ## Commodore 1702 monitor
