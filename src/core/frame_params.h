@@ -250,12 +250,16 @@ namespace crt
                          settings.m_trails ? std::pow( tube.m_persistence[2], fields ) : 0.0f },
         };
 
+        // How much of the light striking the glass head on it mirrors (Fresnel's f0).
+        const float glassRatio  = ( tube.m_index - 1.0f ) / ( tube.m_index + 1.0f );
+        const float glassMirror = glassRatio * glassRatio;
+
         p.m_optics = {
             .m_view     = { float( 2.0 * apparentHalfSize( tube, tube.m_widthMm / 2, tube.m_faceplate == Faceplate::Flat ) ),
                             float( 2.0 * apparentHalfSize( tube, tube.m_heightMm / 2, tube.m_faceplate != Faceplate::Spherical ) ),
                             tube.m_viewingDistanceMm, tube.m_faceRadiusMm },
-            .m_glass    = { tube.m_thicknessMm, tube.m_index, settings.m_curved ? 1.0f : 0.0f, settings.m_halation ? 1.0f : 0.0f },
-            .m_halation = { float( kHaloWidth ), float( kHaloHeight ), float( kHaloRadius ) },
+            .m_glass    = { tube.m_thicknessMm, tube.m_index, settings.m_curved ? 1.0f : 0.0f, glassMirror },
+            .m_halation = { float( kHaloWidth ), float( kHaloHeight ), float( kHaloRadius ), settings.m_halation ? 1.0f : 0.0f },
             .m_picture  = { tube.m_widthMm, tube.m_heightMm, tube.m_cornerRadiusMm, float( lineSamples ) },
             // The second scales the panorama so that its average light is the room's.
             .m_room = { ambient, ambient / source.m_roomMean, tube.m_transmission, tube.m_phosphorAlbedo },

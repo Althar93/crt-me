@@ -2,7 +2,7 @@
 
 // Green and blue sulphides fall behind the beam at high current; red keeps up. Full drive is
 // left at white, as a set is adjusted, so the mid tones gain a touch of green and blue.
-float3 saturated(float3 drive)
+float3 phosphorResponse(float3 drive)
 {
     const float greenSaturation = screen.phosphor.x;
     const float blueSaturation = screen.phosphor.y;
@@ -98,10 +98,10 @@ float3 tube(float2 uv, float2 footprint, float4 mask)
     float widen = (1.0 + defocus * corner) * (1.0 + 4.0 * breathing * current);
 
     float3 emission = 0;
-    for (int n = nearest - 3; n <= nearest + 3; ++n)
+    const int first = max(nearest - 3, 0); // and no further than the signal has lines
+    const int last  = min(nearest + 3, int(signalLines) - 1);
+    for (int n = first; n <= last; ++n)
     {
-        if (n < 0 || n >= int(signalLines))
-            continue;
         float row = (n + 0.5) / signalLines;
         float jitter = lineJitter * (hash(float3(n, fieldNumber, 3.0)) - 0.5);
         float3 beam = float3(source.SampleLevel(linearClamp, float2(u.r + jitter, row), 0).r,
@@ -110,10 +110,9 @@ float3 tube(float2 uv, float2 footprint, float4 mask)
         // Nothing is drawn outside the signal.
         beam *= saturate(u / size.x + 0.5) * saturate((1.0 - u) / size.x + 0.5);
         float3 sigma = lerp(float3(darkSigma), float3(brightSigma), sqrt(saturate(beam))) * widen;
-        beam = saturated(beam);
         float3 d = y - (n + 0.5);
         float3 share = phi((d + 0.5 * height) / sigma) - phi((d - 0.5 * height) / sigma);
-        emission += beam * share / height;
+        emission += phosphorResponse(beam) * share / height;
     }
 
     emission = impurity(domed(emission, uv), uv) * rollingScanGain(uv);

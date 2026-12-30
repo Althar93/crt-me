@@ -80,8 +80,8 @@ float3 afterglow(float2 uv)
 // The light leaving the face at a point of it: phosphors, then the room on the glass.
 float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal, float4 mask)
 {
-    const bool halationOn       = optics.glass.w > 0.5;
-    const float refractiveIndex = optics.glass.y;
+    const bool halationOn       = optics.halation.w > 0.5;
+    const float f0              = optics.glass.w;
 
     const float brightness      = gun.power.z;
     const float glow            = gun.collapse.x; // of switching off
@@ -130,9 +130,8 @@ float3 faceColour(float2 uv, float2 footprint, float3 incoming, float3 normal, f
     // ... and mirrored by the front surface. A dark room, the usual one, has nothing to mirror.
     if (panoramaScale > 0.0)
     {
-        float cosIn = saturate(-dot(incoming, normal));
-        float f0 = pow((refractiveIndex - 1.0) / (refractiveIndex + 1.0), 2.0);
-        float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosIn, 5.0);
+        const float cosIn   = saturate(-dot(incoming, normal));
+        const float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosIn, 5.0);
         float3 mirrored = reflect(incoming, normal);
         colour += fresnel * roomRadiance(mirrored) * shown;
     }
@@ -149,16 +148,20 @@ static const float bloomShare = 0.5;
 // derivatives, so every pixel has to call it, outside any branch.
 void glassPoint(float2 pixel, out float2 uv, out float2 footprint, out float3 incoming, out float3 normal)
 {
-    const bool curved = optics.glass.z > 0.5;
-    const float2 outputSize = frame.target.xy;
-    float2 traced = phosphorPoint(pixel, incoming, normal);
-    // A faceplate shown flat mirrors the room as a flat one does.
-    if (!curved)
+    const float2 traced = phosphorPoint(pixel, incoming, normal);
+    if (optics.glass.z > 0.5) // curved
     {
-        normal = float3(0, 0, 1);
+        uv        = traced;
+        footprint = max(abs(ddx(traced)) + abs(ddy(traced)), 1e-5);
     }
-    uv = curved ? traced : pixel / outputSize;
-    footprint = curved ? max(abs(ddx(traced)) + abs(ddy(traced)), 1e-5) : 1.0 / outputSize;
+    else
+    {
+        // A faceplate shown flat mirrors the room as a flat one does.
+        const float2 outputSize = frame.target.xy;
+        normal    = float3(0, 0, 1);
+        uv        = pixel / outputSize;
+        footprint = 1.0 / outputSize;
+    }
 }
 
 // The mask at every output pixel, drawn only when the set or the window changes.

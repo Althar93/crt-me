@@ -69,8 +69,9 @@ struct OpticsParams
 {
     float4 view;            // xy: apparent picture size on the front plane (mm), z: eye distance,
                             // w: face radius (mm)
-    float4 glass;           // x: thickness (mm), y: refractive index, z: curved, w: halation
-    float4 halation;        // x: halation image width, y: height, z: kernel radius (texels), w: unused
+    float4 glass;           // x: thickness (mm), y: refractive index, z: curved,
+                            // w: share of head-on light the front mirrors (f0)
+    float4 halation;        // x: halation image width, y: height, z: kernel radius (texels), w: on
     float4 picture;         // xy: picture size (mm), z: radius of its corners (mm), w: samples per line into linesMain
     float4 room;            // x: ambient radiance, y: panorama scale, z: tint transmission, w: phosphor albedo
 };

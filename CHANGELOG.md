@@ -6,6 +6,7 @@ CRT-me was built with Claude, Anthropic's AI: code, design, testing, documents a
 
 - A new input, VGA, which the IBM 8513 now takes in place of RGB, and *Default* offers beside its others. It is RGB from a VGA card: on *Native*, a source of up to 240 lines has each line drawn twice, so low-resolution games no longer show wide gaps between lines. Unit files can list `vga` under `inputs`.
 - Choosing a TV unit keeps the input and signal in use where it has them, and otherwise takes the first it lists. The `input` and `signal` settings of unit files are gone (old files still read), so choosing *Default* or the PVM no longer switches the input or signal by itself.
+- A little less work for the graphics card in drawing the face: up to 3% less GPU time a frame on a Radeon RX 6700 XT, with the same picture.
 
 ## 0.8.3 (29 December 2026)
 
