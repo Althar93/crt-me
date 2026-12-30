@@ -22,12 +22,32 @@
 namespace crt
 {
 
+    //! The glow around the screen is drawn at this fraction of the monitor's size, each way.
+    inline constexpr UINT kSurroundShrink = 8;
+
+    //! The glow around the screen as drawImage hands it back: an image standing for the whole monitor,
+    //! with the picture's place on it as FrameLayoutParams::m_surround has it.
+    struct SurroundShot
+    {
+        UINT                      m_width  = 0;
+        UINT                      m_height = 0;
+        float                     m_place[4]{};
+        std::vector<std::uint8_t> m_bgra;
+    };
+
     class Renderer
     {
       public:
         void initDevice();
         void attachWindow( HWND hwnd );
         void resize( UINT width, UINT height );
+        //! The window that blacks out the screen around the picture, for the glow to be drawn on.
+        void attachSurround( HWND hwnd )
+        {
+            m_surroundWindow = hwnd;
+        }
+        //! Whether the following frames light that window, and where the output is on the screen.
+        void setSurround( bool lit, const RECT& picture = {} );
         //! Keeps a copy of the newest source frame, so the window can move over a still screen.
         void setSource( ID3D11Texture2D* frame );
         void setSourcePixels( const std::vector<std::uint8_t>& bgra, UINT width, UINT height );
@@ -72,7 +92,7 @@ namespace crt
         void draw( const View& view, const crt::Tube& tube, const crt::Settings& settings );
         //! Draws off screen and returns BGRA pixels. gpuMs receives the mean GPU time of a frame.
         std::vector<std::uint8_t> drawImage( UINT width, UINT height, const View& view, const crt::Tube& tube, const crt::Settings& settings, double& gpuMs,
-                                             bool once = false );
+                                             bool once = false, SurroundShot* surround = nullptr );
         //! Fraction of pure magenta pixels in a region of the source copy. Used by the self-test.
         double magentaFraction( RECT region );
 
@@ -102,7 +122,7 @@ namespace crt
         void sizeOutput();
         //! Records the tube and the program's marks into an image of the given kind.
         void render( VkCommandBuffer commands, VkImageView output, VkFormat format, std::uint32_t width, std::uint32_t height, const View& view,
-                     const crt::Tube& tube, const crt::Settings& settings, GpuTimer* timer = nullptr );
+                     const crt::Tube& tube, const crt::Settings& settings, GpuTimer* timer = nullptr, const TubeTargets* surround = nullptr );
         //! Adds up the frame the timer last timed, which must have run.
         void collectTimes();
         //! Puts our own pixels into an image only Vulkan sees.
@@ -124,6 +144,11 @@ namespace crt
         SharedFence                         m_fence;
         SharedTexture                       m_source;
         SharedTexture                       m_output; //!< the captured frame, and the finished one
+        HWND                                m_surroundWindow = nullptr;
+        Presenter                           m_surroundPresenter;
+        SharedTexture                       m_surroundOutput;
+        float                               m_surroundPlace[4]{};
+        bool                                m_surroundLit = false;
         GpuImage                            m_card;
         GpuImage                            m_caption;
         GpuImage                            m_label;

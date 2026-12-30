@@ -16,8 +16,8 @@ namespace crt
 
         RECT client{};
         GetClientRect( hwnd, &client );
-        m_width  = client.right;
-        m_height = client.bottom;
+        m_width  = ( client.right + m_shrink - 1 ) / m_shrink;
+        m_height = ( client.bottom + m_shrink - 1 ) / m_shrink;
 
         DXGI_SWAP_CHAIN_DESC1 desc{};
         desc.Width            = m_width;
@@ -29,19 +29,44 @@ namespace crt
         desc.SwapEffect       = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
         desc.AlphaMode        = DXGI_ALPHA_MODE_PREMULTIPLIED;
         // Lets drawing wait for the screen without blocking the message loop.
-        desc.Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
+        desc.Flags = m_shrink == 1 ? DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT : 0;
         check_hresult( factory->CreateSwapChainForComposition( m_device.get(), &desc, nullptr, m_swapChain.put() ) );
 
-        const winrt::com_ptr<IDXGISwapChain2> waitable = m_swapChain.as<IDXGISwapChain2>();
-        check_hresult( waitable->SetMaximumFrameLatency( 1 ) );
-        m_frameSlot = waitable->GetFrameLatencyWaitableObject();
+        if ( m_shrink == 1 )
+        {
+            const winrt::com_ptr<IDXGISwapChain2> waitable = m_swapChain.as<IDXGISwapChain2>();
+            check_hresult( waitable->SetMaximumFrameLatency( 1 ) );
+            m_frameSlot = waitable->GetFrameLatencyWaitableObject();
+        }
 
         // DirectComposition lets a click-through (layered) window show a flip-model swap chain.
         check_hresult( DCompositionCreateDevice( dxgiDevice.get(), IID_PPV_ARGS( m_composition.put() ) ) );
         check_hresult( m_composition->CreateTargetForHwnd( hwnd, TRUE, m_target.put() ) );
         check_hresult( m_composition->CreateVisual( m_visual.put() ) );
         check_hresult( m_visual->SetContent( m_swapChain.get() ) );
+        if ( m_shrink > 1 )
+        {
+            check_hresult( m_visual->SetBitmapInterpolationMode( DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR ) );
+            check_hresult( m_visual->SetTransform( D2D1::Matrix3x2F::Scale( float( m_shrink ), float( m_shrink ) ) ) );
+        }
         check_hresult( m_target->SetRoot( m_visual.get() ) );
+        check_hresult( m_composition->Commit() );
+    }
+
+    void Presenter::attachStretched( ID3D11Device* device, HWND hwnd, UINT shrink )
+    {
+        m_shrink = shrink;
+        attach( device, hwnd );
+    }
+
+    void Presenter::show( bool shown )
+    {
+        if ( !m_swapChain || shown == m_shown )
+        {
+            return;
+        }
+        m_shown = shown;
+        check_hresult( m_visual->SetContent( shown ? m_swapChain.get() : nullptr ) );
         check_hresult( m_composition->Commit() );
     }
 
@@ -54,7 +79,8 @@ namespace crt
         winrt::com_ptr<ID3D11DeviceContext> context;
         m_device->GetImmediateContext( context.put() );
         context->ClearState();
-        check_hresult( m_swapChain->ResizeBuffers( 0, width, height, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT ) );
+        check_hresult( m_swapChain->ResizeBuffers( 0, width, height, DXGI_FORMAT_UNKNOWN,
+                                                   m_shrink == 1 ? DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT : 0 ) );
         m_width  = width;
         m_height = height;
     }
@@ -74,7 +100,14 @@ namespace crt
         context->CopyResource( back.get(), frame );
         // Interval 1: each frame has a screen refresh to itself, so the frame slot opens no more often
         // than the screen refreshes. Drawing any faster would only be work that is never seen.
-        check_hresult( m_swapChain->Present( 1, 0 ) );
+        if ( m_shrink == 1 )
+        {
+            check_hresult( m_swapChain->Present( 1, 0 ) );
+        }
+        else if ( const HRESULT result = m_swapChain->Present( 0, DXGI_PRESENT_DO_NOT_WAIT ); result != DXGI_ERROR_WAS_STILL_DRAWING )
+        { // a frame the screen is not ready for is dropped: the next is a field away
+            check_hresult( result );
+        }
     }
 
     UINT Presenter::lastPresentId()

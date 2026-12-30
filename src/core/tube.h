@@ -254,6 +254,7 @@ namespace crt
         int       m_drive[3]     = { 100, 100, 100 }; //!< the video voltage at the red, green and blue guns, per cent
         int       m_wearPercent  = 0;                 //!< emulated: built up by shaking the window; not saved
         bool      m_softEdge     = true;              //!< emulated: the black around the picture fades out onto the desktop
+        bool      m_screenGlow   = true;              //!< emulated: full screen, the picture's light cast on what is around it
         bool      m_saturation   = true;              //!< green and blue give a little less at high beam current
         bool      m_scatter      = true;              //!< stray electrons lift the whole screen
         bool      m_doming       = true;              //!< the mask warms and bulges under bright areas, shifting colour

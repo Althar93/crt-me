@@ -249,7 +249,7 @@ namespace crt
         static constexpr Look kGpuLooks[]{ { L"SOURCE", RGB( 230, 60, 60 ) },    { L"ENCODE", RGB( 245, 130, 48 ) },  { L"DECODE", RGB( 255, 190, 40 ) },
                                            { L"LINES", RGB( 255, 240, 80 ) },    { L"TRAILS", RGB( 175, 230, 50 ) },  { L"SUPPLY", RGB( 70, 190, 75 ) },
                                            { L"DOMING", RGB( 40, 200, 160 ) },   { L"BURN-IN", RGB( 70, 220, 240 ) }, { L"HALO IN", RGB( 60, 150, 240 ) },
-                                           { L"HALO BLUR", RGB( 80, 90, 230 ) }, { L"FACE", RGB( 145, 80, 230 ) },    { L"BLOOM X", RGB( 215, 80, 220 ) },
+                                           { L"HALO BLUR", RGB( 80, 90, 230 ) }, { L"GLOW", RGB( 180, 160, 255 ) },  { L"FACE", RGB( 145, 80, 230 ) },    { L"BLOOM X", RGB( 215, 80, 220 ) },
                                            { L"BLOOM Y", RGB( 245, 110, 170 ) }, { L"TUBE", RGB( 235, 235, 235 ) },   { L"OVERLAY", RGB( 150, 130, 110 ) } };
         static_assert( std::size( kGpuLooks ) == kStages );
         const Cost costs[]{ { L"CPU", kCpuLooks, cpu.data(), kCpuStages }, { L"GPU", kGpuLooks, gpu.m_ms.data(), kStages } };

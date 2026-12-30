@@ -13,6 +13,8 @@ struct FrameLayoutParams
     float4 lens;            // magnifying glass. xy: centre, z: radius (output pixels, 0: none), w: unused
     float4 tone;            // x: hand out linear light (a reference render) instead of tone mapping,
                             // yz: unused, w: bloom sigma (output pixels, 0: none)
+    float4 surround;        // screen glow's target. xy: the picture coordinates of its top left corner,
+                            // zw: picture coordinates to a pixel
 };
 
 // The signal on the cable, and the set's circuits that decode it.

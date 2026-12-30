@@ -105,6 +105,8 @@ The tray's *Effects* menu has two parts, *Simulated* and *Emulated*.
 
 **Shadow:** *Shadow around the set (emulated)*, on by default, lets the black around the picture fade out onto the desktop, following the curve of the glass. It reaches a little beyond the window. Saved screenshots stay black to their edges.
 
+**Glow:** *Glow around a full screen (emulated)*, on by default, lets the picture light the black around it when it fills the screen, in the picture's colours and changing with it. It takes the place of the shadow there, and needs that black: `fullscreenDimPercent` in the settings file must be above 0. Saved screenshots do not include it.
+
 ## Still images
 
 Runs the same tube on a picture file, without any capture, and writes the GPU time to `out.png.txt`:

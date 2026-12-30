@@ -201,6 +201,12 @@ namespace crt
             const double    drawStart = seconds();
             const Signalled as        = signalled( view, app.m_tube, app.m_settings, showingImage(), sourceEnlargement() );
             const double    drawCall  = seconds();
+            {
+                RECT output{};
+                GetWindowRect( app.m_hwnd, &output );
+                app.m_renderer.setSurround( app.m_blacked, output );
+                view.m_glowing = app.m_blacked && as.m_settings.m_screenGlow && as.m_settings.m_enabled;
+            }
             app.m_renderer.draw( view, as.m_tube, as.m_settings );
             if ( app.m_measuring || app.m_readout )
             {

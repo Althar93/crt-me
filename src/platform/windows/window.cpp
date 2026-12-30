@@ -235,7 +235,11 @@ namespace crt
             // While it closes, only the set is left on screen.
             const bool full = app.m_dim && app.m_fullDimPercent > 0 && !app.m_exiting && !freeShape() && !minimised && IsWindowVisible( app.m_hwnd ) &&
                               isFullScreen();
-            app.m_blacked = full;
+            if ( full != app.m_blacked )
+            {
+                app.m_blacked = full;
+                app.m_dirty   = true; // the glow around the screen comes and goes with the black
+            }
             const bool wanted =
                 !minimised && ( full || ( app.m_dim && app.m_selected && app.m_separateFrames && IsWindowVisible( app.m_hwnd ) && isFullScreen() ) );
             const float target = !wanted ? 0.0f : float( full ? app.m_fullDimPercent : app.m_dimPercent );
@@ -325,7 +329,9 @@ namespace crt
 
         void updateShadow()
         {
-            app.m_shadow.follow( app.m_hwnd, app.m_tube, app.m_settings.m_curved, app.m_settings.m_softEdge && app.m_settings.m_enabled );
+            // With the glow drawn on the black around the picture, the shadow would only lie over it.
+            const bool glowing = app.m_blacked && app.m_settings.m_screenGlow;
+            app.m_shadow.follow( app.m_hwnd, app.m_tube, app.m_settings.m_curved, app.m_settings.m_softEdge && app.m_settings.m_enabled && !glowing );
         }
 
         // Closes the program, letting the set switch off first where that can be seen. Asking again

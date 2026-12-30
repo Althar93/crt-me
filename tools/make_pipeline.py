@@ -1,4 +1,4 @@
-"""Draws the signal's path through the shaders, stage 01 to 11, as a timeline beside an
+"""Draws the signal's path through the shaders, stage 01 to 12, as a timeline beside an
 exploded view of the parts being imitated.
 
     python tools/make_pipeline.py
@@ -91,6 +91,9 @@ STAGES = [
         ("Tone map for brightness", "e"),
         ("Shadow around the set", "e"),
         ("Rounded corners and bowed edges of the bezel", "s"),
+    ]),
+    ("12_surround", "Screen glow", "The picture's light on what is around it (full screen)", [
+        ("Glow around a full screen, in the picture's colours", "e"),
     ]),
 ]
 
@@ -227,8 +230,16 @@ def output_art():
     return out + oval(8, -8, 5, 5, "#ffffff", "none")
 
 
+def surround_art():
+    """A lit screen, and its light on the dark around it."""
+    out = "".join(rect(-62 - d, -42 - d, 124 + 2 * d, 84 + 2 * d, "#6c5eb5", "none", 8 + d, 'opacity="0.13"')
+                  for d in (24, 16, 9, 3))
+    return out + rect(-62, -42, 124, 84, "#a5a5ff", DARK, 6)
+
+
 DRAWINGS = [source_art, encode_art, cable_art, gun_art, mask_art, supply_art, yoke_art,
-            halation_art, glass_art, screen_art, output_art]
+            halation_art, glass_art, screen_art, output_art,
+            surround_art]
 
 
 def tag(x, y, number, name, to):
@@ -272,6 +283,12 @@ def cutaway():
     out += shape("M 474 98 C 474 80, 440 76, 426 92", stroke="#e5484d", width=4)
     out += oval(584, 87, 7, 7, "#c2703d") + oval(584, 253, 7, 7, "#c2703d")  # degaussing coil
 
+    # What is around the face, catching its light.
+    for y, way in ((72, -1), (268, 1)):
+        out += rect(646, y + (2 if way > 0 else -16), 26, 14, "#57606a", DARK, 3)
+        out += shape(f"M 666 {y - 22 * way} L 664 {y + way}", stroke="#e8a000", width=1.5,
+                     extra='stroke-dasharray="2 3"')
+
     # Light leaving the glass for the viewer.
     out += shape("M 690 170 H 782", stroke="#e8a000", width=2.5, extra='stroke-dasharray="3 5"')
     out += shape("M 788 170 Q 818 146 848 170 Q 818 194 788 170 Z", "#ffffff", DARK, 2)
@@ -289,6 +306,7 @@ def cutaway():
     out += tag(722, 92, "08", "Halation", (670, 124))
     out += tag(722, 236, "09", "Glass", (676, 188))
     out += tag(818, 236, "11", "Your eye", (818, 182))
+    out += tag(722, 296, "12", "Surround", (672, 277))
     return out
 
 

@@ -654,6 +654,7 @@ int WINAPI wWinMain( HINSTANCE instance, HINSTANCE, PWSTR, int )
         app.m_renderer.attachWindow( app.m_hwnd );
         app.m_source.create( instance, app.m_hwnd );
         createDim( instance );
+        app.m_renderer.attachSurround( app.m_dim );
         app.m_shadow.create( instance );
         app.m_ready = true;
         // For hiding the pointer while locked. Shown at once, in case a copy that died left it hidden.

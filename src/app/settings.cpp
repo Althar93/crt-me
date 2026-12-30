@@ -48,6 +48,7 @@ namespace crt
             visitor.flag( "phosphorTrails", t.m_trails );
             visitor.flag( "rollingScan", t.m_rollingScan );
             visitor.flag( "softPictureEdge", t.m_softEdge );
+            visitor.flag( "screenGlow", t.m_screenGlow );
             visitor.flag( "phosphorSaturation", t.m_saturation );
             visitor.flag( "electronScatter", t.m_scatter );
             visitor.flag( "maskDoming", t.m_doming );

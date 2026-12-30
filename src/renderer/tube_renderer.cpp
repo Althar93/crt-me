@@ -38,7 +38,8 @@ namespace crt
             { "supplyMain", &m_supplyPass },      
             { "trailMain", &m_trailPass },   
             { "domeMain", &m_domePass },
-            { "burnMain", &m_burnPass } 
+            { "burnMain", &m_burnPass },
+            { "surroundGridMain", &m_surroundGridPass }
         };
 
         for ( const std::pair<const char*, VkPipeline*>& pass : passes )
@@ -70,6 +71,7 @@ namespace crt
             pass.second[1] = m_passes.pipeline( shader, "vsMain", pass.first, VK_FORMAT_R16G16B16A16_SFLOAT );
         }
 
+        m_surroundPass          = m_passes.pipeline( shader, "vsMain", "surroundMain", VK_FORMAT_B8G8R8A8_SRGB );
         m_fixedMaskPass         = m_passes.pipeline( shader, "vsMain", "fixedMaskMain", VK_FORMAT_R16G16B16A16_SFLOAT );
         for ( int fast = 0; fast < 2; ++fast )
         {
@@ -202,6 +204,7 @@ namespace crt
         const bool          bloomed     = p.m_frame.m_tone[3] > 0;
         m_timer                         = targets.m_timer;
         p.m_video.m_tuning[3]           = targets.m_lettering != VK_NULL_HANDLE ? 1.0f : 0.0f;
+        std::copy_n( targets.m_surroundPlace, 4, p.m_frame.m_surround );
 
         // The format of the scanlines, face, bloom and halation images, and the pipelines to match.
         const int      high  = settings.m_highQuality ? 1 : 0;
@@ -320,14 +323,33 @@ namespace crt
                 }
             }
 
+            // Halation and the glow around the screen both start from the light of the whole picture.
+            const bool surrounded = targets.m_surround != VK_NULL_HANDLE;
+            if ( settings.m_halation || surrounded )
+            {
+                ensure( commands, m_haloEmission, kHaloWidth, kHaloHeight, large );
+                pass( commands, Stage::HaloLight, m_haloEmissionPass[high], last, m_haloEmission, VK_NULL_HANDLE, current );
+            }
+
             if ( settings.m_halation )
             {
                 prepareGlass( commands, tube );
-                ensure( commands, m_haloEmission, kHaloWidth, kHaloHeight, large );
                 ensure( commands, m_halo, kHaloWidth, kHaloHeight, large );
-                pass( commands, Stage::HaloLight, m_haloEmissionPass[high], last, m_haloEmission, VK_NULL_HANDLE, current );
                 pass( commands, Stage::HaloSpread, m_haloPass[high], m_haloEmission.view(), m_halo, m_kernel.view() );
                 halo = m_halo.view();
+            }
+
+            if ( surrounded )
+            {
+                ensure( commands, m_surroundGrid, kSurroundColumns, kSurroundRows );
+                m_passes.bind( 0, m_haloEmission.view() );
+                m_passes.draw( commands, m_surroundGridPass, m_surroundGrid.view(), kSurroundColumns, kSurroundRows );
+                m_passes.bind( 1, m_surroundGrid.view() );
+                m_passes.draw( commands, m_surroundPass, targets.m_surround, targets.m_surroundWidth, targets.m_surroundHeight );
+                if ( m_timer )
+                {
+                    m_timer->mark( commands, std::uint32_t( Stage::Surround ) );
+                }
             }
 
             prepareMask( commands, p, width, height );

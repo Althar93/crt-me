@@ -245,6 +245,56 @@ namespace crt
             }
         }
 
+        // A picture in the middle of a monitor, with the glow stretched over the rest as the screen
+        // stretches it.
+        static Image onScreen( const Image& picture, const SurroundShot& glow, int width, int height )
+        {
+            Image      screen{ UINT( width ), UINT( height ), std::vector<std::uint8_t>( std::size_t( width ) * height * 4, 0 ) };
+            const int  left = ( width - int( picture.m_width ) ) / 2;
+            const int  top  = ( height - int( picture.m_height ) ) / 2;
+            const bool lit  = !glow.m_bgra.empty();
+            for ( int y = 0; y < height; ++y )
+            {
+                for ( int x = 0; x < width; ++x )
+                {
+                    std::uint8_t* out = &screen.m_bgra[( std::size_t( y ) * width + x ) * 4];
+                    const int     px  = x - left;
+                    const int     py  = y - top;
+                    out[3]            = 255;
+                    const std::uint8_t* over    = nullptr;
+                    float               through = 1.0f; // how much of what lies beneath the picture shows
+                    if ( px >= 0 && py >= 0 && px < int( picture.m_width ) && py < int( picture.m_height ) )
+                    {
+                        over    = &picture.m_bgra[( std::size_t( py ) * picture.m_width + px ) * 4];
+                        through = 1.0f - over[3] / 255.0f;
+                        std::copy_n( over, 3, out );
+                    }
+                    if ( !lit || through <= 0.0f )
+                    {
+                        continue;
+                    }
+                    const float gx = std::clamp( ( x + 0.5f ) / kSurroundShrink - 0.5f, 0.0f, float( glow.m_width - 1 ) );
+                    const float gy = std::clamp( ( y + 0.5f ) / kSurroundShrink - 0.5f, 0.0f, float( glow.m_height - 1 ) );
+                    const UINT  x0 = UINT( gx );
+                    const UINT  y0 = UINT( gy );
+                    const UINT  x1 = std::min( x0 + 1, glow.m_width - 1 );
+                    const UINT  y1 = std::min( y0 + 1, glow.m_height - 1 );
+                    const float fx = gx - x0;
+                    const float fy = gy - y0;
+                    for ( int c = 0; c < 3; ++c )
+                    {
+                        const std::function<float( UINT, UINT )> at = [&glow, c]( UINT column, UINT row ) -> float
+                        { return glow.m_bgra[( std::size_t( row ) * glow.m_width + column ) * 4 + c]; };
+                        const float above = at( x0, y0 ) + fx * ( at( x1, y0 ) - at( x0, y0 ) );
+                        const float below = at( x0, y1 ) + fx * ( at( x1, y1 ) - at( x0, y1 ) );
+                        const float under = through * ( above + fy * ( below - above ) );
+                        out[c]            = std::uint8_t( std::min( 255L, std::lround( ( over ? over[c] : 0 ) + under ) ) );
+                    }
+                }
+            }
+            return screen;
+        }
+
         // Runs the tube on a still image: crt-me --render in.png out.png width height [options]
         // An out.exr instead gets the reference render, in linear light.
         int renderStill( int argc, wchar_t** argv )
@@ -266,6 +316,8 @@ namespace crt
             int             sized   = 1;
             bool            buttons = false;  // the corner buttons without the yellow frame
             bool            full    = false;  // drawn as when filling the screen
+            int             screenWidth  = 0;  // --surround: the monitor the picture stands in the middle of
+            int             screenHeight = 0;
             float           lens[3]{};        // magnifying glass: centre and radius in pixels
             bool            oneField    = false;
             int             fieldCount  = 0;     // --fields; 0: one, or an interlaced picture's two
@@ -330,6 +382,15 @@ namespace crt
                 else if ( option == L"--full" )
                 {
                     full = true;
+                }
+                else if ( option == L"--surround" && i + 2 < argc )
+                {
+                    screenWidth  = _wtoi( argv[++i] );
+                    screenHeight = _wtoi( argv[++i] );
+                }
+                else if ( option == L"--no-screen-glow" )
+                {
+                    settings.m_screenGlow = false;
                 }
                 else if ( option == L"--lens" && i + 3 < argc )
                 {
@@ -658,7 +719,8 @@ namespace crt
                 view.m_buttons          = 0;
             }
             view.m_time  = double( field ) / crt::signalFor( settings.m_standard ).m_fieldsPerSecond;
-            double gpuMs = 0;
+            double gpuMs         = 0;
+            double surroundedMs  = 0; // a frame with the glow around the screen
             // --after: one field of another picture first, then this one a field later.
             if ( !previous.empty() )
             {
@@ -728,7 +790,25 @@ namespace crt
                         } );
             if ( !separate )
             {
-                output.m_bgra = blendShot( drawn, view.m_linear );
+                const bool surrounded = screenWidth >= width && screenHeight >= height && !view.m_linear;
+                output.m_bgra         = blendShot( drawn, view.m_linear );
+                // The picture as it stands on a full screen, with the glow around it.
+                if ( surrounded )
+                {
+                    SurroundShot glow;
+                    glow.m_width    = ( UINT( screenWidth ) + kSurroundShrink - 1 ) / kSurroundShrink;
+                    glow.m_height   = ( UINT( screenHeight ) + kSurroundShrink - 1 ) / kSurroundShrink;
+                    const int left  = ( screenWidth - width ) / 2;
+                    const int top   = ( screenHeight - height ) / 2;
+                    glow.m_place[0] = -float( left ) / width;
+                    glow.m_place[1] = -float( top ) / height;
+                    glow.m_place[2] = float( kSurroundShrink ) / width;
+                    glow.m_place[3] = float( kSurroundShrink ) / height;
+                    // Drawn once more, settled, with the black clearing to show the glow.
+                    view.m_glowing = shot.m_screenGlow && shot.m_enabled;
+                    output.m_bgra  = renderer.drawImage( output.m_width, output.m_height, view, as.m_tube, shot, surroundedMs, false, &glow );
+                    output = onScreen( output, glow, screenWidth, screenHeight );
+                }
                 save( out );
             }
 
@@ -736,6 +816,10 @@ namespace crt
             if ( _wfopen_s( &report, ( std::wstring( argv[3] ) + L".txt" ).c_str(), L"w" ) == 0 && report )
             {
                 fprintf( report, "gpu_ms_per_frame=%.3f\n", gpuMs );
+                if ( surroundedMs > 0 )
+                {
+                    fprintf( report, "gpu_ms_per_frame_with_screen_glow=%.3f\n", surroundedMs );
+                }
                 fprintf( report, "halation_fraction=%.4f\n", renderer.halationTotal() );
                 fprintf( report, "halation_beyond_kernel=%.4f\n", renderer.halationTruncated() );
                 if ( displayNits > 0 )

@@ -204,6 +204,7 @@ namespace crt
                             tray.item( kMenuExposure, L"Brightness (emulated)\u2026", false );
                             tray.item( kMenuBloom, L"Bloom (emulated)", s.m_bloom );
                             tray.item( kMenuSoftEdge, L"Shadow around the set (emulated)", s.m_softEdge );
+                            tray.item( kMenuScreenGlow, L"Glow around a full screen (emulated)", s.m_screenGlow );
                         } );
             tray.group( L"Quality / Performance",
                         [&]
@@ -362,6 +363,9 @@ namespace crt
                 break;
             case kMenuSoftEdge:
                 app.m_settings.m_softEdge = !app.m_settings.m_softEdge;
+                break;
+            case kMenuScreenGlow:
+                app.m_settings.m_screenGlow = !app.m_settings.m_screenGlow;
                 break;
             case kMenuSaturation:
                 app.m_settings.m_saturation = !app.m_settings.m_saturation;

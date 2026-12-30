@@ -9,6 +9,7 @@
 //   linesMain                   04_beam
 //   trailMain, supplyMain, domeMain, burnMain       06_supply
 //   haloEmissionMain, haloMain  08_halation
+//   surroundGridMain, surroundMain   12_surround   (full screen, with screen glow)
 //   fixedMaskMain               11_output   (only when the set or the window changes)
 //   faceMain, bloomAcrossMain, bloomDownMain    11_output   (with bloom only)
 //   tubeMain                    11_output, which calls 05, 07, 09 and 10
@@ -28,3 +29,4 @@
 #include "09_glass.slang"
 #include "10_screen.slang"
 #include "11_output.slang"
+#include "12_surround.slang"

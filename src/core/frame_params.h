@@ -24,6 +24,7 @@ namespace crt
         float      m_snow    = 0;     //!< how much of the picture is tuner static, which only the aerial input has
         float      m_muted   = 0;     //!< how far the set blanks the picture while it changes over
         bool       m_shadow  = false; //!< lets the black around the picture clear with distance
+        bool       m_glowing = false; //!< the glow around the screen lies beneath: the black clears just past the face
         double     m_seconds = 1.0;   //!< since the previous draw, for the supply and trails
         double     m_time    = 0;     //!< running clock, for hum and degauss
         PowerState m_power;
@@ -35,6 +36,13 @@ namespace crt
     inline constexpr unsigned kHaloHeight = 120;
     //! In texels: 36 at 160 across, and the same reach over the glass at any other width.
     inline constexpr int kHaloRadius = kHaloWidth * 9 / 40;
+    //! With the glow around the screen, how far past the face the tube's dark rim reaches. Assumed.
+    inline constexpr float kGlowRimMm = 4.0f;
+
+    //! The patches the picture is divided into to light its surround; surroundPatches in
+    //! shaders/12_surround.slang. Ten of the halation image's texels to a patch each way.
+    inline constexpr unsigned kSurroundColumns = 16;
+    inline constexpr unsigned kSurroundRows    = 12;
     //! What the kernel is multiplied by as it is stored; HALO_KERNEL_SCALE in shaders/08_halation.slang.
     inline constexpr float kHaloKernelScale = 1024.0f;
 
@@ -66,6 +74,7 @@ namespace crt
         float m_overscan[4];
         float m_lens[4];
         float m_tone[4];
+        float m_surround[4];
     };
 
     //! The signal on the cable, and the set's circuits that decode it.
@@ -179,6 +188,8 @@ namespace crt
                               : settings.m_room == 1 ? 0.01f
                                                      : 0.0f;
         const float triadPitch = triadPitchMm( tube, width );
+        // How far from the face the black around the picture takes to clear; 0 keeps it solid.
+        const float reach = view.m_glowing ? kGlowRimMm : view.m_shadow && settings.m_softEdge ? shadowWidthMm( tube ) : 0.0f;
         FrameParams p{};
 
         p.m_frame = {
@@ -186,7 +197,7 @@ namespace crt
             .m_sizes  = { source.m_width, source.m_height, signalWidth, float( settings.m_signalHeight ) },
             .m_target = { float( width ), float( height ) },
             // Only a window can be seen through; a saved picture is black to its edges.
-            .m_edge     = { view.m_shadow && settings.m_softEdge ? shadowWidthMm( tube ) : 0.0f, 0.0f, view.m_kept[0], view.m_kept[1] },
+            .m_edge     = { reach, 0.0f, view.m_kept[0], view.m_kept[1] },
             .m_overscan = { settings.m_overscan ? tube.m_overscanAcross / 100 : 0.0f, settings.m_overscan ? tube.m_overscanDown / 100 : 0.0f },
             .m_lens     = { view.m_lens[0], view.m_lens[1], view.m_lens[2] },
             .m_tone     = { view.m_linear ? 1.0f : 0.0f, 0.0f, 0.0f, bloomSigma },

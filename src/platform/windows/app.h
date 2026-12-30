@@ -148,6 +148,7 @@ namespace crt
             kMenuRollingScan,
             kMenuUnitFolder,
             kMenuSoftEdge,
+            kMenuScreenGlow,
             kMenuAbout,
             kMenuDocs,
             kMenuReadout,

@@ -83,6 +83,39 @@ namespace crt
         sizeOutput();
     }
 
+    void Renderer::setSurround( bool lit, const RECT& picture )
+    {
+        m_surroundLit = false;
+        RECT around{};
+        if ( lit && m_surroundWindow && GetWindowRect( m_surroundWindow, &around ) && around.right > around.left && around.bottom > around.top &&
+             picture.right > picture.left && picture.bottom > picture.top )
+        {
+            if ( !m_surroundPresenter.width() )
+            {
+                m_surroundPresenter.attachStretched( m_device.get(), m_surroundWindow, kSurroundShrink );
+            }
+            const UINT width  = ( around.right - around.left + kSurroundShrink - 1 ) / kSurroundShrink;
+            const UINT height = ( around.bottom - around.top + kSurroundShrink - 1 ) / kSurroundShrink;
+            m_surroundPresenter.resize( width, height );
+            if ( width != m_surroundOutput.width() || height != m_surroundOutput.height() )
+            {
+                m_commands.wait();
+                m_surroundOutput.create( m_device.get(), m_vulkan.m_gpu, width, height, VK_FORMAT_B8G8R8A8_SRGB );
+            }
+            const float across   = float( picture.right - picture.left );
+            const float down     = float( picture.bottom - picture.top );
+            m_surroundPlace[0]   = float( around.left - picture.left ) / across;
+            m_surroundPlace[1]   = float( around.top - picture.top ) / down;
+            m_surroundPlace[2]   = float( kSurroundShrink ) / across;
+            m_surroundPlace[3]   = float( kSurroundShrink ) / down;
+            m_surroundLit        = true;
+        }
+        if ( !m_surroundLit )
+        {
+            m_surroundPresenter.show( false );
+        }
+    }
+
     void Renderer::sizeOutput()
     {
         if ( m_presenter.width() != m_output.width() || m_presenter.height() != m_output.height() )
@@ -176,7 +209,8 @@ namespace crt
         m_labelName = name;
     }
 
-    void Renderer::render( VkCommandBuffer commands, VkImageView output, VkFormat format, std::uint32_t width, std::uint32_t height, const View& view, const crt::Tube& tube, const crt::Settings& settings, GpuTimer* timer )
+    void Renderer::render( VkCommandBuffer commands, VkImageView output, VkFormat format, std::uint32_t width, std::uint32_t height, const View& view, const crt::Tube& tube, const crt::Settings& settings, GpuTimer* timer,
+                           const TubeTargets* surround )
     {
         const bool  card = view.m_card && m_card.view();
         TubeTargets targets;
@@ -190,6 +224,13 @@ namespace crt
         targets.m_width         = width;
         targets.m_height        = height;
         targets.m_timer         = timer;
+        if ( surround && settings.m_screenGlow && settings.m_enabled )
+        {
+            targets.m_surround       = surround->m_surround;
+            targets.m_surroundWidth  = surround->m_surroundWidth;
+            targets.m_surroundHeight = surround->m_surroundHeight;
+            std::copy_n( surround->m_surroundPlace, 4, targets.m_surroundPlace );
+        }
 
         m_tube.render( commands, targets, view, tube, settings );
         m_ui.draw( commands, view, m_label.view(), m_chart.view(), output, format, width, height );
@@ -229,18 +270,39 @@ namespace crt
 
         m_source.acquire( commands );
         m_output.acquire( commands );
-        render( commands, m_output.view(), VK_FORMAT_B8G8R8A8_SRGB, m_output.width(), m_output.height(), view, tube, settings, timer );
+        const bool  lit = m_surroundLit && settings.m_screenGlow && settings.m_enabled;
+        TubeTargets surround;
+        if ( lit )
+        {
+            m_surroundOutput.acquire( commands );
+            surround.m_surround       = m_surroundOutput.view();
+            surround.m_surroundWidth  = m_surroundOutput.width();
+            surround.m_surroundHeight = m_surroundOutput.height();
+            std::copy_n( m_surroundPlace, 4, surround.m_surroundPlace );
+        }
+        render( commands, m_output.view(), VK_FORMAT_B8G8R8A8_SRGB, m_output.width(), m_output.height(), view, tube, settings, timer,
+                lit ? &surround : nullptr );
+        if ( lit )
+        {
+            m_surroundOutput.release( commands );
+        }
         m_output.release( commands );
         m_source.release( commands );
 
         lap( CpuStage::Record );
         m_fence.run( m_commands );
         lap( CpuStage::Submit );
+        if ( lit )
+        {
+            m_surroundPresenter.present( m_surroundOutput.texture() );
+        }
+        m_surroundPresenter.show( lit );
         m_presenter.present( m_output.texture() );
         lap( CpuStage::Present );
     }
 
-    std::vector<std::uint8_t> Renderer::drawImage( UINT width, UINT height, const View& view, const crt::Tube& tube, const crt::Settings& settings, double& gpuMs, bool once )
+    std::vector<std::uint8_t> Renderer::drawImage( UINT width, UINT height, const View& view, const crt::Tube& tube, const crt::Settings& settings, double& gpuMs, bool once,
+                                                   SurroundShot* surround )
     {
         // A reference render keeps each channel as a float, so that nothing is rounded or clipped.
         const std::size_t   bytes   = view.m_linear ? 16 : 4;
@@ -258,20 +320,36 @@ namespace crt
         read.create( gpu, std::size_t( width ) * height * bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT );
         VkCommandBuffer commands = m_commands.begin();
         image.create( gpu, commands, width, height, format );
+        GpuImage    around;
+        GpuBuffer   aroundRead;
+        TubeTargets lit;
+        if ( surround )
+        {
+            around.create( gpu, commands, surround->m_width, surround->m_height, VK_FORMAT_B8G8R8A8_SRGB );
+            aroundRead.create( gpu, std::size_t( surround->m_width ) * surround->m_height * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT );
+            lit.m_surround       = around.view();
+            lit.m_surroundWidth  = surround->m_width;
+            lit.m_surroundHeight = surround->m_height;
+            std::copy_n( surround->m_place, 4, lit.m_surroundPlace );
+        }
         m_source.acquire( commands );
         for ( int i = 0; i < kWarmUp; ++i )
         {
-            render( commands, image.view(), format, width, height, view, tube, settings );
+            render( commands, image.view(), format, width, height, view, tube, settings, nullptr, surround ? &lit : nullptr );
         }
         vkCmdResetQueryPool( commands, clock, 0, 2 );
         vkCmdWriteTimestamp( commands, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, clock, 0 );
         for ( int i = 0; i < kTimed; ++i )
         {
-            render( commands, image.view(), format, width, height, view, tube, settings );
+            render( commands, image.view(), format, width, height, view, tube, settings, nullptr, surround ? &lit : nullptr );
         }
         vkCmdWriteTimestamp( commands, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, clock, 1 );
         m_source.release( commands );
         image.copyTo( commands, read.buffer() );
+        if ( surround )
+        {
+            around.copyTo( commands, aroundRead.buffer() );
+        }
         m_fence.run( m_commands );
         m_commands.wait();
 
@@ -283,6 +361,12 @@ namespace crt
         VkPhysicalDeviceProperties properties;
         vkGetPhysicalDeviceProperties( gpu.m_physical, &properties );
         gpuMs = double( ticks[1] - ticks[0] ) * properties.limits.timestampPeriod * 1e-6 / kTimed;
+
+        if ( surround )
+        {
+            const std::uint8_t* glow = static_cast<const std::uint8_t*>( aroundRead.data() );
+            surround->m_bgra.assign( glow, glow + std::size_t( surround->m_width ) * surround->m_height * 4 );
+        }
 
         const std::uint8_t* pixels = static_cast<const std::uint8_t*>( read.data() );
         return { pixels, pixels + std::size_t( width ) * height * bytes };

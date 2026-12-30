@@ -30,7 +30,7 @@ Anything worth a look. Add a line; tick it or delete it when done.
 
 Not yet planned in detail.
 
-- [ ] Screen glow outside the set: in a dim room the lit screen casts light on what is around it, in the picture's colours and changing with it. Now light scatters only within the tube, and *Shadow around the set* fades black onto the desktop.
+- [x] Screen glow outside the set, in full screen: the picture's light on the black around it (`12_surround.slang`). Not yet done: the same around a window on the desktop.
 - [ ] Hue drift: colours wander slowly, and by line, as the set's colour circuits drift, most visibly on NTSC. Now a typical or worn set has a fixed phase error, and *Tint* turns every hue by a fixed amount.
 - [ ] Sync loss: a weak or noisy signal makes the picture tear sideways or roll vertically. The timebases are not modelled, even on static.
 - [ ] C64 signal from the chip: the VIC-II makes luma and colour straight from its 16 colour numbers. Now we encode the emulator's RGB picture as an ideal PAL encoder would, with C64 timing only, so colours follow the emulator's palette and the chip's waveform, colour bandwidth and revision quirks are missing. A fix would match each pixel to one of the 16 colours and build the chip's signal from that.

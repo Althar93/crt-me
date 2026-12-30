@@ -2,6 +2,7 @@
 #define CRTME_PLATFORM_WINDOWS_PRESENTER_H
 //! Puts finished frames on the see-through window: a swap chain shown through DirectComposition.
 #include <windows.h>
+#include <d2d1.h>
 #include <d3d11.h>
 #include <dcomp.h>
 #include <dxgi1_4.h>
@@ -15,6 +16,11 @@ namespace crt
       public:
         void attach( ID3D11Device* device, HWND window );
         void resize( UINT width, UINT height );
+        //! As attach, for a window shown something soft: the frames are a fraction of its size, stretched
+        //! smoothly over it, and are never waited for. Then size() and resize() go by the frames.
+        void attachStretched( ID3D11Device* device, HWND window, UINT shrink );
+        //! Puts the last frame on the window, or takes it off.
+        void show( bool shown );
         //! Whether the screen can take another frame. A true result must be followed by present().
         bool ready();
         //! Shows a finished frame, a texture of the window's size and format.
@@ -41,6 +47,8 @@ namespace crt
         winrt::com_ptr<IDCompositionVisual> m_visual;
         UINT                                m_width  = 0;
         UINT                                m_height = 0;
+        UINT                                m_shrink = 1; //!< the window's pixels to one of a frame's, each way
+        bool                                m_shown  = true;
     };
 
 } // namespace crt

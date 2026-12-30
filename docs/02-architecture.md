@@ -4,7 +4,7 @@ CRT-me simulates the whole chain: signal encoding, the electron beam, the phosph
 
 ## Accurate first, emulation as an option
 
-Where the monitor cannot physically reproduce an effect, or a real set would take months, the program offers an emulated version. It is kept separate from the accurate path, which never changes to make room for it. Settings marked *emulated* in [`tube.h`](../src/core/tube.h) are of this kind: the tone map and bloom, the rolling scan, phosphor trails, grain, burn-in, wear from shaking and the soft edge around the picture.
+Where the monitor cannot physically reproduce an effect, or a real set would take months, the program offers an emulated version. It is kept separate from the accurate path, which never changes to make room for it. Settings marked *emulated* in [`tube.h`](../src/core/tube.h) are of this kind: the tone map and bloom, the rolling scan, phosphor trails, grain, burn-in, wear from shaking, the soft edge around the picture and the glow around a full screen.
 
 ## Pipeline
 
@@ -27,6 +27,7 @@ The passes, in the order they run. Their entry points are pulled together by [`c
 | Burn-in | `06_supply` | phosphor wear, once a second | with burn-in |
 | Halation | `08_halation` | light reflected inside the glass and back to the phosphor | with halation |
 | Stored mask | `11_output` | the mask, grain and screen edges at each output pixel | when the set or the window changes |
+| Screen glow | `12_surround` | the light the picture casts on the black around a full screen, at an eighth of the monitor's size | full screen, with screen glow |
 | Face, bloom | `11_output` | the lit face, and a glow around its bright spots | with bloom |
 | Tube | `11_output` | what reaches the eye: the mask (`05`), deflection (`07`), glass (`09`), screen (`10`) and the glow of switching off | always |
 

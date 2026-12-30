@@ -26,6 +26,7 @@ namespace crt
         BurnIn,
         HaloLight,
         HaloSpread,
+        Surround,
         Face,
         BloomAcross,
         BloomDown,
@@ -54,6 +55,13 @@ namespace crt
         std::uint32_t m_width         = 0;
         std::uint32_t m_height        = 0;       //!< of the output
         GpuTimer*     m_timer         = nullptr; //!< if each stage is to be timed; it has been started
+
+        //! Where the glow around the screen goes, if it is wanted: an image of the sRGB kind that stands
+        //! for the whole monitor. The place is that of FrameLayoutParams::m_surround.
+        VkImageView   m_surround       = VK_NULL_HANDLE;
+        std::uint32_t m_surroundWidth  = 0;
+        std::uint32_t m_surroundHeight = 0;
+        float         m_surroundPlace[4]{};
     };
 
     //! One screen: it keeps what lasts from frame to frame (trails, supply, heat, burn-in).
@@ -105,6 +113,8 @@ namespace crt
         VkPipeline m_tubePass[2]{};     //!< [performance mode]
         VkPipeline m_disabledPass{}; //!< in place of the tube pass with the CRT effect off
         VkPipeline m_fixedMaskPass{};
+        VkPipeline m_surroundGridPass{};
+        VkPipeline m_surroundPass{};
         VkPipeline m_linearTubePass[2]{}; //!< to the screen's kind of image, and to floats
         VkPipeline m_linearDisabledPass{};
 
@@ -114,6 +124,7 @@ namespace crt
         GpuImage m_lines;
         GpuImage m_haloEmission;
         GpuImage m_halo;
+        GpuImage m_surroundGrid; //!< the picture's average light by patches
         GpuImage m_load[2];
         GpuImage m_trail[2];
         GpuImage m_dome[2];
