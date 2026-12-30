@@ -166,6 +166,20 @@ python tools/ab.py compare
 
 Open `testcards/local/ab/index.html` to look through the results, largest change first. It swaps between before and after, shows them side by side or their difference, and zooms to the pixel that changed most. All of it is drawn by the offline renderer, so it says nothing about capture, presenting or timing.
 
+For a change to a shader, `tools/shader_ab.py` compares what the graphics driver makes of it: for each fragment shader, the registers it takes and its instructions, with the disassembly of those that differ. The driver has to hand these over, which only AMD's do.
+
+```powershell
+python tools/shader_ab.py before
+```
+
+Make the change and build it, then:
+
+```powershell
+python tools/shader_ab.py compare
+```
+
+The differences are written to `testcards/local/shader_ab/diff`. Fewer instructions or registers do not prove a shader faster: time it for that. Run `tools/ab.py` too, to see that the picture is as intended.
+
 ## Settings
 
 `lockHotkey`, `Ctrl+Alt+L` by default, locks and unlocks. Use any of `Ctrl`, `Alt`, `Shift` and `Win` with a letter, digit or `F1`-`F24`.

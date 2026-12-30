@@ -1,6 +1,8 @@
 #include "renderer/vulkan_device.h"
 
+#include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <stdexcept>
 #include <string>
 
@@ -20,6 +22,39 @@ namespace crt
             VkShaderModule made;
             check( vkCreateShaderModule( device, &info, nullptr, &made ), "loading a shader" );
             return made;
+        }
+
+        // The folder tools/shader_ab.py asks for a report on each shader in; null in ordinary use.
+        const char* shaderReportFolder()
+        {
+#pragma warning( suppress : 4996 ) // getenv: read once a pipeline, on one thread
+            return std::getenv( "CRTME_SHADER_REPORT" );
+        }
+
+        // What the driver made of a pipeline's fragment shader: the card's own instructions and the
+        // registers they take. Only AMD's drivers tell.
+        void reportShader( VkDevice device, VkPipeline pipeline, const std::string& name )
+        {
+            const char*                  folder = shaderReportFolder();
+            const PFN_vkGetShaderInfoAMD ask    = reinterpret_cast<PFN_vkGetShaderInfoAMD>( vkGetDeviceProcAddr( device, "vkGetShaderInfoAMD" ) );
+            if ( !folder || !ask )
+            {
+                return;
+            }
+            const std::string path = std::string( folder ) + "/" + name;
+            std::size_t       size = 0;
+            if ( ask( device, pipeline, VK_SHADER_STAGE_FRAGMENT_BIT, VK_SHADER_INFO_TYPE_DISASSEMBLY_AMD, &size, nullptr ) == VK_SUCCESS && size )
+            {
+                std::vector<char> text( size );
+                ask( device, pipeline, VK_SHADER_STAGE_FRAGMENT_BIT, VK_SHADER_INFO_TYPE_DISASSEMBLY_AMD, &size, text.data() );
+                std::ofstream( path + ".isa", std::ios::binary ).write( text.data(), std::streamsize( std::strlen( text.data() ) ) );
+            }
+            VkShaderStatisticsInfoAMD used{};
+            size = sizeof( used );
+            if ( ask( device, pipeline, VK_SHADER_STAGE_FRAGMENT_BIT, VK_SHADER_INFO_TYPE_STATISTICS_AMD, &size, &used ) == VK_SUCCESS )
+            {
+                std::ofstream( path + ".registers" ) << used.resourceUsage.numUsedVgprs << ' ' << used.resourceUsage.numUsedSgprs << '\n';
+            }
         }
 
     } // namespace
@@ -73,6 +108,19 @@ namespace crt
 
         std::vector<const char*> wanted{ VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME };
         wanted.insert( wanted.end(), extensions.begin(), extensions.end() );
+        if ( shaderReportFolder() )
+        {
+            vkEnumerateDeviceExtensionProperties( gpu.m_physical, nullptr, &count, nullptr );
+            std::vector<VkExtensionProperties> offered( count );
+            vkEnumerateDeviceExtensionProperties( gpu.m_physical, nullptr, &count, offered.data() );
+            for ( const VkExtensionProperties& extension : offered )
+            {
+                if ( std::strcmp( extension.extensionName, VK_AMD_SHADER_INFO_EXTENSION_NAME ) == 0 )
+                {
+                    wanted.push_back( VK_AMD_SHADER_INFO_EXTENSION_NAME );
+                }
+            }
+        }
         // Out-of-range reads give zero, as the shaders were written to expect.
         VkPhysicalDeviceVulkan13Features v13{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
         v13.dynamicRendering  = VK_TRUE;
@@ -469,6 +517,8 @@ namespace crt
         VkPipeline made;
         check( vkCreateGraphicsPipelines( m_gpu.m_device, VK_NULL_HANDLE, 1, &info, nullptr, &made ), "creating a pipeline" );
         m_pipelines.push_back( made );
+        // Some are built twice, for two target formats, so the format is part of the name.
+        reportShader( m_gpu.m_device, made, std::string( fragment ) + "-" + std::to_string( int( format ) ) );
         vkDestroyShaderModule( m_gpu.m_device, stages[0].module, nullptr );
         vkDestroyShaderModule( m_gpu.m_device, stages[1].module, nullptr );
         return made;
