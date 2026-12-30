@@ -134,6 +134,7 @@ namespace crt
             kMenuWorn,
             kMenuOverscan,
             kMenuHighQuality,
+            kMenuPerformance,
             kMenuTrails,
             kMenuDegauss,
             kMenuMatchPixels,

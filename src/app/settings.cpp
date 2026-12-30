@@ -44,6 +44,7 @@ namespace crt
             visitor.flag( "halation", t.m_halation );
             visitor.flag( "highQualityTargets", t.m_highQuality );
             visitor.flag( "overscan", t.m_overscan );
+            visitor.flag( "performanceMode", t.m_performanceMode );
             visitor.flag( "phosphorTrails", t.m_trails );
             visitor.flag( "rollingScan", t.m_rollingScan );
             visitor.flag( "softPictureEdge", t.m_softEdge );

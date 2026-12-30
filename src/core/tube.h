@@ -266,6 +266,9 @@ namespace crt
         bool      m_curved       = true;
         bool      m_halation     = true;
         bool      m_highQuality  = false; //!< keeps the large images in 16-bit floats, at twice the video memory
+        //! Cheaper shortcuts that change the picture a little. Off here, so that offline renders are the
+        //! full simulation; the program itself starts with it on.
+        bool      m_performanceMode = false;
         int       m_room         = 0; //!< 0 dark, 1 dim, 2 lit
         Condition m_condition    = Condition::Typical;
         bool      m_overscan     = false;

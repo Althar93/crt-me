@@ -54,8 +54,10 @@ namespace crt
 
         const std::pair<const char*, VkPipeline*> large[]
         { 
-            { "linesMain", m_linesPass },
-            { "faceMain", m_facePass },
+            { "linesMain", m_linesPass[0] },
+            { "linesMainFast", m_linesPass[1] },
+            { "faceMain", m_facePass[0] },
+            { "faceMainFast", m_facePass[1] },
             { "bloomAcrossMain", m_bloomAcrossPass },
             { "bloomDownMain", m_bloomDownPass },
             { "haloEmissionMain", m_haloEmissionPass },
@@ -69,8 +71,12 @@ namespace crt
         }
 
         m_fixedMaskPass         = m_passes.pipeline( shader, "vsMain", "fixedMaskMain", VK_FORMAT_R16G16B16A16_SFLOAT );
-        m_tubePass              = m_passes.pipeline( shader, "vsMain", "tubeMain", VK_FORMAT_B8G8R8A8_SRGB );
-        m_linearTubePass        = m_passes.pipeline( shader, "vsMain", "tubeMain", VK_FORMAT_R32G32B32A32_SFLOAT );
+        for ( int fast = 0; fast < 2; ++fast )
+        {
+            const char* entry      = fast ? "tubeMainFast" : "tubeMain";
+            m_tubePass[fast]       = m_passes.pipeline( shader, "vsMain", entry, VK_FORMAT_B8G8R8A8_SRGB );
+            m_linearTubePass[fast] = m_passes.pipeline( shader, "vsMain", entry, VK_FORMAT_R32G32B32A32_SFLOAT );
+        }
         m_disabledPass          = m_passes.pipeline( shader, "vsMain", "tubeMainDisabled", VK_FORMAT_B8G8R8A8_SRGB );
         m_linearDisabledPass    = m_passes.pipeline( shader, "vsMain", "tubeMainDisabled", VK_FORMAT_R32G32B32A32_SFLOAT );
 
@@ -199,6 +205,7 @@ namespace crt
 
         // The format of the scanlines, face, bloom and halation images, and the pipelines to match.
         const int      high  = settings.m_highQuality ? 1 : 0;
+        const int      fast  = settings.m_performanceMode ? 1 : 0;
         const VkFormat large = high ? VK_FORMAT_R16G16B16A16_SFLOAT : m_packedFormat;
 
         m_passes.constants( commands, &p );
@@ -245,7 +252,7 @@ namespace crt
             const bool supplyFresh = !m_load[0].image();
             ensure( commands, m_load[0], 1, 1 );
             ensure( commands, m_load[1], 1, 1 );
-            pass( commands, Stage::Lines, m_linesPass[high], video, m_lines, VK_NULL_HANDLE, m_load[m_loadIndex].view() );
+            pass( commands, Stage::Lines, m_linesPass[fast][high], video, m_lines, VK_NULL_HANDLE, m_load[m_loadIndex].view() );
             const VkImageView beam = m_lines.view();
             m_loadIndex ^= 1;
             pass( commands, Stage::Supply, m_supplyPass, beam, m_load[m_loadIndex], m_load[m_loadIndex ^ 1].view() );
@@ -257,7 +264,7 @@ namespace crt
                 m_passes.bind( 0, video );
                 m_passes.bind( 1, VK_NULL_HANDLE );
                 m_passes.bind( 2, current );
-                m_passes.draw( commands, m_linesPass[high], m_lines.view(), m_lines.width(), m_lines.height() );
+                m_passes.draw( commands, m_linesPass[fast][high], m_lines.view(), m_lines.width(), m_lines.height() );
             }
             last = beam;
 
@@ -335,7 +342,7 @@ namespace crt
             ensure( commands, m_face, width, height, large );
             ensure( commands, m_spread[0], width, height, large );
             ensure( commands, m_spread[1], width, height, large );
-            pass( commands, Stage::Face, m_facePass[high], last, m_face, halo, current );
+            pass( commands, Stage::Face, m_facePass[fast][high], last, m_face, halo, current );
             pass( commands, Stage::BloomAcross, m_bloomAcrossPass[high], m_face.view(), m_spread[0] );
             pass( commands, Stage::BloomDown, m_bloomDownPass[high], m_spread[0].view(), m_spread[1] );
             m_passes.bind( 8, m_face.view() );
@@ -347,7 +354,7 @@ namespace crt
         m_passes.bind( 2, current );
 
         const bool       screenKind = targets.m_format == VK_FORMAT_B8G8R8A8_SRGB;
-        const VkPipeline tubePass   = screenKind ? m_tubePass : m_linearTubePass;
+        const VkPipeline tubePass   = screenKind ? m_tubePass[fast] : m_linearTubePass[fast];
         const VkPipeline offPass    = screenKind ? m_disabledPass : m_linearDisabledPass;
 
         m_passes.draw( commands, settings.m_enabled ? tubePass : offPass, targets.m_output, width, height );

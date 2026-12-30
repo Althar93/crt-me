@@ -88,8 +88,8 @@ namespace crt
         PassSet      m_passes;
 
         //! Of the passes that fill large images: packed, and at high quality.
-        VkPipeline m_linesPass[2]{};
-        VkPipeline m_facePass[2]{};
+        VkPipeline m_linesPass[2][2]{}; //!< [performance mode][high quality]
+        VkPipeline m_facePass[2][2]{};  //!< [performance mode][high quality]
         VkPipeline m_bloomAcrossPass[2]{};
         VkPipeline m_bloomDownPass[2]{};
         VkPipeline m_haloEmissionPass[2]{}; //!< the halation images are small, but take the same two formats
@@ -102,10 +102,10 @@ namespace crt
         VkPipeline m_trailPass{};
         VkPipeline m_domePass{};
         VkPipeline m_burnPass{};
-        VkPipeline m_tubePass{};
+        VkPipeline m_tubePass[2]{};     //!< [performance mode]
         VkPipeline m_disabledPass{}; //!< in place of the tube pass with the CRT effect off
         VkPipeline m_fixedMaskPass{};
-        VkPipeline m_linearTubePass{}; //!< to the screen's kind of image, and to floats
+        VkPipeline m_linearTubePass[2]{}; //!< to the screen's kind of image, and to floats
         VkPipeline m_linearDisabledPass{};
 
         GpuImage m_signal;

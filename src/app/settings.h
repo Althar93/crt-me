@@ -40,6 +40,7 @@ namespace crt
             crt::Settings s;
             s.m_connection = crt::Connection::Rgb;
             s.m_standard   = crt::Standard::Native;
+            s.m_performanceMode = true;
             return s;
         }();
         bool         m_lockAspect           = true;

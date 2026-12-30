@@ -486,6 +486,10 @@ namespace crt
                 {
                     settings.m_highQuality = true;
                 }
+                else if ( option == L"--performance" )
+                {
+                    settings.m_performanceMode = true;
+                }
                 else if ( option == L"--overscan" )
                 {
                     settings.m_overscan = true;

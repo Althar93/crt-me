@@ -65,21 +65,22 @@ float4 screenMask(float2 uv, float2 footprint)
 // there; the raster moves over it.
 float3 tube(float2 uv, float2 footprint, float4 mask)
 {
-    const float convergence = gun.faults.x;
-    const float defocus = gun.faults.y;
-    const float breathing = gun.faults.z;
-    const float2 pictureSize = optics.picture.xy; // mm
-    const float2 overscan = frame.overscan.xy;
-    const float2 rasterSize = gun.power.xy;
-    const float signalLines = frame.sizes.w;
-    const float gain = gun.light.x;
-    const float fieldOffset = gun.light.y;
-    const float darkSigma = gun.spot.x;
-    const float brightSigma = gun.spot.y;
-    const float lineJitter = gun.faults2.w;
-    const float fieldNumber = video.carrier.w;
-    const float burnIn = screen.wear.y;
-    const float scatter = screen.phosphor.z;
+    const float convergence     = gun.faults.x;
+    const float defocus         = gun.faults.y;
+    const float breathing       = gun.faults.z;
+    const float2 pictureSize    = optics.picture.xy; // mm
+    const float2 overscan       = frame.overscan.xy;
+    const float2 rasterSize     = gun.power.xy;
+    const float brightness      = gun.power.z;
+    const float signalLines     = frame.sizes.w;
+    const float gain            = gun.light.x;
+    const float fieldOffset     = gun.light.y;
+    const float darkSigma       = gun.spot.x;
+    const float brightSigma     = gun.spot.y;
+    const float lineJitter      = gun.faults2.w;
+    const float fieldNumber     = video.carrier.w;
+    const float burnIn          = screen.wear.y;
+    const float scatter         = screen.phosphor.z;
 
     float2 c = uv - 0.5;
     float corner = 2.0 * dot(c, c); // 0 in the centre, 1 in the corners
@@ -111,6 +112,7 @@ float3 tube(float2 uv, float2 footprint, float4 mask)
         beam *= saturate(u / size.x + 0.5) * saturate((1.0 - u) / size.x + 0.5);
         float3 sigma = lerp(float3(darkSigma), float3(brightSigma), sqrt(saturate(beam))) * widen;
         float3 d = y - (n + 0.5);
+        // How much of the line's light falls between the pixel's top and bottom edges.
         float3 share = phi((d + 0.5 * height) / sigma) - phi((d - 0.5 * height) / sigma);
         emission += phosphorResponse(beam) * share / height;
     }
@@ -118,11 +120,14 @@ float3 tube(float2 uv, float2 footprint, float4 mask)
     emission = impurity(domed(emission, uv), uv) * rollingScanGain(uv);
     float mean = maskOpen();
     float3 lit = emission * mask.rgb * gain;
+
     // Worn phosphor gives less.
     if (burnIn > 0.0)
+    {
         lit *= 1.0 - burnIn * saturate(burn.SampleLevel(linearClamp, uv, 0).rgb);
+    }
+
     // Electrons bounced off the mask and the inside of the tube land anywhere, mask or no mask.
-    const float brightness = gun.power.z;
     lit += scatter * current * limiterGain(current) * brightness * mean * gain;
     return lit * mask.a;
 }

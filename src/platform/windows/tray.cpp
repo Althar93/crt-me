@@ -204,8 +204,11 @@ namespace crt
                             tray.item( kMenuExposure, L"Brightness (emulated)\u2026", false );
                             tray.item( kMenuBloom, L"Bloom (emulated)", s.m_bloom );
                             tray.item( kMenuSoftEdge, L"Shadow around the set (emulated)", s.m_softEdge );
-                            tray.line();
-                            tray.item( 0, L"Rendering quality", false, false );
+                        } );
+            tray.group( L"Quality / Performance",
+                        [&]
+                        {
+                            tray.item( kMenuPerformance, L"Performance mode", s.m_performanceMode );
                             tray.item( kMenuHighQuality, L"High quality target (large VRAM cost)", s.m_highQuality );
                         } );
             tray.group( L"Frame and snapping",
@@ -484,6 +487,9 @@ namespace crt
                 break;
             case kMenuWorn:
                 app.m_settings.m_condition = crt::Condition::Worn;
+                break;
+            case kMenuPerformance:
+                app.m_settings.m_performanceMode = !app.m_settings.m_performanceMode;
                 break;
             case kMenuHighQuality:
                 app.m_settings.m_highQuality = !app.m_settings.m_highQuality;

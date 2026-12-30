@@ -86,8 +86,8 @@ set(SHADER_OUT "")
 # Each entry point becomes a SPIR-V file of its own. The shifts give the constants, textures and
 # sampler the binding numbers the renderer uses (PassSet in src/renderer/vulkan_device.cpp).
 set(SHADER_BINDINGS -fvk-b-shift 0 0 -fvk-t-shift 1 0 -fvk-s-shift 16 0)
-foreach(entry vsMain signalMain linesMain tubeMain tubeMainDisabled haloEmissionMain haloMain haloMainHalf encodeMain decodeMain
-    supplyMain trailMain domeMain burnMain fixedMaskMain faceMain bloomAcrossMain bloomDownMain vsOverlay overlayMain)
+foreach(entry vsMain signalMain linesMain linesMainFast tubeMain tubeMainDisabled haloEmissionMain haloMain haloMainHalf encodeMain decodeMain
+    supplyMain trailMain domeMain burnMain fixedMaskMain faceMain faceMainFast tubeMainFast bloomAcrossMain bloomDownMain vsOverlay overlayMain)
   set(out "${CMAKE_BINARY_DIR}/shaders/${entry}.spv")
   set(stage fragment)
   if(entry MATCHES "^vs")
@@ -100,12 +100,15 @@ foreach(entry vsMain signalMain linesMain tubeMain tubeMainDisabled haloEmission
     set(source ${SHADER_SRC})
     set(depends ${SHADER_PARTS})
   endif()
-  # haloMainHalf is haloMain built for half precision.
+  # haloMainHalf is haloMain built for half precision; the Fast ones are for performance mode.
   set(function ${entry})
   set(defines "")
   if(entry STREQUAL "haloMainHalf")
     set(function haloMain)
     set(defines -DENABLE_HALF_PRECISION)
+  elseif(entry MATCHES "^(.+)Fast$")
+    set(function ${CMAKE_MATCH_1})
+    set(defines -DENABLE_PERFORMANCE_MODE)
   endif()
   add_custom_command(
     OUTPUT ${out}
