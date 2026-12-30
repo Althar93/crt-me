@@ -69,6 +69,18 @@ namespace crt
                         PostMessageW( hwnd, WM_CLOSE, 0, 0 );
                     }
                     break;
+                case WM_CLOSE:
+                    // Closed from itself, not by a click elsewhere: the output it was adjusting stays up, as
+                    // if selected, and the focus goes back.
+                    if ( GetForegroundWindow() == hwnd )
+                    {
+                        if ( IsWindow( app.m_lastOther ) )
+                        {
+                            SetForegroundWindow( app.m_lastOther );
+                        }
+                        selectOutput();
+                    }
+                    break;
                 case WM_DESTROY:
                     window = nullptr;
                     return 0;
@@ -144,10 +156,16 @@ namespace crt
                 ShowWindow( window, SW_SHOW );
                 SetForegroundWindow( window );
                 SetFocus( sliders.front().m_bar );
+                updateRaise(); // now, not on the next tick
                 redraw();
             }
 
         } // namespace
+
+        HWND slidersWindow()
+        {
+            return window;
+        }
 
         void showExposureSlider()
         {

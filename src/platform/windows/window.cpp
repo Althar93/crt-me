@@ -100,6 +100,15 @@ namespace crt
             return window == GetShellWindow() || !wcscmp( className, L"WorkerW" );
         }
 
+        // The taskbar, or the notification area's overflow: on the way to the tray menu.
+        bool isTaskbar( HWND window )
+        {
+            wchar_t className[64]{};
+            GetClassNameW( window, className, 64 );
+            return !wcscmp( className, L"Shell_TrayWnd" ) || !wcscmp( className, L"Shell_SecondaryTrayWnd" ) ||
+                   !wcscmp( className, L"NotifyIconOverflowWindow" ) || !wcscmp( className, L"TopLevelWindowForOverflowXamlIsland" );
+        }
+
         void selectOutput()
         {
             app.m_selected      = true;
@@ -179,7 +188,8 @@ namespace crt
 
         // A separate output is an ordinary window, which clicking does not bring forward, as it never
         // takes the keyboard. So while it is selected (or dimming around it) it is held over the others,
-        // and let go behind whichever window has been chosen instead.
+        // and let go behind whichever window has been chosen instead. Sliders that are adjusting it hold it
+        // up too, just below them.
         void updateRaise()
         {
             // Alone or locked, it is kept on top elsewhere.
@@ -188,8 +198,14 @@ namespace crt
                 app.m_raised = false;
                 return;
             }
-            const bool up = ( app.m_selected || app.m_dimmed ) && IsWindowVisible( app.m_hwnd ) && !IsIconic( app.m_hwnd );
+            const HWND sliders = slidersWindow();
+            const bool up      = ( app.m_selected || app.m_dimmed || sliders ) && IsWindowVisible( app.m_hwnd ) && !IsIconic( app.m_hwnd );
             if ( up == app.m_raised )
+            {
+                return;
+            }
+            // Not let go on the way to the menu, or it would drop and come straight back with the sliders.
+            if ( !up && ( app.m_menuOpen || isTaskbar( GetForegroundWindow() ) ) )
             {
                 return;
             }
@@ -197,8 +213,9 @@ namespace crt
             constexpr UINT still = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
             if ( up )
             {
-                SetWindowPos( app.m_hwnd, HWND_TOPMOST, 0, 0, 0, 0, still );
-                SetWindowPos( app.m_source.hwnd(), HWND_TOPMOST, 0, 0, 0, 0, still );
+                const HWND under = sliders ? sliders : HWND_TOPMOST; // after a topmost window is topmost too
+                SetWindowPos( app.m_hwnd, under, 0, 0, 0, 0, still );
+                SetWindowPos( app.m_source.hwnd(), under, 0, 0, 0, 0, still );
                 return;
             }
             const HWND front = GetForegroundWindow();

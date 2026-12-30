@@ -256,9 +256,20 @@ namespace crt
             GetCursorPos( &cursor );
             app.m_menuOpen = true;
             SetForegroundWindow( app.m_hwnd );
-            TrackPopupMenu( menu, TPM_RIGHTBUTTON, cursor.x, cursor.y, 0, app.m_hwnd, nullptr );
+            const UINT chosen = UINT( TrackPopupMenu( menu, TPM_RIGHTBUTTON | TPM_RETURNCMD, cursor.x, cursor.y, 0, app.m_hwnd, nullptr ) );
             DestroyMenu( menu );
+            // Sliders are opened before the focus goes back, which would bring its program over the output
+            // only for the output to come straight forward again.
+            const bool sliders = chosen == kMenuDrive || chosen == kMenuExposure;
+            if ( sliders )
+            {
+                menuCommand( chosen );
+            }
             returnFocus();
+            if ( chosen && !sliders )
+            {
+                PostMessageW( app.m_hwnd, WM_COMMAND, chosen, 0 );
+            }
             app.m_menuOpen = false;
         }
 

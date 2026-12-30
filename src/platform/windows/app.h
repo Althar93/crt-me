@@ -447,6 +447,7 @@ namespace crt
         //! sliders.cpp
         void showExposureSlider();
         void showDriveSliders();
+        HWND slidersWindow(); //!< the one open, or null
 
         //! tray.cpp
         void notify( const std::wstring& text );
