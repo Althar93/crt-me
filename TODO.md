@@ -23,6 +23,8 @@ Anything worth a look. Add a line; tick it or delete it when done.
 - [x] Smaller render targets: scanline, face and bloom images packed as `VK_FORMAT_B10G11R11_UFLOAT_PACK32`, with *High quality target (large VRAM cost)* in the tray for 16-bit floats. Signal and decoded images stay 16-bit: packing them changed up to 152 of 255 and saved almost nothing.
 - [x] Remove Reinhard.
 - [ ] Revisit `"source"` in unit files: `match` is a confusing name, and `keep` and `stretch` are unused. A `"followSource": true` flag may be enough.
+- [ ] Colour accuracy: model each unit's phosphor colours and the set's own colour decoder. Every unit now uses the same assumed phosphors, so hues and saturation may differ from the real set's.
+- [ ] Measure a real set, and replace the assumed figures in its unit file with measured ones ([what to collect](docs/01-crt-physics.md#11-data-worth-collecting-from-a-real-tube)). The units are now calibrated against reference images only.
 
 ## Ideas
 
