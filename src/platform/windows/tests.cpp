@@ -506,7 +506,7 @@ namespace crt
             app.m_cursorMoved = GetTickCount64();
             run( 600 );
             const bool stayed = app.m_dimNow == float( app.m_fullDimPercent ) && IsWindowVisible( app.m_dim );
-            // The black takes the mouse; the picture lets it through to what is beneath.
+            // Neither the black nor the picture lets the mouse through to what is beneath.
             RECT around;
             GetWindowRect( app.m_hwnd, &around );
             const POINT onBlack{ around.left > app.m_dimOver.left ? app.m_dimOver.left + 2 : ( around.left + around.right ) / 2,
@@ -517,7 +517,7 @@ namespace crt
             const POINT onPicture{ ( around.left + around.right ) / 2, ( around.top + around.bottom ) / 2 };
             SetCursorPos( onPicture.x, onPicture.y );
             run( 300 );
-            const bool passed = WindowFromPoint( onPicture ) != app.m_dim;
+            const bool held = WindowFromPoint( onPicture ) == app.m_dim;
             SetCursorPos( pointerWas.x, pointerWas.y );
             // Minimised, nothing is darkened, however long it is left.
             app.m_cursorMoved = 0;
@@ -572,8 +572,8 @@ namespace crt
             fprintf( report, "selected_small_no_dim=%d\nselected_full_dims=%d\n", smallClear, fullDims );
             pass = pass && smallClear && fullDims;
             fprintf( report, "full_screen_goes_black=%d\nmovement_keeps_it_black=%d\n", blacked, stayed );
-            fprintf( report, "black_takes_clicks=%d\npicture_passes_them=%d\nleaving_lifts_it=%d\n", caught, passed, lifted );
-            pass = pass && blacked && stayed && caught && passed && lifted;
+            fprintf( report, "black_takes_clicks=%d\npicture_takes_them=%d\nleaving_lifts_it=%d\n", caught, held, lifted );
+            pass = pass && blacked && stayed && caught && held && lifted;
             // Locked in full screen, the surround stays black and still lets the pointer through.
             setSeparateFrames( true );
             toggleFullscreen();

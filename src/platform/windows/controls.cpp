@@ -389,8 +389,9 @@ namespace crt
         }
 
         // The darkened surround lets clicks through, except where the screen is blacked out around the
-        // picture: there it takes them, as a full-screen program would. It also takes the pointer while that
-        // rests, as Windows lets a program hide it only over its own windows. Locked, everything passes.
+        // picture: then nothing behind takes the mouse, as with a full-screen program. It lies under the
+        // output, so it also catches what a click-through output passes on. It takes the pointer while that
+        // rests too, as Windows lets a program hide it only over its own windows. Locked, everything passes.
         void updateCursor()
         {
             noteCursor();
@@ -398,9 +399,7 @@ namespace crt
             const bool hide = cursorIdle();
             if ( app.m_dim )
             {
-                RECT picture;
-                GetWindowRect( app.m_hwnd, &picture );
-                const bool     blocks = app.m_dimmed && !app.m_locked && ( hide || ( app.m_blacked && !PtInRect( &picture, app.m_cursorAt ) ) );
+                const bool     blocks = app.m_dimmed && !app.m_locked && ( hide || app.m_blacked );
                 const LONG_PTR style  = GetWindowLongPtrW( app.m_dim, GWL_EXSTYLE );
                 const LONG_PTR wanted = blocks ? style & ~LONG_PTR( WS_EX_TRANSPARENT ) : style | WS_EX_TRANSPARENT;
                 if ( wanted != style )
