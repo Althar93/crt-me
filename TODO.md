@@ -15,6 +15,7 @@ Anything worth a look. Add a line; tick it or delete it when done.
 - [ ] The video amplifier's blur is cut off at 8 samples each side (`04_beam.slang`), short of three sigma once sigma passes 8/3 samples. Revisit before widening the blur.
 - [ ] Headless API, for Godot or another host.
 - [ ] Embed the compiled shaders in the program, so neither it nor a host needs a `shaders` folder beside it (`slangc -source-embed-style u32` writes each as a C array).
+- [ ] Capture a single window: when the green frame is snapped to one, take that window's own contents (`CreateForWindow` in place of `CreateForMonitor`, `capture.cpp`), so that windows over it do not show. Check first how a fully covered browser behaves: it may stop drawing.
 - [x] Vulkan support.
 - [ ] Measure the latency again on Vulkan: the figure on the front page was taken before the move.
 - [ ] Linux support.
