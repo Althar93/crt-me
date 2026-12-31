@@ -54,12 +54,16 @@ float4 haloMain(float4 position : SV_Position) : SV_Target
     const int2 first = max((radius - texel) / 2, int2(0, 0));
     const int2 last  = min((haloSize - 1 - texel + radius) / 2, int2(radius, radius));
 
-    float3 sum = 0;
-    [loop] for (int j = first.y; j <= last.y; ++j)
+    float3 sum = 0; // in full even where row is half: see above
+
+    [loop] 
+    for (int j = first.y; j <= last.y; ++j)
     {
         const int top = texel.y - radius + 2 * j;
         real3 row     = real(0);
-        [loop] for (int i = first.x; i <= last.x; ++i)
+
+        [loop] 
+        for (int i = first.x; i <= last.x; ++i)
         {
             const int left     = texel.x - radius + 2 * i;
             const float4 block = second.Load(int3(i, j, 0));
@@ -67,15 +71,32 @@ float4 haloMain(float4 position : SV_Position) : SV_Target
             float weight       = block.z;
 
             // Over an edge, only the texel on the image counts.
-            if (left < 0)                    { weight *= between.x;       between.x = 1.0; }
-            else if (left + 1 >= haloSize.x) { weight *= 1.0 - between.x; between.x = 0.0; }
-            if (top < 0)                     { weight *= between.y;       between.y = 1.0; }
-            else if (top + 1 >= haloSize.y)  { weight *= 1.0 - between.y; between.y = 0.0; }
+            if (left < 0)                    
+            { 
+                weight *= between.x;       
+                between.x = 1.0; 
+            }
+            else if (left + 1 >= haloSize.x) 
+            {
+                weight *= 1.0 - between.x; 
+                between.x = 0.0; 
+            }
+
+            if (top < 0)                     
+            { 
+                weight *= between.y;       
+                between.y = 1.0; 
+            }
+            else if (top + 1 >= haloSize.y)  
+            { 
+                weight *= 1.0 - between.y; 
+                between.y = 0.0; 
+            }
 
             const float2 at = (float2(left, top) + 0.5 + between) / float2(haloSize);
             row += real(weight) * real3(source.SampleLevel(linearClamp, at, 0).rgb);
         }
-        sum += float3(row);
+        sum += row;
     }
 
     // The kernel is stored enlarged, to keep its small values within a half's normal range.
