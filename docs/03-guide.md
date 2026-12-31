@@ -83,7 +83,7 @@ For pixel art, set the line count to match the game (usually 240), then line the
 | Performance mode, on by default: optimisations and closely fitted curves that take less work from the graphics card, giving up some accuracy for a loss of quality you should not notice at normal viewing size | Tray: *Quality / Performance* |
 | Sharper large images, for twice their video memory | Tray: *Quality / Performance*, *High quality target (large VRAM cost)* |
 | Curved faceplate, halation, white point, glare (dark, dim or lit room) | Tray: *Effects* |
-| Faultless / typical / worn set, overscan, degauss | Tray: *Effects* |
+| Faultless / typical / worn set, overscan (on by default), degauss | Tray: *Effects* |
 | Phosphor trails | Tray: *Effects* |
 
 A **typical** set (the default) has slight convergence error and corner blur, swells a little and dims on bright pictures. Off RGB, its colour decoder is also slightly off phase: a tint on NTSC, faint Hanover bars on PAL. A **worn** one has more of all of these, plus tilt, hum and line jitter. When the program starts the set warms up as a cold tube does (simulated, with assumed figures): dark for about 4 s, a picture by 5 s and full brightness by 9 s. Switched back on soon after, it returns sooner. Untick *Realistic warm-up* or *Realistic shut-down* in the tray menu to have the picture appear, or go, at once. The set and *TV power* switches it off and on. *Phosphor trails* is emulated: real phosphors have faded before the next field.

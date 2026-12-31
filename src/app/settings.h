@@ -41,6 +41,7 @@ namespace crt
             s.m_connection = crt::Connection::Rgb;
             s.m_standard   = crt::Standard::Native;
             s.m_performanceMode = true;
+            s.m_overscan        = true;
             return s;
         }();
         bool         m_lockAspect           = true;
